@@ -17,6 +17,7 @@ import (
 
 	"github.com/championswimmer/datacenter-tycoon/server-go/internal/config"
 	"github.com/championswimmer/datacenter-tycoon/server-go/internal/httpserver"
+	"github.com/championswimmer/datacenter-tycoon/server-go/internal/telemetry"
 	"github.com/championswimmer/datacenter-tycoon/server-go/jsbridge"
 )
 
@@ -62,6 +63,20 @@ func run() error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
+	shutdownTelemetry, err := telemetry.Setup(ctx, os.Getenv, cfg.ServerVersion)
+	if err != nil {
+		// Telemetry must never keep the game backend from starting.
+		log.Printf("telemetry disabled: %v", err)
+		shutdownTelemetry = func(context.Context) error { return nil }
+	}
+	defer func() {
+		flushCtx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
+		defer cancel()
+		if err := shutdownTelemetry(flushCtx); err != nil {
+			log.Printf("telemetry shutdown: %v", err)
+		}
+	}()
+
 	deps, err := httpserver.NewRuntimeServices(ctx, cfg)
 	if err != nil {
 		return err
@@ -73,7 +88,7 @@ func run() error {
 	}()
 
 	server := &http.Server{
-		Handler:           httpserver.NewApp(deps, cfg),
+		Handler:           telemetry.WrapHandler(httpserver.NewApp(deps, cfg), os.Getenv),
 		ReadHeaderTimeout: 10 * time.Second,
 		IdleTimeout:       120 * time.Second,
 	}

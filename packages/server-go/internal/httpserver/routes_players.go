@@ -1,9 +1,11 @@
 package httpserver
 
 import (
+	"context"
 	"net/http"
 
 	"github.com/championswimmer/datacenter-tycoon/server-go/internal/players"
+	"github.com/championswimmer/datacenter-tycoon/server-go/internal/telemetry"
 )
 
 const maxPlayerBodyBytes = 1 << 20
@@ -55,7 +57,12 @@ func (a *app) registerPlayer(w http.ResponseWriter, r *http.Request) error {
 		return NewHTTPError(400, "INVALID_USERNAME", "Request body must include a username string.")
 	}
 
-	registration, err := players.RegisterPlayerUsername(r.Context(), a.deps.Players, username)
+	var registration *players.RegisteredResult
+	err = telemetry.RecordOperation(r.Context(), "player.register", func(ctx context.Context) error {
+		var regErr error
+		registration, regErr = players.RegisterPlayerUsername(ctx, a.deps.Players, username)
+		return regErr
+	})
 	if err != nil {
 		return err
 	}
