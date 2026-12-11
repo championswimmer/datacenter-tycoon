@@ -1,10 +1,12 @@
 package httpserver
 
 import (
+	"context"
 	"fmt"
 	"net/http"
 
 	"github.com/championswimmer/datacenter-tycoon/server-go/internal/leaderboard"
+	"github.com/championswimmer/datacenter-tycoon/server-go/internal/telemetry"
 )
 
 func errLeaderboardUnavailable() error {
@@ -73,14 +75,19 @@ func (a *app) leaderboardSubmit(w http.ResponseWriter, r *http.Request) error {
 		return fmt.Errorf("game-logic runtime is not available")
 	}
 	v := a.cfg.LeaderboardVerification
-	result, err := leaderboard.SubmitLeaderboardRun(
-		r.Context(), a.deps.Engine, a.deps.Players, a.deps.Leaderboard, payload,
-		leaderboard.VerificationConfig{
-			ProtocolVersion: v.ProtocolVersion,
-			RulesetID:       v.RulesetID,
-			MaxActionCount:  int(v.MaxActionCount),
-			MaxTickDelta:    int(v.MaxTickDelta),
-		})
+	var result *leaderboard.VerifiedCheckpointResponse
+	err = telemetry.RecordOperation(r.Context(), "leaderboard.submit_run", func(ctx context.Context) error {
+		var submitErr error
+		result, submitErr = leaderboard.SubmitLeaderboardRun(
+			ctx, a.deps.Engine, a.deps.Players, a.deps.Leaderboard, payload,
+			leaderboard.VerificationConfig{
+				ProtocolVersion: v.ProtocolVersion,
+				RulesetID:       v.RulesetID,
+				MaxActionCount:  int(v.MaxActionCount),
+				MaxTickDelta:    int(v.MaxTickDelta),
+			})
+		return submitErr
+	})
 	if err != nil {
 		return err
 	}
