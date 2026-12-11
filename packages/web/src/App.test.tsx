@@ -697,6 +697,63 @@ describe("App start flow", () => {
     expect(countCheckpointPosts()).toBe(3);
   });
 
+  it("retains verification actions added while a checkpoint is in flight", async () => {
+    vi.useFakeTimers();
+    localStorage.setItem(
+      PLAYER_IDENTITY_KEY,
+      JSON.stringify({ playerId: CLOUD_ATLAS_PLAYER_ID, username: "Cloud Atlas" }),
+    );
+    persistMocks.latestSave = savedGameInfo;
+
+    let session!: StoreSession;
+    let resolveSubmission!: (response: Response) => void;
+    persistMocks.createLoadedSession.mockImplementation(() => {
+      session = makeVerifiedSession({ pendingActions: [{ type: "Tick" }] });
+      return session;
+    });
+    fetchMock.mockImplementationOnce(() => new Promise<Response>((resolve) => {
+      resolveSubmission = resolve;
+    }));
+
+    render(<App />);
+    fireEvent.click(screen.getByRole("button", { name: "Load Game" }));
+    await flushPromises();
+
+    act(() => {
+      session.store.dispatch({ type: "Subtick" });
+    });
+    expect(session.verification.getState().pendingActions).toEqual([
+      { type: "Tick" },
+      { type: "Subtick" },
+    ]);
+
+    await act(async () => {
+      resolveSubmission(checkpointResponse());
+    });
+    await flushPromises();
+
+    expect(session.verification.getState()).toMatchObject({
+      status: "sync-pending",
+      cursor: {
+        headHash: "b".repeat(64),
+        acknowledgedTick: 0,
+      },
+      pendingActions: [{ type: "Subtick" }],
+    });
+
+    fetchMock.mockImplementation(async () => checkpointResponse());
+    await act(async () => {
+      vi.advanceTimersByTime(15_000);
+    });
+    await flushPromises();
+
+    const [, requestInit] = fetchMock.mock.calls.at(-1) ?? [];
+    expect(JSON.parse(String(requestInit?.body))).toMatchObject({
+      parentHeadHash: "b".repeat(64),
+      actions: [{ type: "Subtick" }],
+    });
+  });
+
   it("checkpoints on the 15 second wall clock when ticks are too slow to trigger", async () => {
     vi.useFakeTimers();
     localStorage.setItem(

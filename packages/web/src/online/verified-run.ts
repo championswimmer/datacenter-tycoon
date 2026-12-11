@@ -74,6 +74,15 @@ export interface WebVerifiedRunController {
 }
 
 const VERIFICATION_ACTION_TYPES = new Set<string>(LEADERBOARD_VERIFICATION_ACTION_TYPES);
+const UNRECOVERABLE_SYNC_ERROR_CODES = new Set([
+  "INVALID_VERIFIED_RUN",
+  "PLAYER_NOT_FOUND",
+  "UNKNOWN_RUN_HEAD",
+  "STALE_RUN_HEAD",
+  "RUN_RULESET_UNSUPPORTED",
+  "RUN_TICK_GAP_EXCEEDED",
+  "RUN_REPLAY_REJECTED",
+]);
 
 export function createInitialVerifiedRunState(
   gameState: GameState,
@@ -188,16 +197,19 @@ export function buildVerifiedCheckpointSubmission(
 export function acknowledgeVerifiedCheckpoint(
   verification: WebVerifiedRunState,
   response: VerifiedRunCheckpointResponse,
+  submittedActionCount = verification.pendingActions.length,
 ): WebVerifiedRunState {
+  const pendingActions = verification.pendingActions.slice(submittedActionCount);
+
   return {
     ...verification,
-    status: "verified",
+    status: pendingActions.length > 0 ? "sync-pending" : "verified",
     cursor: {
       rootHash: response.rootHash,
       headHash: response.headHash,
       acknowledgedTick: response.gameMonth,
     },
-    pendingActions: [],
+    pendingActions,
     lastErrorCode: null,
   };
 }
@@ -211,7 +223,10 @@ export function markVerifiedRunSyncFailure(
     return verification;
   }
 
-  if (getPendingTickDelta(verification, gameState) > verification.maxTickDelta) {
+  if (
+    (errorCode !== null && UNRECOVERABLE_SYNC_ERROR_CODES.has(errorCode))
+    || getPendingTickDelta(verification, gameState) > verification.maxTickDelta
+  ) {
     return {
       ...verification,
       status: "local-only",

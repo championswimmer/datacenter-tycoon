@@ -407,9 +407,15 @@ export function useAppSession(): AppSessionController {
 
       try {
         const response = await submitLeaderboardRun(submission);
-        const nextVerification = acknowledgeVerifiedCheckpoint(verification, response);
+        const latestState = session.store.getState();
+        const latestVerification = session.verification.getState();
+        const nextVerification = acknowledgeVerifiedCheckpoint(
+          latestVerification,
+          response,
+          verification.pendingActions.length,
+        );
         session.verification.setState(nextVerification);
-        writeSaveData({ state, verification: nextVerification });
+        writeSaveData({ state: latestState, verification: nextVerification });
         setStatusMessage((current) =>
           current === LEADERBOARD_SYNC_UNAVAILABLE_NOTICE || current === LOCAL_ONLY_RUN_NOTICE
             ? null
@@ -419,13 +425,15 @@ export function useAppSession(): AppSessionController {
           return;
         }
 
+        const latestState = session.store.getState();
+        const latestVerification = session.verification.getState();
         const nextVerification = markVerifiedRunSyncFailure(
-          verification,
+          latestVerification,
           error instanceof LeaderboardSubmissionError ? error.code : null,
-          state,
+          latestState,
         );
         session.verification.setState(nextVerification);
-        writeSaveData({ state, verification: nextVerification });
+        writeSaveData({ state: latestState, verification: nextVerification });
 
         if (nextVerification.status === "local-only") {
           setStatusMessage(LOCAL_ONLY_RUN_NOTICE);
@@ -439,8 +447,8 @@ export function useAppSession(): AppSessionController {
           return;
         }
 
-        const pendingTicks = getPendingTickDelta(nextVerification, state);
-        const remainingTicks = getRemainingTickAllowance(nextVerification, state);
+        const pendingTicks = getPendingTickDelta(nextVerification, latestState);
+        const remainingTicks = getRemainingTickAllowance(nextVerification, latestState);
         const lastEligibleMonth = getLastEligibleGameMonth(nextVerification);
         console.warn("[leaderboard] Failed to sync verified checkpoint:", error instanceof Error ? error.message : error);
         setStatusMessage(
