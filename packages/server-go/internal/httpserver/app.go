@@ -15,6 +15,8 @@ import (
 	"github.com/championswimmer/datacenter-tycoon/server-go/internal/leaderboard"
 	"github.com/championswimmer/datacenter-tycoon/server-go/internal/players"
 	"github.com/championswimmer/datacenter-tycoon/server-go/internal/ratelimit"
+	"github.com/championswimmer/datacenter-tycoon/server-go/internal/telemetry"
+	"go.opentelemetry.io/otel/attribute"
 )
 
 // Dependencies are the already-resolved services the transport needs. Nil repositories make the
@@ -100,12 +102,22 @@ func (a *app) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 // enforceRateLimit consumes from the limiter. The global scope uses the fixed key "global"; route
 // scopes pass a per-client key (see enforceClientRateLimit).
-func (a *app) enforceRateLimit(_ *http.Request, resource, key string, rule ratelimit.Rule) error {
+func (a *app) enforceRateLimit(r *http.Request, resource, key string, rule ratelimit.Rule) error {
+	_, span := telemetry.StartSpan(r.Context(), "rate_limit.check",
+		attribute.String("dctycoon.rate_limit.scope", resource),
+		attribute.Int64("dctycoon.rate_limit.window_ms", rule.WindowMs),
+		attribute.Int64("dctycoon.rate_limit.max_requests", rule.MaxRequests))
 	decision := a.deps.RateLimiter.Consume(resource, key, rule)
+	span.SetAttributes(
+		attribute.Bool("dctycoon.rate_limit.allowed", decision.Allowed),
+		attribute.Int64("dctycoon.rate_limit.remaining", decision.Remaining))
 	if !decision.Allowed {
-		return NewHTTPError(429, "RATE_LIMITED", fmt.Sprintf(
+		err := NewHTTPError(429, "RATE_LIMITED", fmt.Sprintf(
 			"Too many %s. Retry after %d seconds.", resource, decision.RetryAfterSeconds))
+		span.End(err)
+		return err
 	}
+	span.End(nil)
 	return nil
 }
 
@@ -173,4 +185,22 @@ func decodeJSON(body []byte) (any, error) {
 		return nil, err
 	}
 	return v, nil
+}
+
+// readBodyTraced is readBody inside a "http.request.read_body" span.
+func readBodyTraced(r *http.Request, limit int64) ([]byte, error) {
+	_, span := telemetry.StartSpan(r.Context(), "http.request.read_body")
+	body, err := readBody(r, limit)
+	span.SetAttributes(attribute.Int("http.request.body.size", len(body)))
+	span.End(err)
+	return body, err
+}
+
+// decodeJSONTraced is decodeJSON inside a "http.request.decode_json" span.
+func decodeJSONTraced(r *http.Request, body []byte) (any, error) {
+	_, span := telemetry.StartSpan(r.Context(), "http.request.decode_json",
+		attribute.Int("http.request.body.size", len(body)))
+	v, err := decodeJSON(body)
+	span.End(err)
+	return v, err
 }

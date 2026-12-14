@@ -7,6 +7,8 @@ import (
 	"time"
 
 	"github.com/championswimmer/datacenter-tycoon/server-go/internal/players"
+	"github.com/championswimmer/datacenter-tycoon/server-go/internal/telemetry"
+	"go.opentelemetry.io/otel/attribute"
 )
 
 // StatusError is the (status, code, message) error the HTTP layer renders; shared with players.
@@ -20,14 +22,25 @@ type QueryResult struct {
 
 // QueryLeaderboardEntries mirrors queryLeaderboardEntries.
 func QueryLeaderboardEntries(ctx context.Context, pr players.PlayersRepository, lr LeaderboardRepository, params url.Values) (*QueryResult, error) {
+	_, parseSpan := telemetry.StartSpan(ctx, "leaderboard.query.parse")
 	query, err := ParseLeaderboardQuery(params)
+	parseSpan.SetAttributes(
+		attribute.String("dctycoon.leaderboard.metric", query.Metric),
+		attribute.String("dctycoon.leaderboard.visibility", query.Visibility),
+		attribute.Int("dctycoon.leaderboard.limit", query.Limit))
+	parseSpan.End(err)
 	if err != nil {
 		return nil, NormalizeLeaderboardError(err)
 	}
+	telemetry.Annotate(ctx,
+		attribute.String("dctycoon.leaderboard.metric", query.Metric),
+		attribute.String("dctycoon.leaderboard.visibility", query.Visibility),
+		attribute.Int("dctycoon.leaderboard.limit", query.Limit))
 	entries, err := QueryLeaderboard(ctx, pr, lr, query)
 	if err != nil {
 		return nil, NormalizeLeaderboardError(err)
 	}
+	telemetry.Annotate(ctx, attribute.Int("dctycoon.leaderboard.entries", len(entries)))
 	return &QueryResult{Query: query, Entries: entries}, nil
 }
 
@@ -37,10 +50,23 @@ func SubmitLeaderboardRun(
 	ctx context.Context, engine Engine, pr players.PlayersRepository, lr LeaderboardRepository,
 	payload any, cfg VerificationConfig,
 ) (*VerifiedCheckpointResponse, error) {
+	_, parseSpan := telemetry.StartSpan(ctx, "leaderboard.submission.parse")
 	submission, err := ParseVerifiedRunCheckpointSubmission(payload)
 	if err != nil {
+		parseSpan.End(err)
 		return nil, NormalizeLeaderboardError(err)
 	}
+	submissionAttrs := []attribute.KeyValue{
+		attribute.String("dctycoon.player.id", submission.PlayerID),
+		attribute.String("dctycoon.run.client_run_id", submission.ClientRunID),
+		attribute.Int("dctycoon.run.actions", len(submission.Actions)),
+		attribute.Bool("dctycoon.run.has_genesis", submission.Genesis != nil),
+		attribute.Bool("dctycoon.run.has_parent", submission.ParentHeadHash != nil),
+	}
+	parseSpan.SetAttributes(submissionAttrs...)
+	parseSpan.End(nil)
+	telemetry.Annotate(ctx, submissionAttrs...)
+
 	player, err := pr.FindByPlayerID(ctx, submission.PlayerID)
 	if err != nil {
 		return nil, NormalizeLeaderboardError(err)

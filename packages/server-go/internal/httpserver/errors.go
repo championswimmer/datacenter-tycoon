@@ -18,6 +18,9 @@ type HTTPError struct {
 
 func (e *HTTPError) Error() string { return e.Message }
 
+// ErrorCode lets telemetry classify the error as an expected domain outcome.
+func (e *HTTPError) ErrorCode() string { return e.Code }
+
 // NewHTTPError builds an HTTPError.
 func NewHTTPError(status int, code, message string) *HTTPError {
 	return &HTTPError{Status: status, Code: code, Message: message}

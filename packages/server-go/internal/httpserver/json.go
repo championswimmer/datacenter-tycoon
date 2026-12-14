@@ -5,6 +5,9 @@ import (
 	"encoding/json"
 	"net/http"
 	"strconv"
+
+	"github.com/championswimmer/datacenter-tycoon/server-go/internal/telemetry"
+	"go.opentelemetry.io/otel/attribute"
 )
 
 const jsonContentType = "application/json;charset=utf-8"
@@ -23,11 +26,14 @@ func marshalJSON(v any) ([]byte, error) {
 // writeJSON writes a JSON response. For HEAD requests the body is omitted but Content-Length kept,
 // matching Elysia's automatic HEAD handling.
 func writeJSON(w http.ResponseWriter, r *http.Request, status int, v any) {
+	_, span := telemetry.StartSpan(r.Context(), "http.response.write")
+	defer func() { span.End(nil) }()
 	body, err := marshalJSON(v)
 	if err != nil {
 		status = http.StatusInternalServerError
 		body, _ = marshalJSON(CreateErrorBody("INTERNAL_SERVER_ERROR", err.Error()))
 	}
+	span.SetAttributes(attribute.Int("http.response.status_code", status), attribute.Int("http.response.body.size", len(body)))
 	w.Header().Set("Content-Type", jsonContentType)
 	w.Header().Set("Content-Length", strconv.Itoa(len(body)))
 	w.WriteHeader(status)

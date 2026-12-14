@@ -3,6 +3,9 @@ package players
 import (
 	"context"
 	"errors"
+
+	"github.com/championswimmer/datacenter-tycoon/server-go/internal/telemetry"
+	"go.opentelemetry.io/otel/attribute"
 )
 
 // StatusError mirrors the TS HttpError (status, code, message) produced by the
@@ -14,6 +17,9 @@ type StatusError struct {
 }
 
 func (e *StatusError) Error() string { return e.Message }
+
+// ErrorCode lets telemetry classify the error as an expected domain outcome.
+func (e *StatusError) ErrorCode() string { return e.Code }
 
 // NewStatusError builds a StatusError.
 func NewStatusError(status int, code, message string) *StatusError {
@@ -32,9 +38,18 @@ type RegisteredResult struct {
 	Username string `json:"username"`
 }
 
+// parseUsernameTraced runs ParseUsernameRegistration inside a "player.username.validate" span.
+func parseUsernameTraced(ctx context.Context, raw string) (UsernameRegistration, error) {
+	_, span := telemetry.StartSpan(ctx, "player.username.validate",
+		attribute.Int("dctycoon.player.username_length", UTF16Len(raw)))
+	parsed, err := ParseUsernameRegistration(raw)
+	span.End(err)
+	return parsed, err
+}
+
 // CheckUsernameAvailability mirrors checkUsernameAvailability.
 func CheckUsernameAvailability(ctx context.Context, repo PlayersRepository, rawUsername string) (*AvailabilityResult, error) {
-	parsed, err := ParseUsernameRegistration(rawUsername)
+	parsed, err := parseUsernameTraced(ctx, rawUsername)
 	if err != nil {
 		return nil, normalizePlayerError(err)
 	}
@@ -42,19 +57,25 @@ func CheckUsernameAvailability(ctx context.Context, repo PlayersRepository, rawU
 	if err != nil {
 		return nil, normalizePlayerError(err)
 	}
+	telemetry.Annotate(ctx, attribute.Bool("dctycoon.player.username_available", existing == nil))
 	return &AvailabilityResult{Username: parsed.Username, Available: existing == nil}, nil
 }
 
 // RegisterPlayerUsername mirrors registerPlayerUsername.
 func RegisterPlayerUsername(ctx context.Context, repo PlayersRepository, rawUsername string) (*RegisteredResult, error) {
-	parsed, err := ParseUsernameRegistration(rawUsername)
+	parsed, err := parseUsernameTraced(ctx, rawUsername)
 	if err != nil {
 		return nil, normalizePlayerError(err)
 	}
-	p, err := repo.CreatePlayer(ctx, RegisterPlayerInput{Username: parsed.Username})
+	createCtx, createSpan := telemetry.StartSpan(ctx, "player.create")
+	p, err := repo.CreatePlayer(createCtx, RegisterPlayerInput{Username: parsed.Username})
 	if err != nil {
+		createSpan.End(err)
 		return nil, normalizePlayerError(err)
 	}
+	createSpan.SetAttributes(attribute.String("dctycoon.player.id", p.PlayerID))
+	createSpan.End(nil)
+	telemetry.Annotate(ctx, attribute.String("dctycoon.player.id", p.PlayerID))
 	return &RegisteredResult{PlayerID: p.PlayerID, Username: p.Username}, nil
 }
 

@@ -7,6 +7,7 @@ import (
 
 	"github.com/championswimmer/datacenter-tycoon/server-go/internal/leaderboard"
 	"github.com/championswimmer/datacenter-tycoon/server-go/internal/telemetry"
+	"go.opentelemetry.io/otel/attribute"
 )
 
 func errLeaderboardUnavailable() error {
@@ -25,8 +26,13 @@ func (a *app) leaderboardList(w http.ResponseWriter, r *http.Request) error {
 	if a.deps.Players == nil || a.deps.Leaderboard == nil {
 		return errLeaderboardUnavailable()
 	}
-	result, err := leaderboard.QueryLeaderboardEntries(
-		r.Context(), a.deps.Players, a.deps.Leaderboard, parseSearchParams(r.URL.RawQuery))
+	var result *leaderboard.QueryResult
+	err := telemetry.RecordOperation(r.Context(), "leaderboard.query", func(ctx context.Context) error {
+		var queryErr error
+		result, queryErr = leaderboard.QueryLeaderboardEntries(
+			ctx, a.deps.Players, a.deps.Leaderboard, parseSearchParams(r.URL.RawQuery))
+		return queryErr
+	})
 	if err != nil {
 		return err
 	}
@@ -55,7 +61,7 @@ func (a *app) leaderboardSubmit(w http.ResponseWriter, r *http.Request) error {
 	}
 
 	limit := a.cfg.LeaderboardVerification.MaxRequestBodyBytes
-	body, err := readBody(r, limit)
+	body, err := readBodyTraced(r, limit)
 	if err != nil {
 		return invalidJSON()
 	}
@@ -65,7 +71,10 @@ func (a *app) leaderboardSubmit(w http.ResponseWriter, r *http.Request) error {
 	}
 	var payload any
 	if len(body) > 0 {
+		_, decodeSpan := telemetry.StartSpan(r.Context(), "http.request.decode_json",
+			attribute.Int("http.request.body.size", len(body)))
 		payload, err = leaderboard.DecodeJSON(body)
+		decodeSpan.End(err)
 		if err != nil {
 			return invalidJSON()
 		}

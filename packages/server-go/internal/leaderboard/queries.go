@@ -8,6 +8,8 @@ import (
 	"time"
 
 	"github.com/championswimmer/datacenter-tycoon/server-go/internal/players"
+	"github.com/championswimmer/datacenter-tycoon/server-go/internal/telemetry"
+	"go.opentelemetry.io/otel/attribute"
 )
 
 // LeaderboardQueryMetrics mirrors LEADERBOARD_QUERY_METRICS.
@@ -131,19 +133,33 @@ func GetMetricValue(m LeaderboardMetrics, metric string) int64 {
 
 // QueryLeaderboard mirrors queryLeaderboard.
 func QueryLeaderboard(ctx context.Context, pr players.PlayersRepository, lr LeaderboardRepository, query LeaderboardQuery) ([]LeaderboardEntry, error) {
-	runs, err := lr.ListRuns(ctx, query)
+	listCtx, listSpan := telemetry.StartSpan(ctx, "leaderboard.list_runs",
+		attribute.String("dctycoon.leaderboard.metric", query.Metric),
+		attribute.String("dctycoon.leaderboard.visibility", query.Visibility),
+		attribute.Int("dctycoon.leaderboard.limit", query.Limit))
+	runs, err := lr.ListRuns(listCtx, query)
+	listSpan.SetAttributes(attribute.Int("dctycoon.leaderboard.runs", len(runs)))
+	listSpan.End(err)
 	if err != nil {
 		return nil, err
 	}
+
+	// One player lookup per ranked run (N+1): each shows as its own child "SELECT players" span.
+	resolveCtx, resolveSpan := telemetry.StartSpan(ctx, "leaderboard.resolve_players",
+		attribute.Int("dctycoon.leaderboard.lookups", len(runs)))
+	unknown := 0
 	entries := make([]LeaderboardEntry, 0, len(runs))
 	for i, run := range runs {
-		p, err := pr.FindByPlayerID(ctx, run.PlayerID)
+		p, err := pr.FindByPlayerID(resolveCtx, run.PlayerID)
 		if err != nil {
+			resolveSpan.End(err)
 			return nil, err
 		}
 		username := "Unknown Player"
 		if p != nil {
 			username = p.Username
+		} else {
+			unknown++
 		}
 		entries = append(entries, LeaderboardEntry{
 			Rank: i + 1, PlayerID: run.PlayerID, Username: username, Metric: query.Metric,
@@ -151,5 +167,7 @@ func QueryLeaderboard(ctx context.Context, pr players.PlayersRepository, lr Lead
 			GameMonth: run.GameMonth, Metrics: run.Metrics,
 		})
 	}
+	resolveSpan.SetAttributes(attribute.Int("dctycoon.leaderboard.unknown_players", unknown))
+	resolveSpan.End(nil)
 	return entries, nil
 }

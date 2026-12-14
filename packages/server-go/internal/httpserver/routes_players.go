@@ -23,7 +23,12 @@ func (a *app) playerAvailability(w http.ResponseWriter, r *http.Request) error {
 	if !ok {
 		return NewHTTPError(400, "INVALID_USERNAME", "username query parameter is required.")
 	}
-	result, err := players.CheckUsernameAvailability(r.Context(), a.deps.Players, values[0])
+	var result *players.AvailabilityResult
+	err := telemetry.RecordOperation(r.Context(), "player.check_availability", func(ctx context.Context) error {
+		var checkErr error
+		result, checkErr = players.CheckUsernameAvailability(ctx, a.deps.Players, values[0])
+		return checkErr
+	})
 	if err != nil {
 		return err
 	}
@@ -41,11 +46,11 @@ func (a *app) registerPlayer(w http.ResponseWriter, r *http.Request) error {
 		}
 	}
 
-	body, err := readBody(r, maxPlayerBodyBytes)
+	body, err := readBodyTraced(r, maxPlayerBodyBytes)
 	if err != nil {
 		return invalidJSON()
 	}
-	payload, err := decodeJSON(body)
+	payload, err := decodeJSONTraced(r, body)
 	if err != nil {
 		return invalidJSON()
 	}

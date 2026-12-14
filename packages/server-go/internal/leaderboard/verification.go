@@ -7,7 +7,10 @@ import (
 	"fmt"
 	"time"
 
+	"go.opentelemetry.io/otel/attribute"
+
 	"github.com/championswimmer/datacenter-tycoon/server-go/internal/players"
+	"github.com/championswimmer/datacenter-tycoon/server-go/internal/telemetry"
 	"github.com/championswimmer/datacenter-tycoon/server-go/jsbridge"
 )
 
@@ -38,6 +41,11 @@ type VerifiedCheckpointResponse struct {
 	Metrics   LeaderboardMetrics `json:"metrics"`
 }
 
+// engineCall runs one game-logic (goja) call inside a "game_logic.<name>" span.
+func engineCall[T any](ctx context.Context, name string, fn func() (T, error), attrs ...attribute.KeyValue) (T, error) {
+	return telemetry.Trace(ctx, "game_logic."+name, func(context.Context) (T, error) { return fn() }, attrs...)
+}
+
 func strPtrEq(a, b *string) bool {
 	if a == nil || b == nil {
 		return a == nil && b == nil
@@ -58,17 +66,21 @@ func SubmitVerifiedCheckpoint(
 	if err != nil {
 		return nil, err
 	}
-	requestHash, err := engine.SHA256Canonical(map[string]any{
-		"parentHeadHash": submission.ParentHeadHash,
-		"actions":        submission.Actions,
-	})
+	telemetry.Annotate(ctx, attribute.Bool("dctycoon.run.is_new", existing == nil))
+	requestHash, err := engineCall(ctx, "hash_request", func() (string, error) {
+		return engine.SHA256Canonical(map[string]any{
+			"parentHeadHash": submission.ParentHeadHash,
+			"actions":        submission.Actions,
+		})
+	}, attribute.Int("dctycoon.run.actions", len(submission.Actions)))
 	if err != nil {
 		return nil, err
 	}
 
 	if existing != nil {
 		if strPtrEq(existing.PreviousHeadHash, submission.ParentHeadHash) && existing.LastRequestHash == requestHash {
-			return responseFromHead(engine, existing)
+			telemetry.Annotate(ctx, attribute.Bool("dctycoon.run.idempotent_replay", true))
+			return responseFromHead(ctx, engine, existing)
 		}
 		if submission.Genesis != nil {
 			return nil, NewValidationError("genesis must be omitted after the server has accepted a verified run head.")
@@ -94,8 +106,10 @@ func SubmitVerifiedCheckpoint(
 	return commitReplay(ctx, engine, repo, player, submission, cfg, nil, requestHash)
 }
 
-func responseFromHead(engine Engine, head *VerifiedLeaderboardRunHeadRecord) (*VerifiedCheckpointResponse, error) {
-	summary, err := engine.Summarize(head.AuthoritativeState)
+func responseFromHead(ctx context.Context, engine Engine, head *VerifiedLeaderboardRunHeadRecord) (*VerifiedCheckpointResponse, error) {
+	summary, err := engineCall(ctx, "summarize", func() (jsbridge.Summary, error) {
+		return engine.Summarize(head.AuthoritativeState)
+	}, attribute.Int("dctycoon.run.state_bytes", len(head.AuthoritativeState)))
 	if err != nil {
 		return nil, err
 	}
@@ -125,35 +139,55 @@ func commitReplay(
 			return nil, err
 		}
 		genesisDescriptor = d
-		if initialState, err = engine.Genesis(genesisDescriptor); err != nil {
+		if initialState, err = engineCall(ctx, "genesis", func() (json.RawMessage, error) {
+			return engine.Genesis(genesisDescriptor)
+		}, attribute.Int64("dctycoon.run.genesis_seed", submission.Genesis.Seed),
+			attribute.String("dctycoon.run.genesis_difficulty", submission.Genesis.Difficulty)); err != nil {
 			return nil, err
 		}
 	}
+	_, probeSpan := telemetry.StartSpan(ctx, "leaderboard.state.decode_tick",
+		attribute.Int("dctycoon.run.state_bytes", len(initialState)))
 	var tickProbe struct {
 		Tick int `json:"tick"`
 	}
 	if err := json.Unmarshal(initialState, &tickProbe); err != nil {
+		probeSpan.End(err)
 		return nil, fmt.Errorf("decode state tick: %w", err)
 	}
+	probeSpan.End(nil)
 	previousTick := tickProbe.Tick
 
 	var rootHash string
 	if existing != nil {
 		rootHash = existing.RootHash
 	} else {
-		h, err := engine.SHA256Canonical(map[string]any{
-			"protocolVersion":   cfg.ProtocolVersion,
-			"rulesetId":         cfg.RulesetID,
-			"genesisDescriptor": genesisDescriptor,
-			"genesisState":      initialState,
-		})
+		h, err := engineCall(ctx, "hash_root", func() (string, error) {
+			return engine.SHA256Canonical(map[string]any{
+				"protocolVersion":   cfg.ProtocolVersion,
+				"rulesetId":         cfg.RulesetID,
+				"genesisDescriptor": genesisDescriptor,
+				"genesisState":      initialState,
+			})
+		}, attribute.Int("dctycoon.run.state_bytes", len(initialState)))
 		if err != nil {
 			return nil, err
 		}
 		rootHash = h
 	}
 
+	_, replaySpan := telemetry.StartSpan(ctx, "game_logic.replay",
+		attribute.Int("dctycoon.run.actions", len(submission.Actions)),
+		attribute.Int("dctycoon.run.state_bytes_in", len(initialState)),
+		attribute.Int("dctycoon.run.previous_tick", previousTick))
 	replayed, err := engine.Replay(initialState, submission.Actions)
+	if err == nil {
+		replaySpan.SetAttributes(
+			attribute.Int("dctycoon.run.state_bytes_out", len(replayed.State)),
+			attribute.Int("dctycoon.run.game_month", replayed.Summary.GameMonth),
+			attribute.Int("dctycoon.run.tick_delta", replayed.Summary.GameMonth-previousTick))
+	}
+	replaySpan.End(err)
 	if err != nil {
 		var rejected *jsbridge.ReplayRejectedError
 		if errors.As(err, &rejected) {
@@ -168,22 +202,29 @@ func commitReplay(
 			"Verified replay advanced %d completed month(s), exceeding the limit of %d.", tickDelta, cfg.MaxTickDelta))
 	}
 
-	stateHash, err := engine.SHA256Canonical(replayed.State)
+	stateHash, err := engineCall(ctx, "hash_state", func() (string, error) {
+		return engine.SHA256Canonical(replayed.State)
+	}, attribute.Int("dctycoon.run.state_bytes", len(replayed.State)))
 	if err != nil {
 		return nil, err
 	}
-	headHash, err := engine.SHA256Canonical(map[string]any{
-		"rootHash":       rootHash,
-		"parentHeadHash": submission.ParentHeadHash,
-		"requestHash":    requestHash,
-		"stateHash":      stateHash,
+	headHash, err := engineCall(ctx, "hash_head", func() (string, error) {
+		return engine.SHA256Canonical(map[string]any{
+			"rootHash":       rootHash,
+			"parentHeadHash": submission.ParentHeadHash,
+			"requestHash":    requestHash,
+			"stateHash":      stateHash,
+		})
 	})
 	if err != nil {
 		return nil, err
 	}
 
 	metrics := LeaderboardMetrics(replayed.Summary.Metrics)
-	committed, err := repo.CommitVerifiedRun(ctx, CommitVerifiedRunInput{
+	commitCtx, commitSpan := telemetry.StartSpan(ctx, "leaderboard.commit_run",
+		attribute.Int("dctycoon.run.game_month", replayed.Summary.GameMonth),
+		attribute.Int("dctycoon.run.state_bytes", len(replayed.State)))
+	committed, err := repo.CommitVerifiedRun(commitCtx, CommitVerifiedRunInput{
 		ExpectedParentHeadHash: submission.ParentHeadHash,
 		Run: CreateLeaderboardRunRecord(CreateLeaderboardRunInput{
 			RunID: "placeholder", PlayerID: submission.PlayerID, ClientRunID: submission.ClientRunID,
@@ -198,19 +239,22 @@ func commitReplay(
 			AuthoritativeState: replayed.State, GameMonth: replayed.Summary.GameMonth,
 		},
 	})
+	commitSpan.End(err)
 	if err != nil {
 		var stale *StaleRunHeadError
 		if errors.As(err, &stale) {
+			telemetry.Annotate(ctx, attribute.Bool("dctycoon.run.stale_head_recovery", true))
 			current, ferr := repo.FindRunHead(ctx, submission.PlayerID, submission.ClientRunID)
 			if ferr != nil {
 				return nil, ferr
 			}
 			if current != nil && strPtrEq(current.PreviousHeadHash, submission.ParentHeadHash) && current.LastRequestHash == requestHash {
-				return responseFromHead(engine, current)
+				return responseFromHead(ctx, engine, current)
 			}
 		}
 		return nil, err
 	}
+	telemetry.Annotate(ctx, attribute.Bool("dctycoon.run.created", committed.Created))
 
 	return &VerifiedCheckpointResponse{
 		Created: committed.Created, RootHash: committed.Head.RootHash, HeadHash: committed.Head.HeadHash,

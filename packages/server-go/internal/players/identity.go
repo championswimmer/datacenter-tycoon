@@ -34,7 +34,8 @@ type UsernameValidationError struct {
 	Message string
 }
 
-func (e *UsernameValidationError) Error() string { return e.Message }
+func (e *UsernameValidationError) Error() string     { return e.Message }
+func (e *UsernameValidationError) ErrorCode() string { return e.Code }
 
 func newUsernameValidationError(msg string) *UsernameValidationError {
 	return &UsernameValidationError{Code: CodeInvalidUsername, Message: msg}
@@ -46,7 +47,8 @@ type UsernameUnavailableError struct {
 	Message string
 }
 
-func (e *UsernameUnavailableError) Error() string { return e.Message }
+func (e *UsernameUnavailableError) Error() string     { return e.Message }
+func (e *UsernameUnavailableError) ErrorCode() string { return e.Code }
 
 // NewUsernameUnavailableError builds the error with the default message.
 func NewUsernameUnavailableError() *UsernameUnavailableError {

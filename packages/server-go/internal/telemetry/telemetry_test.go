@@ -2,6 +2,8 @@ package telemetry
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -44,6 +46,30 @@ func TestRouteNameIsBounded(t *testing.T) {
 		r := httptest.NewRequest(method, path, nil)
 		if got := RouteName(r); got != want {
 			t.Errorf("%s: got %q want %q", in, got, want)
+		}
+	}
+}
+
+type codedErr struct{ code string }
+
+func (e codedErr) Error() string     { return "coded" }
+func (e codedErr) ErrorCode() string { return e.code }
+
+func TestOutcomeClassification(t *testing.T) {
+	cases := []struct {
+		err  error
+		want string
+	}{
+		{nil, "ok"},
+		{codedErr{"USERNAME_UNAVAILABLE"}, "USERNAME_UNAVAILABLE"},
+		{fmt.Errorf("wrapped: %w", codedErr{"RATE_LIMITED"}), "RATE_LIMITED"},
+		{codedErr{""}, "internal_error"},
+		{context.Canceled, "canceled"},
+		{errors.New("boom"), "internal_error"},
+	}
+	for _, c := range cases {
+		if got := Outcome(c.err); got != c.want {
+			t.Errorf("Outcome(%v) = %q, want %q", c.err, got, c.want)
 		}
 	}
 }

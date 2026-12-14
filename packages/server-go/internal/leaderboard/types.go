@@ -181,6 +181,15 @@ func (e *TickGapExceededError) Error() string    { return e.Message }
 func (e *ReplayRejectedError) Error() string     { return e.Message }
 func (e *QueryValidationError) Error() string    { return e.Message }
 
+func (e *ValidationError) ErrorCode() string         { return e.Code }
+func (e *PlayerNotFoundError) ErrorCode() string     { return e.Code }
+func (e *UnknownRunHeadError) ErrorCode() string     { return e.Code }
+func (e *StaleRunHeadError) ErrorCode() string       { return e.Code }
+func (e *RulesetUnsupportedError) ErrorCode() string { return e.Code }
+func (e *TickGapExceededError) ErrorCode() string    { return e.Code }
+func (e *ReplayRejectedError) ErrorCode() string     { return e.Code }
+func (e *QueryValidationError) ErrorCode() string    { return e.Code }
+
 func NewValidationError(m string) *ValidationError {
 	return &ValidationError{CodeInvalidVerifiedRun, m}
 }

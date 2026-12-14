@@ -10,11 +10,35 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/championswimmer/datacenter-tycoon/server-go/internal/db"
 	"github.com/championswimmer/datacenter-tycoon/server-go/internal/leaderboard"
+	"github.com/championswimmer/datacenter-tycoon/server-go/internal/telemetry"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"go.opentelemetry.io/otel/attribute"
 )
+
+const (
+	runsTable  = "leaderboard_runs"
+	headsTable = "verified_leaderboard_run_heads"
+)
+
+// queryHead runs one head statement in its own span and records the stored game-state size.
+func queryHead(ctx context.Context, q db.RowQuerier, op, sql string, args ...any) (*leaderboard.VerifiedLeaderboardRunHeadRecord, error) {
+	ctx, span := telemetry.StartDBSpan(ctx, op, headsTable, sql)
+	h, err := scanHead(q.QueryRow(ctx, sql, args...))
+	if h != nil {
+		span.SetAttributes(attribute.Int("dctycoon.run.state_bytes", len(h.AuthoritativeState)))
+	}
+	span.End(err)
+	return h, err
+}
+
+// queryRun runs one run statement in its own span.
+func queryRun(ctx context.Context, q db.RowQuerier, op, sql string, args ...any) (*leaderboard.LeaderboardRunRecord, error) {
+	return db.QueryRowOn(ctx, q, op, runsTable, sql, scanRun, args...)
+}
 
 // Repository implements leaderboard.LeaderboardRepository on Postgres.
 type Repository struct {
@@ -104,9 +128,14 @@ func scanHead(row pgx.Row) (*leaderboard.VerifiedLeaderboardRunHeadRecord, error
 }
 
 func (r *Repository) FindRunHead(ctx context.Context, playerID, clientRunID string) (*leaderboard.VerifiedLeaderboardRunHeadRecord, error) {
-	return scanHead(r.pool.QueryRow(ctx,
+	conn, err := db.Acquire(ctx, r.pool)
+	if err != nil {
+		return nil, err
+	}
+	defer conn.Release()
+	return queryHead(ctx, conn, "SELECT",
 		`SELECT `+headCols+` FROM verified_leaderboard_run_heads WHERE player_id = $1 AND client_run_id = $2 LIMIT 1`,
-		playerID, clientRunID))
+		playerID, clientRunID)
 }
 
 // CommitVerifiedRun upserts the run row and the verified head in one
@@ -115,11 +144,21 @@ func (r *Repository) FindRunHead(ctx context.Context, playerID, clientRunID stri
 // violation from a concurrent first insert is reported as a stale head.
 func (r *Repository) CommitVerifiedRun(ctx context.Context, input leaderboard.CommitVerifiedRunInput) (*leaderboard.VerifiedRunCommitResult, error) {
 	var result *leaderboard.VerifiedRunCommitResult
-	err := pgx.BeginFunc(ctx, r.pool, func(tx pgx.Tx) error {
+	// The pool connection is acquired up front (own span) so the transaction span below measures
+	// only BEGIN, the statements and COMMIT/ROLLBACK.
+	conn, err := db.Acquire(ctx, r.pool)
+	if err != nil {
+		return nil, err
+	}
+	defer conn.Release()
+	txCtx, txSpan := telemetry.StartDBInternalSpan(ctx, "db.transaction leaderboard.commit_run",
+		attribute.String("dctycoon.db.tables", runsTable+","+headsTable))
+	err = pgx.BeginFunc(txCtx, conn, func(tx pgx.Tx) error {
+		ctx := txCtx
 		var existingHead *leaderboard.VerifiedLeaderboardRunHeadRecord
-		existingHead, err := scanHead(tx.QueryRow(ctx,
+		existingHead, err := queryHead(ctx, tx, "SELECT FOR UPDATE",
 			`SELECT `+headCols+` FROM verified_leaderboard_run_heads WHERE player_id = $1 AND client_run_id = $2 LIMIT 1 FOR UPDATE`,
-			input.Run.PlayerID, input.Run.ClientRunID))
+			input.Run.PlayerID, input.Run.ClientRunID)
 		if err != nil {
 			return err
 		}
@@ -134,9 +173,9 @@ func (r *Repository) CommitVerifiedRun(ctx context.Context, input leaderboard.Co
 				"Run %s expected parent %s, current head is %s.", input.Run.ClientRunID, jsString(expected), existingHead.HeadHash))
 		}
 
-		existingRun, err := scanRun(tx.QueryRow(ctx,
+		existingRun, err := queryRun(ctx, tx, "SELECT",
 			`SELECT `+runCols+` FROM leaderboard_runs WHERE player_id = $1 AND client_run_id = $2 LIMIT 1`,
-			input.Run.PlayerID, input.Run.ClientRunID))
+			input.Run.PlayerID, input.Run.ClientRunID)
 		if err != nil {
 			return err
 		}
@@ -149,18 +188,18 @@ func (r *Repository) CommitVerifiedRun(ctx context.Context, input leaderboard.Co
 		}
 		var run *leaderboard.LeaderboardRunRecord
 		if existingRun != nil {
-			run, err = scanRun(tx.QueryRow(ctx, `UPDATE leaderboard_runs SET
+			run, err = queryRun(ctx, tx, "UPDATE", `UPDATE leaderboard_runs SET
 				player_id = $1, client_run_id = $2, verification_status = $3, money = $4,
 				cumulative_revenue = $5, total_servers = $6, compute_capacity = $7, memory_capacity = $8,
 				storage_capacity = $9, gpu_capacity = $10, game_month = $11, updated_at = $12
-				WHERE id = $13 RETURNING `+runCols, append(runArgs, existingRun.RunID)...))
+				WHERE id = $13 RETURNING `+runCols, append(runArgs, existingRun.RunID)...)
 		} else {
 			// submitted_at is omitted so the column DEFAULT NOW() applies, as in Drizzle.
-			run, err = scanRun(tx.QueryRow(ctx, `INSERT INTO leaderboard_runs
+			run, err = queryRun(ctx, tx, "INSERT", `INSERT INTO leaderboard_runs
 				(player_id, client_run_id, verification_status, money, cumulative_revenue, total_servers,
 				 compute_capacity, memory_capacity, storage_capacity, gpu_capacity, game_month, updated_at, id)
 				VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING `+runCols,
-				append(runArgs, leaderboard.GenerateLeaderboardRunID())...))
+				append(runArgs, leaderboard.GenerateLeaderboardRunID())...)
 		}
 		if err != nil {
 			return err
@@ -192,21 +231,21 @@ func (r *Repository) CommitVerifiedRun(ctx context.Context, input leaderboard.Co
 		}
 		var head *leaderboard.VerifiedLeaderboardRunHeadRecord
 		if existingHead != nil {
-			head, err = scanHead(tx.QueryRow(ctx, `UPDATE verified_leaderboard_run_heads SET
+			head, err = queryHead(ctx, tx, "UPDATE", `UPDATE verified_leaderboard_run_heads SET
 				player_id = $1, client_run_id = $2, protocol_version = $3, ruleset_id = $4, genesis_seed = $5,
 				genesis_difficulty = $6, root_hash = $7, head_hash = $8, state_hash = $9, previous_head_hash = $10,
 				last_request_hash = $11, game_state_json = $12, game_month = $13, updated_at = $14,
 				revision = $15
 				WHERE player_id = $16 AND client_run_id = $17 RETURNING `+headCols,
-				append(headArgs, existingHead.Revision+1, input.Run.PlayerID, input.Run.ClientRunID)...))
+				append(headArgs, existingHead.Revision+1, input.Run.PlayerID, input.Run.ClientRunID)...)
 		} else {
 			// created_at is omitted so DEFAULT NOW() applies.
-			head, err = scanHead(tx.QueryRow(ctx, `INSERT INTO verified_leaderboard_run_heads
+			head, err = queryHead(ctx, tx, "INSERT", `INSERT INTO verified_leaderboard_run_heads
 				(player_id, client_run_id, protocol_version, ruleset_id, genesis_seed, genesis_difficulty,
 				 root_hash, head_hash, state_hash, previous_head_hash, last_request_hash, game_state_json,
 				 game_month, updated_at, revision)
 				VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15) RETURNING `+headCols,
-				append(headArgs, 1)...))
+				append(headArgs, 1)...)
 		}
 		if err != nil {
 			return err
@@ -217,6 +256,10 @@ func (r *Repository) CommitVerifiedRun(ctx context.Context, input leaderboard.Co
 		result = &leaderboard.VerifiedRunCommitResult{Created: existingHead == nil, Run: *run, Head: *head}
 		return nil
 	})
+	if result != nil {
+		txSpan.SetAttributes(attribute.Bool("dctycoon.run.created", result.Created))
+	}
+	txSpan.End(err)
 	if err != nil {
 		var pgErr *pgconn.PgError
 		if errors.As(err, &pgErr) && pgErr.Code == "23505" && input.ExpectedParentHeadHash == nil {
@@ -268,20 +311,37 @@ func (r *Repository) ListRuns(ctx context.Context, query leaderboard.Leaderboard
 	}
 	sql += ` ORDER BY ` + col + ` DESC, r.submitted_at ASC, r.client_run_id ASC, r.id ASC LIMIT $1`
 
-	rows, err := r.pool.Query(ctx, sql, query.Limit)
+	conn, err := db.Acquire(ctx, r.pool)
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
-	out := []leaderboard.LeaderboardRunRecord{}
-	for rows.Next() {
-		run, err := scanRun(rows)
+	defer conn.Release()
+
+	ctx, span := telemetry.StartDBSpan(ctx, "SELECT", runsTable, sql)
+	span.SetAttributes(
+		attribute.String("dctycoon.leaderboard.metric", query.Metric),
+		attribute.String("dctycoon.leaderboard.visibility", query.Visibility),
+		attribute.Bool("dctycoon.leaderboard.join_heads", query.Visibility != "all"),
+		attribute.Int("dctycoon.leaderboard.limit", query.Limit))
+	out, err := func() ([]leaderboard.LeaderboardRunRecord, error) {
+		rows, err := conn.Query(ctx, sql, query.Limit)
 		if err != nil {
 			return nil, err
 		}
-		out = append(out, *run)
-	}
-	return out, rows.Err()
+		defer rows.Close()
+		out := []leaderboard.LeaderboardRunRecord{}
+		for rows.Next() {
+			run, err := scanRun(rows)
+			if err != nil {
+				return nil, err
+			}
+			out = append(out, *run)
+		}
+		return out, rows.Err()
+	}()
+	span.SetAttributes(attribute.Int("db.response.returned_rows", len(out)))
+	span.End(err)
+	return out, err
 }
 
 func splitCols(s string) []string {
