@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { isModalDialogOpen } from "../engine/inputBlock.js";
 import { parseRoute } from "@datacenter-tycoon/web/router/hashRouter";
 import { createHallState, HALL_DC } from "../scenes/hall/hallTestFixture.js";
-import { Hud } from "./Hud.js";
+import { Hud, type HudProps } from "./Hud.js";
 import { actionForRoute, panelForHash } from "./hudPanels.js";
 import { TUTORIAL_3D_STEPS } from "./tutorial3d.js";
 import { parseSceneRoute } from "../engine/routes.js";
@@ -15,7 +15,7 @@ beforeEach(() => {
   window.localStorage?.clear?.();
 });
 
-function renderHud(route: Parameters<typeof Hud>[0]["route"] = { scene: "hall", datacenterId: HALL_DC }) {
+function renderHud(route: HudProps["route"] = { scene: "hall", datacenterId: HALL_DC }) {
   const store = createGameStore(createHallState({ racks: 6 }));
   const view = render(
     <StoreProvider store={store}>

@@ -59,6 +59,8 @@ export class Engine<TModel = unknown> {
   readonly transition: SceneTransition;
   /** Left click / tap: "select at screen point" (consumed by picking, #141). */
   readonly select: Emitter<ScreenSelectEvent> = createEmitter<ScreenSelectEvent>();
+  /** Emitted at the end of every rendered frame (after the camera and scene updated): DOM overlays follow the camera. */
+  readonly frameDone: Emitter<void> = createEmitter<void>();
 
   private pending: SceneRoute | null = null;
   private pendingReady = false;
@@ -185,6 +187,7 @@ export class Engine<TModel = unknown> {
     if (this.controller.update(dt)) animating = true;
 
     if (!animating && this.viewDirty) this.persistView();
+    this.frameDone.emit();
     return animating;
   }
 
@@ -201,6 +204,7 @@ export class Engine<TModel = unknown> {
     this.navToken += 1;
     this.unsubscribeSelect();
     this.select.clear();
+    this.frameDone.clear();
     this.input.dispose();
     this.controller.dispose();
     this.prefs.dispose();
