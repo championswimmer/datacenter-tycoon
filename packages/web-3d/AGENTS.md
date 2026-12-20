@@ -105,6 +105,7 @@ packages/web-3d/src/
 │   ├── assetLoader.ts     #   GLTF + Meshopt + KTX2, cache, byte progress, per-scene disposal (#95)
 │   ├── routes.ts, transition.ts                            # hash routes, dolly + fade (#96)
 │   └── SceneHost.tsx, LoadingOverlay.tsx                   # the thin React layer
+├── scenes/district/       # city district scene (#129): generator, campus lots, links, traffic + steam; HUD panel in hud/district/
 ├── scenes/hall/           # datacenter hall scene (#134): layout, floor, racks, cutaway, staff, overlays
 ├── hud/                   # overlay HUD: pointer-events none container, `auto` panels (shared TopBar, dialogs, scene nav, controls help, hall overlay switcher in `hud/hall/`)
 ├── scene/                 # R3F <Canvas> mount (SceneCanvas), bench layout helpers
@@ -165,6 +166,17 @@ the barrel `src/render/index.ts` exports them. Rules:
 - To add a prop: write `src/render/<prop>.ts` + `<prop>.test.ts` (vertex budget, bounding box vs requested size, determinism,
   `usesOnlyRegisteredMaterials`), export it from `index.ts`, add it to `gallery.ts`. Assets other than code (GLB) follow
   `scripts/assets/README.md`; credits live in `assets/credits.json` (→ `assets/LICENSES.md`).
+
+## District scene (`src/scenes/district`, #129)
+
+- `districtGenerator.ts` (pure, seeded by `hash(gameSeed, regionId)`, never in `GameState`), `districtLayout.ts` (`layoutDistrict`,
+  `pickDistrict`, `lotAtPoint`), `infrastructureLinks.ts` (canonical views → feeds / yards / fibre), `lotModel.ts` (lot sizing,
+  `attachmentParamsFor`), `terrain.ts` + `landmarks.ts`, `campus.ts`, `traffic.ts`, `steam.ts`, `districtScene.ts`.
+- World origin = centre of the campus zone; 1 tile = 8 m. Slot sizes are `LOT_TILES`; changing a shell or attachment size may
+  require changing them (a test fails when a shell + max attachments no longer fit).
+- Placement is stable: lots depend only on (builtAtTick, id) order and spec class; never reorder or re-seed the generator without
+  updating its inline snapshot on purpose.
+- Ambient life: `districtQuality` (`quality.ts`) is the setting hook (`"low"` disables traffic and steam).
 
 ## Importing shared web modules
 

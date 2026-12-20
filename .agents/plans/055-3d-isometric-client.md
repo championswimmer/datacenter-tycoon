@@ -61,11 +61,11 @@ owner: web-3d
   - [ ] #126 Region data overlays: power cost, wages, tax, remaining pools
   - [ ] #127 Region selection → `RegionPanel` and build-datacenter flow
   - [ ] #128 Contract region-affinity hints on the map
-- [ ] **Phase 6 — City district scene (per-region campus view)** ([#129](https://github.com/championswimmer/datacenter-tycoon/issues/129))
-  - [ ] #130 Deterministic district generator: `hash(seed, regionId)` → tile grid
-  - [ ] #131 Campus lots: placing the player's datacenters in a district
-  - [ ] #132 Infrastructure links: grid feed, on-site generation, regional fiber
-  - [ ] #133 Ambient district life: traffic, cooling-tower steam, birds
+- [x] **Phase 6 — City district scene (per-region campus view)** ([#129](https://github.com/championswimmer/datacenter-tycoon/issues/129))
+  - [x] #130 Deterministic district generator: `hash(seed, regionId)` → tile grid
+  - [x] #131 Campus lots: placing the player's datacenters in a district
+  - [x] #132 Infrastructure links: grid feed, on-site generation, regional fiber
+  - [x] #133 Ambient district life: traffic, cooling-tower steam (birds: optional, not built)
 - [x] **Phase 7 — Datacenter hall scene (cut-away interior)** ([#134](https://github.com/championswimmer/datacenter-tycoon/issues/134))
   - [x] #135 Hall floor layout from `DatacenterGrid`
   - [x] #136 Racks from placements: instanced by height class
@@ -366,6 +366,26 @@ Steps are issues #124–#128. Acceptance: a datacenter can be built entirely fro
 **Goal**: each region opens into a sunny district where the player's campuses sit among roads, power plants and trees.
 
 Steps are issues #130–#133. Acceptance: same seed + region ⇒ same district (tested); lots never overlap and are stable across reloads.
+
+**Done** (`packages/web-3d/src/scenes/district/`, HUD panel in `hud/district/`):
+
+- **#130** `generateDistrict(gameSeed, regionId)`: ~55×42 tiles of 8 m, centred on the campus zone (world origin). Road lattice with
+  seed-dependent block sizes, a campus zone of three bands (hyperscale / warehouse / garage slots, seed-dependent order), one water
+  edge + beach that cuts the roads, a power plant (twin cooling towers, stacks, turbine hall with sign, substation, solar), a fibre
+  hub, parks, and city blocks filled by a small wave-function-collapse step (house / shop / office / industrial / plaza / lawn
+  with adjacency rules). `RenderModel` now carries `seed` and `game {speed, paused}` for this and the cosmetic clock.
+- **#131** `layoutDistrict(district, datacenters)`: (builtAtTick, id) order → lowest-rank free slot of the size class, then larger
+  slots, then overflow shelves south of the grid. Lots reserve room for the maximum upgrade attachments (a test checks the shell +
+  max attachments fit `LOT_TILES`). Click/tap → `pickDistrict` ray vs lot hit boxes → `#/dc/<id>`; the next free lot shows a
+  "BUILD HERE" marker that opens the shared `NewDatacenterModal` (also reachable from the HUD panel). Engine plumbing:
+  `SceneContext.select/getCamera/navigate`, optional per-frame `SceneModule.frame()`.
+- **#132** `planInfrastructureLinks` maps canonical views to visuals: a grid feed (road-routed power line, shared stretches built
+  once) per datacenter with `gridImportKw > 0`; generator sets / solar tables from effective on-site generation (solar field is
+  visually capped per tier); fibre links between consecutive `fabric.memberDcIds` plus first member → hub, only while the fabric
+  is active. Tests cover the mapping.
+- **#133** GPU traffic (vehicles on rounded-rectangle road loops computed in the vertex shader, one draw per vehicle kind) and
+  instanced billboard steam above cooling towers. Driven by `AnimationClock` (frozen while paused), skipped when the camera
+  does not see them and when `districtQuality.set("low")` (hook for #153). Birds were optional and are not built.
 
 ## Phase 7 — Datacenter hall scene
 
