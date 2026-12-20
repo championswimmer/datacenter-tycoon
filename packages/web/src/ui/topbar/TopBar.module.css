@@ -349,3 +349,98 @@
     white-space: normal;
   }
 }
+
+/* ── Compact (phone) layout, `compact` prop — the 3D client ──────────────────────────────────────────────────────────────
+   Row 1: logo, cash, net/mo, date, "more" toggle. Row 2: audio, reset, help, LED, speed controls (44 px targets). Everything
+   else (company, total revenue, revenue / opex per month, reliability) is in `.moreStats`, in flow under the bar. */
+.compact .bar {
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  flex-wrap: nowrap;
+  height: auto;
+  min-height: 0;
+  gap: var(--space-1);
+  padding: var(--space-1) max(var(--mobile-shell-gutter), var(--safe-area-right)) var(--space-1) max(var(--mobile-shell-gutter), var(--safe-area-left));
+}
+
+.compactRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.compactRow .hudBlock {
+  min-width: 0;
+}
+
+.compactRow .logo {
+  font-size: var(--text-md);
+  letter-spacing: 0.14em;
+}
+
+.compactControls {
+  justify-content: space-between;
+  gap: var(--space-1);
+}
+
+.compact .speeds {
+  gap: var(--space-1);
+}
+
+.compact .speedBtn {
+  min-width: var(--touch-target-min);
+  min-height: var(--touch-target-min);
+  padding: 0 var(--space-2);
+}
+
+.statsToggle {
+  margin-left: auto;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--touch-target-min);
+  height: var(--touch-target-min);
+  border: 1px solid var(--grid);
+  border-radius: 50%;
+  background: transparent;
+  color: var(--fg-1);
+  font-size: var(--text-md);
+  cursor: pointer;
+}
+
+.statsToggle[aria-expanded="true"] {
+  color: var(--neon-cyan);
+  border-color: var(--neon-cyan);
+}
+
+.moreStats {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-3) max(var(--mobile-shell-gutter), var(--safe-area-right)) var(--space-3) max(var(--mobile-shell-gutter), var(--safe-area-left));
+  background: var(--bg-1);
+  border-bottom: 1px solid var(--grid);
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.25);
+}
+
+.moreIdentity {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.moreStats .company {
+  max-width: none;
+}
+
+.moreGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3) var(--space-4);
+}
+
+.moreGrid .hudMeta {
+  white-space: normal;
+}
