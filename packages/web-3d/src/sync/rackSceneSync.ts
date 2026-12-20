@@ -155,8 +155,9 @@ export class RackSceneSync {
     for (const entry of this.classes.values()) {
       entry.sync.dispose();
       this.object.remove(entry.sync.object);
-      entry.geometry.dispose();
-      entry.material.dispose();
+      // Resources tagged `userData.shared` (the cached rack geometry, the shared rack material) outlive this sync.
+      if (entry.geometry.userData.shared !== true) entry.geometry.dispose();
+      if (entry.material.userData.shared !== true) entry.material.dispose();
     }
     this.classes.clear();
     this.tracked.clear();
