@@ -30,7 +30,31 @@ describe("camera prefs parsing", () => {
       projection: "orthographic" as const,
       scenes: { world: { yawIndex: 2, zoom: 1.5 }, hall: { yawIndex: 0, zoom: 0.75 } },
     };
-    expect(parseCameraPrefs(serializeCameraPrefs(prefs))).toEqual(prefs);
+    // The world map is always north-up: a stored world yaw is ignored on read.
+    expect(parseCameraPrefs(serializeCameraPrefs(prefs))).toEqual({
+      ...prefs,
+      scenes: { world: { yawIndex: 0, zoom: 1.5 }, hall: { yawIndex: 0, zoom: 0.75 } },
+    });
+    const district = { projection: "perspective" as const, scenes: { district: { yawIndex: 3, zoom: 0.8 } } };
+    expect(parseCameraPrefs(serializeCameraPrefs(district))).toEqual(district);
+  });
+
+  it("migrates diagonal-era (version 1) prefs: the old world view is dropped, everything else kept", () => {
+    const legacy = JSON.stringify({
+      version: 1,
+      projection: "orthographic",
+      scenes: { world: { yawIndex: 1, zoom: 1.5 }, district: { yawIndex: 2, zoom: 1.1 }, hall: { yawIndex: 3, zoom: 2 } },
+    });
+    expect(parseCameraPrefs(legacy)).toEqual({
+      projection: "orthographic",
+      scenes: { district: { yawIndex: 2, zoom: 1.1 }, hall: { yawIndex: 3, zoom: 2 } },
+    });
+    expect(parseCameraPrefs(legacy).scenes.world).toBeUndefined();
+  });
+
+  it("never reads a non-zero world yaw, even from current-version data", () => {
+    const raw = JSON.stringify({ version: 2, projection: "perspective", scenes: { world: { yawIndex: 3, zoom: 1.2 } } });
+    expect(parseCameraPrefs(raw).scenes.world).toEqual({ yawIndex: 0, zoom: 1.2 });
   });
 
   it.each([
@@ -39,7 +63,7 @@ describe("camera prefs parsing", () => {
     ["not json", "{oops"],
     ["array", "[]"],
     ["string", '"x"'],
-    ["wrong version", '{"version":2,"projection":"orthographic"}'],
+    ["wrong version", '{"version":3,"projection":"orthographic"}'],
   ])("falls back to defaults on %s", (_name, raw) => {
     expect(parseCameraPrefs(raw)).toEqual(defaultCameraPrefs());
   });
@@ -114,8 +138,8 @@ describe("CameraPrefsStore", () => {
 
   it("coalesces bursts of updates into one write and writes on flush", () => {
     const { storage, store, timers } = setup();
-    store.setView("world", { yawIndex: 1, zoom: 1 });
-    store.setView("world", { yawIndex: 2, zoom: 1.2 });
+    store.setView("district", { yawIndex: 1, zoom: 1 });
+    store.setView("district", { yawIndex: 2, zoom: 1.2 });
     store.setProjection("orthographic");
     expect(storage.setItem).not.toHaveBeenCalled();
     expect(timers).toHaveLength(1);
@@ -123,7 +147,7 @@ describe("CameraPrefsStore", () => {
     expect(storage.setItem).toHaveBeenCalledTimes(1);
     expect(parseCameraPrefs(storage.data.get(CAMERA_PREFS_KEY))).toEqual({
       projection: "orthographic",
-      scenes: { world: { yawIndex: 2, zoom: 1.2 } },
+      scenes: { district: { yawIndex: 2, zoom: 1.2 } },
     });
   });
 

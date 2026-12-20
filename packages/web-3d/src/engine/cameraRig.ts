@@ -10,14 +10,16 @@ import { OrthographicCamera, PerspectiveCamera } from "three";
 import {
   CAMERA_FOV_DEG,
   CAMERA_PITCH_DEG,
+  baseYawOf,
   clampDistance,
-  clampTarget,
+  clampTargetForView,
   computeCameraPose,
   damp,
   distanceForZoom,
   orthographicHalfExtents,
   panDeltaFromDirection,
   panDeltaFromPixels,
+  resolveBounds,
   wrapYawIndex,
   yawDegForSteps,
   yawStepsForDeg,
@@ -36,7 +38,7 @@ const ZOOM_LAMBDA = 12;
 const YAW_LAMBDA = 9;
 
 export interface SceneView {
-  /** Yaw index 0..3 (0 = classic 45° diagonal). */
+  /** Yaw index 0..3 (0 = the scene's base yaw: the classic 45° diagonal, or north-up for the world). */
   yawIndex: number;
   /** `defaultDistance / distance`: >1 is zoomed in. */
   zoom: number;
@@ -57,7 +59,10 @@ export class CameraRig {
   readonly orthographic: OrthographicCamera;
 
   private projection: Projection;
+  /** The scene's bounds as declared. */
   private bounds: SceneBounds;
+  /** `bounds` with the viewport-dependent distances resolved (`bounds.framing`); what every clamp uses. */
+  private effective: SceneBounds;
   private goal: CameraGoal;
   private current: { target: [number, number]; yawDeg: number; distance: number };
   private aspect = 1;
@@ -70,6 +75,7 @@ export class CameraRig {
 
   constructor(bounds: SceneBounds = DEFAULT_BOUNDS, projection: Projection = "perspective") {
     this.bounds = bounds;
+    this.effective = bounds;
     this.projection = projection;
     this.perspective = new PerspectiveCamera(CAMERA_FOV_DEG, 1, CAMERA_NEAR, CAMERA_FAR);
     this.orthographic = new OrthographicCamera(-1, 1, 1, -1, CAMERA_NEAR, CAMERA_FAR);
@@ -77,7 +83,7 @@ export class CameraRig {
     (this.perspective as PerspectiveCamera & { manual?: boolean }).manual = true;
     (this.orthographic as OrthographicCamera & { manual?: boolean }).manual = true;
     this.goal = { target: centreOf(bounds), yawSteps: 0, distance: bounds.defaultDistance };
-    this.current = { target: [...this.goal.target], yawDeg: yawDegForSteps(0), distance: this.goal.distance };
+    this.current = { target: [...this.goal.target], yawDeg: this.goalYawDeg, distance: this.goal.distance };
     this.apply();
   }
 
@@ -94,13 +100,28 @@ export class CameraRig {
     return this.bounds;
   }
 
+  /** The bounds the camera is actually clamped to for the current viewport (distances resolved from `framing`). */
+  get resolvedBounds(): SceneBounds {
+    return this.effective;
+  }
+
+  /** True when the scene is always shown at its base yaw (the world map). */
+  get yawLocked(): boolean {
+    return this.bounds.yawLocked === true;
+  }
+
+  /** Yaw (degrees) of the goal orientation. */
+  get goalYawDeg(): number {
+    return yawDegForSteps(this.goal.yawSteps, baseYawOf(this.bounds));
+  }
+
   /** Goal yaw index 0..3. */
   get yawIndex(): number {
     return wrapYawIndex(this.goal.yawSteps);
   }
 
   get zoom(): number {
-    return zoomForDistance(this.goal.distance, this.bounds);
+    return zoomForDistance(this.goal.distance, this.effective);
   }
 
   get targetGoal(): Vec2 {
@@ -121,8 +142,16 @@ export class CameraRig {
 
   setViewport(width: number, height: number): void {
     if (width <= 0 || height <= 0) return;
+    const previousAspect = this.aspect;
     this.aspect = width / height;
     this.viewportHeight = height;
+    if (this.aspect !== previousAspect && this.bounds.framing) {
+      // The framing depends on the aspect: keep the player's relative zoom through a resize / rotation.
+      const zoom = this.zoom;
+      this.effective = resolveBounds(this.bounds, this.aspect);
+      this.goal.distance = distanceForZoom(zoom, this.effective);
+      this.goal.target = this.clampTo(this.goal.target, this.goal.distance);
+    }
     this.dirty = true;
   }
 
@@ -139,20 +168,23 @@ export class CameraRig {
    */
   setBounds(bounds: SceneBounds, options: { reset?: boolean; snap?: boolean } = {}): void {
     this.bounds = bounds;
+    this.effective = resolveBounds(bounds, this.aspect);
     if (options.reset) {
       this.goal.target = centreOf(bounds);
-      this.goal.distance = bounds.defaultDistance;
+      this.goal.distance = this.effective.defaultDistance;
     }
-    this.goal.target = clampTarget(this.goal.target, bounds);
-    this.goal.distance = clampDistance(this.goal.distance, bounds);
+    if (bounds.yawLocked) this.goal.yawSteps = 0;
+    this.goal.distance = clampDistance(this.goal.distance, this.effective);
+    this.goal.target = this.clampTo(this.goal.target, this.goal.distance);
     if (options.snap) this.snapToGoal();
     this.dirty = true;
   }
 
   /** Restores a persisted per-scene view (yaw index + zoom). Clamped to the current bounds. */
   applyView(view: SceneView, options: { snap?: boolean } = {}): void {
-    this.goal.yawSteps = wrapYawIndex(view.yawIndex);
-    this.goal.distance = distanceForZoom(Number.isFinite(view.zoom) && view.zoom > 0 ? view.zoom : 1, this.bounds);
+    this.goal.yawSteps = this.yawLocked ? 0 : wrapYawIndex(view.yawIndex);
+    this.goal.distance = distanceForZoom(Number.isFinite(view.zoom) && view.zoom > 0 ? view.zoom : 1, this.effective);
+    this.goal.target = this.clampTo(this.goal.target, this.goal.distance);
     if (options.snap) this.snapToGoal();
     this.dirty = true;
   }
@@ -163,7 +195,7 @@ export class CameraRig {
 
   /** Moves the target (clamped) — e.g. to focus a datacenter. */
   setTarget(target: Vec2, options: { snap?: boolean } = {}): void {
-    this.goal.target = clampTarget(target, this.bounds);
+    this.goal.target = this.clampTo(target, this.goal.distance);
     if (options.snap) this.snapToGoal();
     this.dirty = true;
   }
@@ -172,28 +204,30 @@ export class CameraRig {
     const [dx, dz] = panDeltaFromPixels(
       dxPx,
       dyPx,
-      yawDegForSteps(this.goal.yawSteps),
+      this.goalYawDeg,
       this.goal.distance,
       this.viewportHeight,
     );
-    this.goal.target = clampTarget([this.goal.target[0] + dx, this.goal.target[1] + dz], this.bounds);
+    this.goal.target = this.clampTo([this.goal.target[0] + dx, this.goal.target[1] + dz], this.goal.distance);
     this.dirty = true;
   }
 
   /** Screen-relative pan, `right`/`up` in −1..1, `amount` in world units. */
   panByDirection(right: number, up: number, amount: number): void {
-    const [dx, dz] = panDeltaFromDirection(right, up, yawDegForSteps(this.goal.yawSteps), amount);
-    this.goal.target = clampTarget([this.goal.target[0] + dx, this.goal.target[1] + dz], this.bounds);
+    const [dx, dz] = panDeltaFromDirection(right, up, this.goalYawDeg, amount);
+    this.goal.target = this.clampTo([this.goal.target[0] + dx, this.goal.target[1] + dz], this.goal.distance);
     this.dirty = true;
   }
 
-  /** Rotates by whole 90° steps (positive = the world turns clockwise on screen). */
+  /** Rotates by whole 90° steps (positive = the world turns clockwise on screen). No-op in a yaw-locked scene. */
   rotateSteps(steps: number): void {
+    if (this.yawLocked) return;
     this.goal.yawSteps += Math.round(steps);
     this.dirty = true;
   }
 
   setYawIndex(index: number): void {
+    if (this.yawLocked) return;
     const wrapped = wrapYawIndex(index);
     // Take the shortest way round from the current goal.
     const base = this.goal.yawSteps - wrapYawIndex(this.goal.yawSteps);
@@ -206,7 +240,17 @@ export class CameraRig {
 
   /** Multiplicative zoom (`factor > 1` zooms in), optionally toward the cursor at `ndc` (−1..1, y up). */
   zoomBy(factor: number, ndc: Vec2 | null = null): void {
-    this.goal = zoomTowardCursor(this.goal, factor, ndc, this.aspect, this.projection === "orthographic", this.bounds);
+    this.goal = zoomTowardCursor(
+      this.goal,
+      factor,
+      ndc,
+      this.aspect,
+      this.projection === "orthographic",
+      this.effective,
+      (target, distance) => this.clampTo(target, distance),
+    );
+    // Zooming out widens the view: keep it inside the scene (a no-op for scenes without `framing`).
+    this.goal.target = this.clampTo(this.goal.target, this.goal.distance);
     this.dirty = true;
   }
 
@@ -225,7 +269,7 @@ export class CameraRig {
 
   /** Advances the damping. Returns `true` while the camera is still moving (the host should render another frame). */
   update(dt: number): boolean {
-    const goalYawDeg = yawDegForSteps(this.goal.yawSteps);
+    const goalYawDeg = this.goalYawDeg;
     const before = this.dirty;
     const prevX = this.current.target[0];
     const prevZ = this.current.target[1];
@@ -252,7 +296,7 @@ export class CameraRig {
     return (
       this.current.target[0] !== this.goal.target[0] ||
       this.current.target[1] !== this.goal.target[1] ||
-      this.current.yawDeg !== yawDegForSteps(this.goal.yawSteps) ||
+      this.current.yawDeg !== this.goalYawDeg ||
       this.current.distance !== this.goal.distance
     );
   }
@@ -260,7 +304,7 @@ export class CameraRig {
   /** Jumps the current state onto the goal (no damping). */
   snapToGoal(): void {
     this.current.target = [...this.goal.target];
-    this.current.yawDeg = yawDegForSteps(this.goal.yawSteps);
+    this.current.yawDeg = this.goalYawDeg;
     this.current.distance = this.goal.distance;
     this.dirty = true;
     this.apply();
@@ -271,7 +315,7 @@ export class CameraRig {
     if (this.isAnimating()) return;
     const steps = wrapYawIndex(this.goal.yawSteps);
     this.goal.yawSteps = steps;
-    this.current.yawDeg = yawDegForSteps(steps);
+    this.current.yawDeg = yawDegForSteps(steps, baseYawOf(this.bounds));
   }
 
   /** Writes the current pose onto the active camera. */
@@ -311,9 +355,19 @@ export class CameraRig {
     return this.goal.yawSteps;
   }
 
-  /** Re-derives yaw steps from a degrees value that is on the grid. */
-  static stepsForDeg(deg: number): number {
-    return yawStepsForDeg(deg);
+  /** Re-derives yaw steps from a degrees value that is on the grid (relative to `baseYawDeg`, default 45°). */
+  static stepsForDeg(deg: number, baseYawDeg?: number): number {
+    return yawStepsForDeg(deg, baseYawDeg);
+  }
+
+  /** Clamps a ground target for the given distance: into the scene rectangle, keeping a framed view inside it. */
+  private clampTo(target: Vec2, distance: number): [number, number] {
+    return clampTargetForView(target, this.effective, {
+      yawDeg: this.goalYawDeg,
+      distance,
+      aspect: this.aspect,
+      orthographic: this.projection === "orthographic",
+    });
   }
 }
 

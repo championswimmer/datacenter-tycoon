@@ -19,6 +19,25 @@ export interface SceneBounds {
   maxDistance: number;
   /** Distance used at zoom 1 and when a scene opens for the first time. */
   defaultDistance: number;
+  /**
+   * Yaw (degrees) of yaw index 0 for this scene. Default 45 (the classic isometric diagonal); 0 is "north-up": the
+   * camera sits south of the target looking north (−z), so north is at the top of the screen and west on the left.
+   */
+  baseYawDeg?: number;
+  /** The scene is always shown at its base yaw: Q/E, touch twist and persisted yaw are ignored (the world map). */
+  yawLocked?: boolean;
+  /**
+   * Viewport-aware framing for wide scenes (the world map). When set, `defaultDistance`/`maxDistance` are derived from
+   * the viewport aspect so that the centre line of the screen spans `defaultHalfWidth` (zoom 1) / `maxHalfWidth`
+   * (furthest zoom-out) world units either side of the target, and the camera target is clamped so that centre-line
+   * footprint stays inside the rectangle (the view never wanders off the map).
+   */
+  framing?: {
+    defaultHalfWidth: number;
+    /** Default half-width for landscape screens (aspect ≥ 1.4; blended in from aspect 1), e.g. to keep a left HUD column clear. */
+    wideDefaultHalfWidth?: number;
+    maxHalfWidth: number;
+  };
 }
 
 /** Which scene is showing and what it is about (#96). Mirrors the hash routes `#/world`, `#/region/<id>`, `#/dc/<id>`. */

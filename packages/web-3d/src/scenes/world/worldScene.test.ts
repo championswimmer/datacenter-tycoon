@@ -1,4 +1,4 @@
-import { BufferAttribute, BufferGeometry, Group, InstancedMesh, Mesh, PerspectiveCamera } from "three";
+import { BufferAttribute, BufferGeometry, Group, InstancedMesh, Mesh, PerspectiveCamera, Vector3 } from "three";
 import type { GLTF } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { REGION_CATALOG, type RegionId } from "@datacenter-tycoon/game-logic";
@@ -7,6 +7,7 @@ import { projectRenderModel } from "../../model/renderModel";
 import { swatchUv } from "../../render/palette";
 import { buildDatacenter, createTestGame } from "../../testing/gameStates";
 import { pctToWorld } from "./mapProjection";
+import { CameraRig } from "../../engine/cameraRig";
 import { createWorldScene, WORLD_BOUNDS } from "./worldScene";
 import { resetWorldUi, setWorldUi } from "./worldUiStore";
 
@@ -143,5 +144,61 @@ describe("world scene (#123)", () => {
     const { scene, ctx, assets } = setup();
     await scene.preload?.(ctx, { scene: "world" });
     expect(assets.preload).toHaveBeenCalledWith("world", ["/models/test.glb"]);
+  });
+});
+
+describe("world camera framing (north-up)", () => {
+  const regions = Object.values(REGION_CATALOG).map((region) => ({ id: region.id as string, ...pctToWorld(region.coordinates.x, region.coordinates.y) }));
+  const rigFor = (width: number, height: number): CameraRig => {
+    const rig = new CameraRig(WORLD_BOUNDS);
+    rig.setViewport(width, height);
+    rig.setBounds(WORLD_BOUNDS, { reset: true, snap: true });
+    return rig;
+  };
+  const screenOf = (rig: CameraRig, x: number, z: number, width: number, height: number) => {
+    rig.camera.updateMatrixWorld();
+    const v = new Vector3(x, 1.5, z).project(rig.camera);
+    return { x: (v.x * 0.5 + 0.5) * width, y: (-v.y * 0.5 + 0.5) * height };
+  };
+
+  it("is north-up and locked: yaw 0, so the world no longer looks diagonal", () => {
+    expect(WORLD_BOUNDS.baseYawDeg).toBe(0);
+    expect(WORLD_BOUNDS.yawLocked).toBe(true);
+    const rig = rigFor(1280, 800);
+    rig.rotateSteps(1);
+    rig.update(1);
+    expect(rig.yawDeg).toBe(0);
+  });
+
+  it.each([
+    ["1280×800 desktop", 1280, 800, { left: 150, top: 60, bottom: 60 }],
+    ["390×844 phone", 390, 844, { left: 0, top: 190, bottom: 130 }],
+  ])("frames all eight regions on a %s screen, clear of the HUD", (_name, width, height, hud) => {
+    const rig = rigFor(width, height);
+    expect(regions).toHaveLength(8);
+    for (const region of regions) {
+      const p = screenOf(rig, region.x, region.z, width, height);
+      expect(p.x, `${region.id} x`).toBeGreaterThan(hud.left + 12);
+      expect(p.x, `${region.id} x`).toBeLessThan(width - 12);
+      expect(p.y, `${region.id} y`).toBeGreaterThan(hud.top);
+      expect(p.y, `${region.id} y`).toBeLessThan(height - hud.bottom);
+    }
+    expect(rig.getView().zoom).toBe(1);
+  });
+
+  it("the camera target stays on the map whatever the player drags or zooms", () => {
+    const rig = rigFor(1280, 800);
+    rig.panByPixels(-1e6, -1e6);
+    rig.zoomBy(4);
+    rig.panByDirection(1, 1, 1e6);
+    rig.update(5);
+    const [x, z] = rig.getState().target;
+    expect(Math.abs(x)).toBeLessThanOrEqual(WORLD_BOUNDS.maxX);
+    expect(Math.abs(z)).toBeLessThanOrEqual(WORLD_BOUNDS.maxZ);
+    rig.zoomBy(1e-6);
+    rig.update(5);
+    expect(rig.getState().distance).toBeCloseTo(rig.resolvedBounds.maxDistance, 6);
+    expect(rig.getState().target[0]).toBeCloseTo(0, 6);
+    expect(rig.getState().target[1]).toBeCloseTo(0, 6);
   });
 });

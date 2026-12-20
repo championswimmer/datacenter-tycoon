@@ -521,3 +521,4 @@ above the initial 2D budget, which is why 3D is a separate workspace (ADR) and w
 - 2026-12-20 — Phase 2 (rendering core, #89–#96) implemented on `feat/web-3d-render-core`.
 - 2026-12-20 — Phase 4 (procedural geometry and asset pipeline, #104–#122) implemented on `feat/web-3d-geometry`.
 - 2026-12-20 — Phase 8 (interaction and HUD, #141–#147) implemented on `feat/web-3d-interaction`.
+- 2026-12-20 — World map camera is north-up (per-scene `baseYawDeg` + `yawLocked`, viewport-aware `framing`, prefs data v2), world label collision avoidance, and the HUD left column (scene nav + management menu) in one flow container (#123). Needs real-device verification: the phone framing and pinch/pan feel on the north-up map.

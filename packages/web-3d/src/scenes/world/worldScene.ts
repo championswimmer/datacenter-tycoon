@@ -30,24 +30,35 @@ import { PALETTE, swatchUv, type SwatchName } from "../../render/palette";
 import { buildTreeGeometry, TREE_VARIANTS } from "../../render/trees";
 import type { RenderDatacenter, RenderModel, RenderRegion } from "../../model/types";
 import type { SceneContext, SceneModule } from "../../engine/sceneModule";
+import { NORTH_UP_YAW_DEG } from "../../engine/cameraMath";
 import type { SceneBounds } from "../../engine/types";
 import { buildMountainGeometry, scatterDecor, type DecorPlacement } from "./decor";
 import { buildCityGeometry, buildLandmark, PLINTH_RADIUS } from "./landmarks";
-import { LAND_HEIGHT, pctToWorld, worldCurve } from "./mapProjection";
+import { LAND_HEIGHT, pctToWorld, WORLD_DEPTH, WORLD_WIDTH, worldCurve } from "./mapProjection";
 import { buildMarkersGeometry, markerSignature, type MarkerSpec } from "./markers";
 import { buildFarOceanGeometry, buildOceanGeometry } from "./ocean";
 import { computeOverlayScale, OVERLAY_RAMP, type OverlayScale } from "./overlayModes";
 import { getWorldUi, subscribeWorldUi, type WorldUiState } from "./worldUiStore";
 import type { ScenePick } from "../../engine/scenePick";
 
+/**
+ * North-up (yaw 0, locked): the camera sits south of the target and looks north with the usual 45° pitch, so north is at
+ * the top of the screen and west on the left. The bounds are the map rectangle; `framing` derives the zoom-1 and furthest
+ * zoom-out distances from the viewport aspect, so all eight regions are framed on a 1280×800 desktop and a 390×844 phone
+ * alike, and the camera target is clamped so the view never leaves the map (see `clampTargetForView`).
+ * `defaultDistance` / `maxDistance` here are only the fallback until the viewport size is known.
+ */
 export const WORLD_BOUNDS: SceneBounds = {
-  minX: -100,
-  maxX: 100,
-  minZ: -42,
-  maxZ: 48,
+  minX: -WORLD_WIDTH / 2,
+  maxX: WORLD_WIDTH / 2,
+  minZ: -WORLD_DEPTH / 2,
+  maxZ: WORLD_DEPTH / 2,
   minDistance: 45,
   maxDistance: 480,
-  defaultDistance: 330,
+  defaultDistance: 260,
+  baseYawDeg: NORTH_UP_YAW_DEG,
+  yawLocked: true,
+  framing: { defaultHalfWidth: 118, wideDefaultHalfWidth: 128, maxHalfWidth: WORLD_WIDTH / 2 },
 };
 
 const BASE = typeof import.meta !== "undefined" && import.meta.env ? import.meta.env.BASE_URL : "/";

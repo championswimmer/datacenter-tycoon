@@ -9,7 +9,13 @@ import { SCENE_IDS, type Projection, type SceneId } from "./types.js";
 import type { SceneView } from "./cameraRig.js";
 
 export const CAMERA_PREFS_KEY = "dctycoon.web3d.camera.v1";
-export const CAMERA_PREFS_VERSION = 1;
+/**
+ * Version 2 (north-up world map): the world scene no longer has a yaw and its zoom is relative to a new, viewport-fitted
+ * default. Version 1 files are still read (projection and the district / hall views are kept) but their world view
+ * (a diagonal yaw and a zoom against the old default) is dropped, so returning players also get the north-up map.
+ */
+export const CAMERA_PREFS_VERSION = 2;
+const LEGACY_VERSION = 1;
 
 /** Bounds applied to a persisted zoom before the per-scene bounds clamp it again. */
 const ZOOM_MIN = 0.05;
@@ -48,12 +54,15 @@ export function parseCameraPrefs(raw: string | null | undefined): CameraPrefs {
   } catch {
     return prefs;
   }
-  if (!isRecord(data) || data.version !== CAMERA_PREFS_VERSION) return prefs;
+  if (!isRecord(data) || (data.version !== CAMERA_PREFS_VERSION && data.version !== LEGACY_VERSION)) return prefs;
   if (data.projection === "orthographic" || data.projection === "perspective") prefs.projection = data.projection;
   if (isRecord(data.scenes)) {
     for (const id of SCENE_IDS) {
+      if (id === "world" && data.version === LEGACY_VERSION) continue; // diagonal-era world view: migrate to north-up
       const view = parseView(data.scenes[id]);
-      if (view) prefs.scenes[id] = view;
+      if (!view) continue;
+      // The world map is always north-up: whatever yaw is stored is ignored.
+      prefs.scenes[id] = id === "world" ? { ...view, yawIndex: 0 } : view;
     }
   }
   return prefs;
