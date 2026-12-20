@@ -153,7 +153,16 @@ export class SceneController<TModel = unknown> {
   }
 
   private contextFor(id: SceneId): SceneContext {
-    return { sceneId: id, assets: this.options.assets, invalidate: this.options.invalidate };
+    return {
+      sceneId: id,
+      assets: this.options.assets,
+      invalidate: this.options.invalidate,
+      getModel: () => this.model,
+      wake: () => {
+        this.modelDirty = true;
+        this.options.invalidate();
+      },
+    };
   }
 
   private assertAlive(): void {
