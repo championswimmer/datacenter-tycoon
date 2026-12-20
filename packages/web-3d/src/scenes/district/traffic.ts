@@ -27,29 +27,41 @@ export interface TrafficLoop {
   hz: number;
 }
 
-/** Closed road loops: every block whose four bounding roads are complete. Sorted by distance to the origin. */
+/** Closed road loops: rectangles of road whose whole perimeter is road (around one block or several). Nearest first. */
 export function findRoadLoops(d: District): TrafficLoop[] {
+  const rowIsRoad = (r: number): boolean => d.roads[r]!.filter(Boolean).length >= d.cols * 0.6;
+  const colIsRoad = (c: number): boolean => {
+    let n = 0;
+    for (let r = 0; r < d.rows; r += 1) if (d.roads[r]![c]) n += 1;
+    return n >= d.rows * 0.6;
+  };
+  const rows = Array.from({ length: d.rows }, (_, r) => r).filter(rowIsRoad);
+  const cols = Array.from({ length: d.cols }, (_, c) => c).filter(colIsRoad);
   const loops: (TrafficLoop & { dist: number })[] = [];
-  for (const b of d.blocks) {
-    const { col, row, w, h } = b.rect;
-    const l = col - 1;
-    const r = col + w;
-    const t = row - 1;
-    const bt = row + h;
-    if (l < 0 || t < 0 || r >= d.cols || bt >= d.rows) continue;
-    let complete = true;
-    for (let c = l; c <= r && complete; c += 1) complete = isRoad(d, c, t) && isRoad(d, c, bt);
-    for (let rr = t; rr <= bt && complete; rr += 1) complete = isRoad(d, l, rr) && isRoad(d, r, rr);
-    if (!complete) continue;
-    const x0 = tileCenterX(d, l);
-    const x1 = tileCenterX(d, r);
-    const z0 = tileCenterZ(d, t);
-    const z1 = tileCenterZ(d, bt);
-    const cx = (x0 + x1) / 2;
-    const cz = (z0 + z1) / 2;
-    loops.push({ cx, cz, hx: (x1 - x0) / 2, hz: (z1 - z0) / 2, dist: Math.hypot(cx, cz) });
+  for (let i = 0; i < rows.length; i += 1) {
+    for (let j = i + 1; j < Math.min(rows.length, i + 3); j += 1) {
+      for (let k = 0; k < cols.length; k += 1) {
+        for (let m = k + 1; m < Math.min(cols.length, k + 3); m += 1) {
+          const t = rows[i]!;
+          const bt = rows[j]!;
+          const l = cols[k]!;
+          const r = cols[m]!;
+          let complete = true;
+          for (let c = l; c <= r && complete; c += 1) complete = isRoad(d, c, t) && isRoad(d, c, bt);
+          for (let rr = t; rr <= bt && complete; rr += 1) complete = isRoad(d, l, rr) && isRoad(d, r, rr);
+          if (!complete) continue;
+          const x0 = tileCenterX(d, l);
+          const x1 = tileCenterX(d, r);
+          const z0 = tileCenterZ(d, t);
+          const z1 = tileCenterZ(d, bt);
+          const cx = (x0 + x1) / 2;
+          const cz = (z0 + z1) / 2;
+          loops.push({ cx, cz, hx: (x1 - x0) / 2, hz: (z1 - z0) / 2, dist: Math.hypot(cx, cz) });
+        }
+      }
+    }
   }
-  return loops.sort((a, b) => a.dist - b.dist || a.cx - b.cx || a.cz - b.cz).map(({ dist: _dist, ...loop }) => loop);
+  return loops.sort((a, b) => a.dist - b.dist || a.cx - b.cx || a.cz - b.cz || a.hx - b.hx || a.hz - b.hz).map(({ dist: _dist, ...loop }) => loop);
 }
 
 export interface TrafficVehicle {
@@ -65,9 +77,13 @@ const LANE = 1.15;
 const CORNER_RADIUS = 3.6;
 
 /** Deterministic vehicle plan from a seed. */
-export function planTraffic(seed: number, loops: readonly TrafficLoop[], maxLoops = 14, perLoop = 5): TrafficVehicle[] {
+export function planTraffic(seed: number, loops: readonly TrafficLoop[], maxLoops = 14, targetVehicles = 60): TrafficVehicle[] {
   const out: TrafficVehicle[] = [];
-  loops.slice(0, maxLoops).forEach((loop, li) => {
+  // Pick `maxLoops` of the 40 nearest loops (deterministically) so traffic is spread around the campus.
+  const pool = loops.slice(0, 40).map((loop, i) => ({ loop, order: hash01(seed, i, 99) }));
+  const chosen = pool.sort((a, b) => a.order - b.order).slice(0, maxLoops).map((p) => p.loop);
+  const perLoop = Math.min(12, Math.max(5, Math.ceil(targetVehicles / Math.max(1, chosen.length))));
+  chosen.forEach((loop, li) => {
     for (let i = 0; i < perLoop; i += 1) {
       const dir: 1 | -1 = hash01(seed, li, i, 1) < 0.5 ? 1 : -1;
       // Right-hand traffic: clockwise (dir +1) drives on the inside lane, counter-clockwise on the outside lane.
