@@ -21,6 +21,8 @@ interface MoveRackModalProps {
   sourceDcId: DatacenterId;
   placementId: RackPlacementId;
   onClose: () => void;
+  /** Pre-selects this destination when it can take the rack (used by the 3D client after picking a lot on the map). */
+  initialTargetDcId?: DatacenterId;
 }
 
 function formatMoney(n: number): string {
@@ -39,7 +41,7 @@ interface CandidateInfo {
   firstAvailableSlot: { row: number; position: number } | null;
 }
 
-export function MoveRackModal({ sourceDcId, placementId, onClose }: MoveRackModalProps) {
+export function MoveRackModal({ sourceDcId, placementId, onClose, initialTargetDcId }: MoveRackModalProps) {
   const dispatch = useGameDispatch();
   const cash = useSelector(selectCash);
   const datacenterById = useSelector(selectDatacenterByIdIndex);
@@ -67,7 +69,9 @@ export function MoveRackModal({ sourceDcId, placementId, onClose }: MoveRackModa
   });
 
   const [selectedDcId, setSelectedDcId] = useState<DatacenterId | null>(
-    candidates.find((candidate) => candidate.availableSlots > 0)?.dcId ?? null,
+    candidates.find((candidate) => candidate.dcId === initialTargetDcId && candidate.availableSlots > 0)?.dcId
+      ?? candidates.find((candidate) => candidate.availableSlots > 0)?.dcId
+      ?? null,
   );
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   useDialogFocus(closeButtonRef);

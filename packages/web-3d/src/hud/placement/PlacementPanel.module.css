@@ -1,0 +1,29 @@
+/*
+ * The shared RackPicker draws a full-screen dimming backdrop. In 3D the player needs to see the slot and the ghost rack,
+ * so the backdrop turns transparent and the card list docks to the right edge (bottom sheet on phones). The dialog is
+ * still `aria-modal`, so the canvas ignores input while it is open.
+ */
+.host > [role="presentation"] {
+  background: transparent;
+  backdrop-filter: none;
+  justify-content: flex-end;
+  align-items: stretch;
+}
+
+.host [role="dialog"] {
+  max-width: min(460px, 100%);
+  height: 100%;
+  max-height: none;
+}
+
+@media (max-width: 767px) {
+  .host > [role="presentation"] {
+    align-items: flex-end;
+    justify-content: center;
+  }
+  .host [role="dialog"] {
+    max-width: 100%;
+    height: auto;
+    max-height: 45vh;
+  }
+}
