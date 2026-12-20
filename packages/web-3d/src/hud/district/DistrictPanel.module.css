@@ -1,7 +1,7 @@
 .panel {
   position: absolute;
   right: max(8px, var(--safe-area-right, 0px));
-  bottom: max(8px, var(--safe-area-bottom, 0px));
+  bottom: max(8px, calc(var(--safe-area-bottom, 0px) + var(--hud-bottom-offset, 0px)));
   display: flex;
   flex-direction: column;
   gap: var(--space-2, 8px);

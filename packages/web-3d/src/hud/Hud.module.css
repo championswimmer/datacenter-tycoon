@@ -15,11 +15,22 @@
   pointer-events: auto;
 }
 
-/* Camera controls cheat-sheet: bottom-left, clear of the safe areas. */
-.helpPanel {
+/* Management buttons (datacenters, contracts, finances, log, resources): left edge under the scene nav. */
+.menuPanel {
   position: absolute;
+  top: 112px;
   left: max(8px, var(--safe-area-left, 0px));
-  bottom: max(8px, var(--safe-area-bottom, 0px));
+}
+
+/* Phone: the menu is one row along the bottom edge; bottom-anchored panels sit above it. */
+@media (max-width: 767px) {
+  .hud { --hud-bottom-offset: calc(var(--touch-target-min, 44px) + 16px); }
+  .menuPanel {
+    top: auto;
+    left: max(8px, var(--safe-area-left, 0px));
+    right: max(8px, var(--safe-area-right, 0px));
+    bottom: max(8px, var(--safe-area-bottom, 0px));
+  }
 }
 
 /* Scene breadcrumb + camera projection, under the top bar and left aligned. */

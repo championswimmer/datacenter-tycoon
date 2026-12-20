@@ -66,7 +66,7 @@ export default function App() {
         </div>
       )}
       <StoreProvider store={app.session.store}>
-        <GameScreen />
+        <GameScreen autoOpenTutorial={app.session.isFreshStart} />
       </StoreProvider>
     </>
   );

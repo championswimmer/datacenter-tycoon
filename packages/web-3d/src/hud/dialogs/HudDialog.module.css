@@ -1,0 +1,119 @@
+/* Management panels over the canvas (#144). Backdrop is lighter than the 2D client's: the 3D scene stays visible. */
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-modal, 200);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding:
+    max(var(--space-3, 12px), var(--safe-area-top, 0px))
+    max(var(--space-3, 12px), var(--safe-area-right, 0px))
+    max(var(--space-3, 12px), var(--safe-area-bottom, 0px))
+    max(var(--space-3, 12px), var(--safe-area-left, 0px));
+  background: rgba(8, 14, 24, 0.55);
+  pointer-events: auto;
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--bg-1, #101820);
+  color: var(--fg-0, #fff);
+  border: 1px solid var(--neon-cyan, #35e0ff);
+  border-radius: var(--radius-lg, 12px);
+  box-shadow: var(--shadow-float, 0 12px 40px rgba(0, 0, 0, 0.45));
+  overflow: hidden;
+  pointer-events: auto;
+}
+
+.sheet {
+  width: min(1100px, 100%);
+  max-height: 100%;
+  height: min(780px, 100%);
+}
+
+.drawerLeft,
+.drawerRight {
+  position: fixed;
+  top: 56px;
+  bottom: max(8px, var(--safe-area-bottom, 0px));
+  width: min(340px, calc(100vw - 16px));
+  z-index: var(--z-drawer, 150);
+}
+.drawerLeft { left: max(8px, var(--safe-area-left, 0px)); }
+.drawerRight { right: max(8px, var(--safe-area-right, 0px)); }
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3, 12px);
+  padding: var(--space-3, 12px) var(--space-4, 16px);
+  border-bottom: 1px solid var(--grid, rgba(255, 255, 255, 0.12));
+  flex-shrink: 0;
+}
+
+.title {
+  margin: 0;
+  font-size: var(--text-md, 15px);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.close {
+  min-width: var(--touch-target-min, 44px);
+  min-height: var(--touch-target-min, 44px);
+  border: 1px solid var(--grid, rgba(255, 255, 255, 0.2));
+  border-radius: var(--radius-md, 8px);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+/* The body owns scrolling; the inset shadow tells phone users there is more below. */
+.body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  background:
+    linear-gradient(var(--bg-1, #101820) 30%, transparent) top / 100% 24px no-repeat local,
+    linear-gradient(transparent, var(--bg-1, #101820) 70%) bottom / 100% 24px no-repeat local,
+    linear-gradient(rgba(0, 0, 0, 0.35), transparent) top / 100% 10px no-repeat scroll,
+    linear-gradient(transparent, rgba(0, 0, 0, 0.35)) bottom / 100% 10px no-repeat scroll;
+}
+
+.grab { display: none; }
+
+/* Phone: bottom sheet / overlay drawer with safe-area padding and a grab handle. */
+@media (max-width: 767px) {
+  .backdrop { align-items: flex-end; padding: 0; }
+  .panel.phone {
+    width: 100%;
+    max-height: var(--mobile-bottom-sheet-max-height, 85vh);
+    height: auto;
+    border-radius: var(--radius-lg, 12px) var(--radius-lg, 12px) 0 0;
+    padding-bottom: var(--safe-area-bottom, 0px);
+  }
+  .panel.phone.sheet { height: var(--mobile-bottom-sheet-max-height, 85vh); }
+  .panel.phone.drawerLeft,
+  .panel.phone.drawerRight {
+    position: static;
+    width: min(var(--mobile-drawer-max-width, 320px), 100%);
+    max-height: 100%;
+    height: 100%;
+    border-radius: 0;
+    padding-bottom: 0;
+  }
+  .grab {
+    display: block;
+    width: 40px;
+    height: 4px;
+    margin: 8px auto 0;
+    border-radius: 2px;
+    background: var(--fg-2, rgba(255, 255, 255, 0.35));
+  }
+}
