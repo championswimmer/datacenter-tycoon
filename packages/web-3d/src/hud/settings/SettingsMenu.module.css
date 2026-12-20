@@ -135,16 +135,59 @@
   accent-color: var(--neon-cyan, #35e0ff);
 }
 
-.link {
-  display: block;
-  padding: 10px 4px 2px;
-  color: var(--neon-cyan);
-  font-weight: 700;
-  text-decoration: underline;
-  text-underline-offset: 3px;
+/* Gear + the always-visible "2D" chip. */
+.row {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2, 8px);
 }
 
-.link:focus-visible {
+.chip2d,
+.switch2d,
+.creditsButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--touch-target-min, 44px);
+  padding: 0 var(--space-3, 12px);
+  border: var(--border-panel, 1px solid rgba(255, 255, 255, 0.2));
+  border-radius: var(--radius-md, 8px);
+  background: var(--bg-1, #101820);
+  color: var(--neon-cyan, #35e0ff);
+  font: inherit;
+  font-size: var(--text-sm, 13px);
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.chip2d:hover,
+.switch2d:hover,
+.creditsButton:hover {
+  background: var(--bg-3, #1d2a3f);
+}
+
+.chip2d:focus-visible,
+.switch2d:focus-visible,
+.creditsButton:focus-visible {
   outline: 3px solid currentColor;
   outline-offset: 2px;
+}
+
+/* Top of the panel: "Switch to 2D →" and "Credits" side by side. */
+.actions {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: var(--space-2, 8px);
+  margin-bottom: var(--space-3, 12px);
+}
+
+.switch2d {
+  border-color: var(--neon-cyan, #35e0ff);
+}
+
+.actionsHint {
+  grid-column: 1 / -1;
+  margin: 0;
 }
