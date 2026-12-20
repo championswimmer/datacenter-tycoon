@@ -107,7 +107,10 @@ packages/web-3d/src/
 │   └── SceneHost.tsx, LoadingOverlay.tsx                   # the thin React layer
 ├── scenes/district/       # city district scene (#129): generator, campus lots, links, traffic + steam; HUD panel in hud/district/
 ├── scenes/hall/           # datacenter hall scene (#134): layout, floor, racks, cutaway, staff, overlays
-├── hud/                   # overlay HUD: pointer-events none container, `auto` panels (shared TopBar, dialogs, scene nav, controls help, hall overlay switcher in `hud/hall/`)
+├── hud/                   # overlay HUD: pointer-events none container, `auto` panels (shared TopBar, dialogs, scene nav, HUD menu, `HudDialog` panels for the shared 2D pages, rack inspector, placement/move hosts, 3D tutorial steps, hall overlay switcher in `hud/hall/`)
+├── interaction/           # picking (hallPicking.ts, scene `pick()`), interaction store (hover/selection/placement/move), highlight frames + ghost, routePick
+├── labels/                # pooled DOM in-world labels (projected on `engine.frameDone`, clipped around HUD)
+├── audio/                 # 3D sfx + ambient hum scaling (shared attachAudioEvents handles the rest)
 ├── scene/                 # R3F <Canvas> mount (SceneCanvas), bench layout helpers
 ├── model/                 # RenderModel: pure `projectRenderModel(state, prev?)` → id-keyed render data (no three.js)
 ├── sync/                  # SceneSync: InstancedMeshSync / RackSceneSync, ResourceTracker, AnimationClock + cosmetic motion
