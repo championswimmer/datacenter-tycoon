@@ -193,6 +193,12 @@
 
 /* Phones: the region panel becomes a bottom sheet above the overlay switcher. */
 @media (max-width: 767px) {
+  /* The bottom-left cluster (selection list, settings gear, 2D chip) is two 44 px rows tall: the overlay chips sit above it
+     instead of wrapping into it. */
+  .overlayPanel {
+    bottom: calc(max(8px, var(--safe-area-bottom, 0px)) + var(--hud-bottom-offset, 0px) + 104px);
+  }
+
   .hintsPanel {
     top: calc(var(--hud-top, 56px) + 112px);
   }
@@ -205,7 +211,7 @@
     width: 100%;
     max-height: 55%;
     padding: 8px;
-    background: rgba(8, 12, 20, 0.92);
+    background: var(--bg-0, rgba(8, 12, 20, 0.92)); /* was a fixed night colour: unreadable under the sunny theme's dark-on-light text */
     border-radius: 12px 12px 0 0;
   }
 
