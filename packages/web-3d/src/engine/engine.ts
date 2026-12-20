@@ -19,6 +19,7 @@ import { CameraRig } from "./cameraRig.js";
 import { createEmitter, type Emitter, type ScreenSelectEvent } from "./inputEvents.js";
 import { SceneController } from "./sceneController.js";
 import type { SceneModuleFactories } from "./sceneModule.js";
+import { prefersReducedMotion } from "./motionPrefs.js";
 import { navigateToScene } from "./routes.js";
 import { SceneTransition } from "./transition.js";
 import { sceneRouteKey, type Projection, type SceneRoute } from "./types.js";
@@ -123,6 +124,7 @@ export class Engine<TModel = unknown> {
     this.pending = route;
     this.pendingReady = false;
     const token = ++this.navToken;
+    this.applyMotionPrefs();
     if (!this.transition.isBeforeSwap) this.transition.start();
     // Preload the next scene's assets while the dolly/fade of the current one plays.
     this.controller.preload(route).then(
@@ -159,6 +161,7 @@ export class Engine<TModel = unknown> {
     if (this.disposed) return false;
     const dt = Math.min(Math.max(dtSeconds, 0), 0.1);
     let animating = false;
+    this.applyMotionPrefs();
 
     if (this.transition.isActive) {
       const step = this.transition.advance(dt, this.pendingReady);
@@ -189,6 +192,13 @@ export class Engine<TModel = unknown> {
     if (!animating && this.viewDirty) this.persistView();
     this.frameDone.emit();
     return animating;
+  }
+
+  /** `prefers-reduced-motion`: no camera easing, no dolly on scene changes (#160). */
+  private applyMotionPrefs(): void {
+    const reduced = prefersReducedMotion();
+    this.rig.setReducedMotion(reduced);
+    this.transition.setReducedMotion(reduced);
   }
 
   /** Re-applies GPU-dependent state after a WebGL context restore. */

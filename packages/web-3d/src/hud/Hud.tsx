@@ -15,6 +15,7 @@ import { useHashPanels, type HudPanel } from "./hudPanels.js";
 import { MoveHost } from "./move/MoveHost.js";
 import { PlacementPanel } from "./placement/PlacementPanel.js";
 import { SceneNav } from "./SceneNav.js";
+import { SelectionList } from "./selection/SelectionList.js";
 import { TUTORIAL_3D_STEPS } from "./tutorial3d.js";
 import { SettingsMenu } from "./settings/index.js";
 import { WorldHud } from "./world/WorldHud.js";
@@ -103,6 +104,9 @@ export function Hud({ route = { scene: "world" }, projection = "perspective", on
           <DistrictPanel regionId={route.regionId} />
         </div>
       )}
+      <div className={styles.panel} data-testid="hud-panel-selection">
+        <SelectionList route={route} />
+      </div>
       {route.scene === "hall" && (
         <>
           <div className={`${styles.panel} ${styles.overlayPanel}`} data-testid="hud-panel-overlays">

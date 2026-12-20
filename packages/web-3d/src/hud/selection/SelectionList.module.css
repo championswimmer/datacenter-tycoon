@@ -1,0 +1,96 @@
+/* Keyboard selection list (#160): a disclosure button + a listbox, docked bottom-left above the settings gear. Shared tokens
+   only, so it is neon in the 2D palette and sunny under `.web3d-theme`. */
+.root {
+  position: absolute;
+  left: max(8px, var(--safe-area-left, 0px));
+  bottom: calc(max(8px, var(--safe-area-bottom, 0px)) + var(--touch-target-min, 44px) + var(--space-2, 8px) + var(--hud-bottom-offset, 0px));
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2, 8px);
+}
+
+.toggle {
+  min-height: var(--touch-target-min, 44px);
+  padding: 0 var(--space-3, 12px);
+  border: var(--border-panel, 1px solid rgba(255, 255, 255, 0.2));
+  border-radius: var(--radius-md, 8px);
+  background: var(--bg-1, #101820);
+  color: var(--fg-0, #fff);
+  font: inherit;
+  font-size: var(--text-sm, 13px);
+  cursor: pointer;
+}
+
+.toggle[aria-expanded="true"] {
+  border-color: var(--neon-cyan, #35e0ff);
+}
+
+.panel {
+  width: min(320px, calc(100vw - 24px));
+  padding: var(--space-3, 12px);
+  border: var(--border-panel, 1px solid rgba(255, 255, 255, 0.2));
+  border-radius: var(--radius-lg, 8px);
+  background: var(--bg-1, #101820);
+  box-shadow: var(--shadow-panel, 0 4px 24px rgba(0, 0, 0, 0.6));
+  color: var(--fg-1, #ddd);
+  font-size: var(--text-sm, 13px);
+}
+
+.heading {
+  margin: 0 0 var(--space-1, 4px);
+  color: var(--fg-0, #fff);
+  font-family: var(--font-display, inherit);
+  font-size: var(--text-md, 16px);
+}
+
+.hint {
+  margin: 0 0 var(--space-2, 8px);
+  font-size: var(--text-xs, 12px);
+}
+
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-height: min(36dvh, 300px);
+  overflow-y: auto;
+  border-radius: var(--radius-md, 8px);
+}
+
+.list:focus-visible {
+  outline: 3px solid var(--neon-cyan, #35e0ff);
+  outline-offset: 2px;
+}
+
+.option {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2, 8px);
+  min-height: 32px;
+  padding: 4px var(--space-2, 8px);
+  align-items: center;
+  border-radius: var(--radius-sm, 4px);
+  cursor: pointer;
+}
+
+.option:hover {
+  background: var(--bg-2, rgba(255, 255, 255, 0.08));
+}
+
+/* The keyboard cursor: aria-activedescendant keeps DOM focus on the list, so the cursor needs its own visible mark. */
+.option[data-active="true"] {
+  outline: 2px solid var(--neon-cyan, #35e0ff);
+  outline-offset: -2px;
+}
+
+.option[aria-selected="true"] {
+  background: var(--bg-2, rgba(255, 255, 255, 0.12));
+  font-weight: 700;
+}
+
+.detail {
+  color: var(--fg-2, #aaa);
+  font-size: var(--text-xs, 12px);
+  white-space: nowrap;
+}

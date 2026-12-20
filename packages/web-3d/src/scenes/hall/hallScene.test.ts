@@ -1,3 +1,4 @@
+import { setReducedMotionOverride } from "../../engine/motionPrefs";
 import { Color, Matrix4, Quaternion, Vector3, type InstancedMesh } from "three";
 import {
   RACK_CATALOG,
@@ -275,5 +276,23 @@ describe("animation clock", () => {
     expect(scene.update(model, 0.016)).toBe(true); // ticking: keep rendering (workers walk, LEDs blink)
     now = 1700;
     expect(scene.update(model, 0.016)).toBe(false); // no tick for > 500 ms: paused again
+  });
+
+  it("places new racks instantly under prefers-reduced-motion (#160)", () => {
+    setReducedMotionOverride(true);
+    try {
+      const state = createHallState({ racks: 6 });
+      const { scene: s } = open(state);
+      const layer = s.state.racks!;
+      const next = placeRack(state, HALL_DC, "C1", "hall-new").state;
+      const nextModel = projectRenderModel(next, projectRenderModel(state));
+      s.update(nextModel, 0.016);
+      expect(layer.dropCount).toBe(0);
+      const id = nextModel.racks.get("hall-new" as never)!.id;
+      const sync = layer.rackSync.classSync(layer.rackSync.classKeyOf(id)!)!;
+      expect(position(sync.getMatrix(id)!).y).toBeCloseTo(HALL_RACK_BASE_Y, 5);
+    } finally {
+      setReducedMotionOverride(null);
+    }
   });
 });

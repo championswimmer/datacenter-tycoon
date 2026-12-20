@@ -15,6 +15,8 @@
  */
 
 /** Where the per-frame day fraction comes from. In the app this is `tickFractionStore`. */
+import { prefersReducedMotion } from "../engine/motionPrefs.js";
+
 export interface TickFractionSource {
   get(): number;
   subscribe(listener: () => void): () => void;
@@ -42,6 +44,8 @@ export interface AnimationClockOptions {
   source: TickFractionSource;
   /** Largest real-time step (ms) a single frame may advance; protects against tab-sleep jumps. Default 100. */
   maxFrameMs?: number;
+  /** Returns true when cosmetic motion must stop (workers walking, vehicles, LED blink). Default: `prefersReducedMotion`. */
+  reducedMotion?: () => boolean;
 }
 
 export const DEFAULT_MAX_FRAME_MS = 100;
@@ -52,6 +56,8 @@ export function speedMultiplier(sim: ClockSimState): number {
 }
 
 export class AnimationClock {
+  /** `prefers-reduced-motion` freezes cosmetic motion like a paused game does (#160); injectable for tests. */
+  private readonly reducedMotion: () => boolean;
   private readonly source: TickFractionSource;
   private readonly maxFrameMs: number;
   private multiplier = 0;
@@ -64,6 +70,7 @@ export class AnimationClock {
   constructor(options: AnimationClockOptions) {
     this.source = options.source;
     this.maxFrameMs = options.maxFrameMs ?? DEFAULT_MAX_FRAME_MS;
+    this.reducedMotion = options.reducedMotion ?? prefersReducedMotion;
   }
 
   /** Feed the latest `state.game` (call on every store change; cheap). */
@@ -73,7 +80,11 @@ export class AnimationClock {
 
   /** True while time advances (not paused). Scenes use this to keep requesting frames under `frameloop="demand"`. */
   get running(): boolean {
-    return this.multiplier > 0;
+    return this.effectiveMultiplier > 0;
+  }
+
+  private get effectiveMultiplier(): number {
+    return this.reducedMotion() ? 0 : this.multiplier;
   }
 
   get animationTime(): number {
@@ -87,17 +98,18 @@ export class AnimationClock {
   frameAt(nowMs: number): ClockFrame {
     const elapsedMs = this.lastNowMs === undefined ? 0 : Math.min(Math.max(nowMs - this.lastNowMs, 0), this.maxFrameMs);
     this.lastNowMs = nowMs;
-    const deltaTime = (elapsedMs / 1000) * this.multiplier;
+    const multiplier = this.effectiveMultiplier;
+    const deltaTime = (elapsedMs / 1000) * multiplier;
     this.time += deltaTime;
 
-    if (this.multiplier > 0) this.heldFraction = clampFraction(this.source.get());
+    if (multiplier > 0) this.heldFraction = clampFraction(this.source.get());
 
     const frame = this.frame;
     frame.animationTime = this.time;
     frame.deltaTime = deltaTime;
     frame.tickFraction = this.heldFraction;
-    frame.speed = this.multiplier;
-    frame.paused = this.multiplier === 0;
+    frame.speed = multiplier;
+    frame.paused = multiplier === 0;
     return frame;
   }
 

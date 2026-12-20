@@ -139,3 +139,20 @@ describe("AnimationClock", () => {
     expect(before).toBe(JSON.stringify(createTestGame()));
   });
 });
+
+describe("AnimationClock under prefers-reduced-motion (#160)", () => {
+  it("holds its pose like a paused game, even while the sim runs, and resumes when the preference is off", () => {
+    const fake = fakeSource(0.4);
+    let reduced = true;
+    const clock = new AnimationClock({ source: fake.source, reducedMotion: () => reduced });
+    clock.setSim({ speed: 3, paused: false });
+    clock.frameAt(0);
+    const frame = clock.frameAt(80);
+    expect(frame.animationTime).toBe(0);
+    expect(frame.paused).toBe(true);
+    expect(clock.running).toBe(false);
+    reduced = false;
+    expect(clock.frameAt(160).animationTime).toBeGreaterThan(0);
+    expect(clock.running).toBe(true);
+  });
+});
