@@ -10,7 +10,7 @@ const PORT = 4174;
 export default defineConfig({
   testDir: "./e2e",
   testMatch: "**/*.spec.ts",
-  snapshotPathTemplate: "{testDir}/__screenshots__/{arg}{ext}",
+  snapshotPathTemplate: "{testDir}/visual/__screenshots__/{arg}{ext}",
   fullyParallel: false,
   workers: 1,
   retries: process.env.CI ? 1 : 0,

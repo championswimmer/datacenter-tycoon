@@ -1,6 +1,6 @@
 import { selectRegions } from "@datacenter-tycoon/web/store/selectors";
 import { useSelector } from "@datacenter-tycoon/web/store/storeContext";
-import { PALETTE } from "../../render/palette.js";
+import { PALETTE } from "../../render/paletteData.js";
 import { computeOverlayScale, OVERLAY_MODES, OVERLAY_RAMP, overlayModeInfo, type OverlayMode } from "../../scenes/world/overlayModes.js";
 import { setWorldUi, useWorldUi } from "../../scenes/world/worldUiStore.js";
 import styles from "./WorldHud.module.css";
