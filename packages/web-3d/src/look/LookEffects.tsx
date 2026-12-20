@@ -18,6 +18,19 @@ import type { QualitySettings } from "./quality";
  *
  * `children` are extra effects injected before tone mapping (the selection `Outline` from the interaction epic, #141).
  */
+
+/**
+ * Miniature blur, kept deliberately faint: a wide sharp band (most of the screen stays in focus) and only a light,
+ * full-resolution blur toward the top and bottom edges. A narrow band with a big kernel made too much of the scene
+ * unreadable.
+ */
+const TILT_SHIFT = {
+  focusArea: 0.9,
+  feather: 0.3,
+  offset: 0,
+  kernelSize: KernelSize.VERY_SMALL,
+  resolutionScale: 1,
+} as const;
 export interface LookEffectsProps {
   settings: QualitySettings;
   /** The camera is orthographic: N8AO is disabled. */
@@ -53,7 +66,7 @@ export function LookEffects({ settings, orthographic, children }: LookEffectsPro
       ) : (
         <></>
       )}
-      {settings.tiltShift ? <TiltShift blendFunction={BlendFunction.NORMAL} focusArea={0.6} feather={0.35} offset={0.02} kernelSize={KernelSize.SMALL} resolutionScale={0.5} /> : <></>}
+      {settings.tiltShift ? <TiltShift blendFunction={BlendFunction.NORMAL} {...TILT_SHIFT} /> : <></>}
       {children}
       <ToneMapping mode={ToneMappingMode.NEUTRAL} />
       {settings.lut ? <LUT lut={getGradeLut()} tetrahedralInterpolation /> : <></>}
