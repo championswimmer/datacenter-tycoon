@@ -65,7 +65,7 @@ describe("GameScreen", () => {
     renderGame();
     await waitFor(() => expect(screen.getByTestId("scene-canvas")).toBeTruthy());
     expect(routeOf()).toEqual({ scene: "district", regionId: "eu_west" });
-    expect(screen.getByTestId("scene-title").textContent).toBe("Region eu_west");
+    expect(screen.getByTestId("scene-title").textContent).toBe("Dublin · EU West");
   });
 
   it("falls back to the world for unknown regions and datacenters", async () => {
