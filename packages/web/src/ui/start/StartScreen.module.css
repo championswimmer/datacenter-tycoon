@@ -1,3 +1,8 @@
+/*
+ * Surface tokens (`--start-*`): every dark scrim / glass colour of the start screen is a custom property whose fallback is
+ * the original night value, so the 2D client (which never sets them) is pixel-identical. The 3D client sets them in
+ * `packages/web-3d/src/theme/sunny.css` for its sunny start screen.
+ */
 .root {
   position: relative;
   display: grid;
@@ -5,8 +10,8 @@
   min-height: var(--app-viewport-height);
   overflow: hidden;
   background:
-    radial-gradient(circle at top, rgba(94, 240, 255, 0.12), transparent 42%),
-    linear-gradient(180deg, rgba(5, 7, 11, 0.4), rgba(5, 7, 11, 0.9));
+    radial-gradient(circle at top, var(--start-glow, rgba(94, 240, 255, 0.12)), transparent 42%),
+    linear-gradient(180deg, var(--start-scrim-top, rgba(5, 7, 11, 0.4)), var(--start-scrim-bottom, rgba(5, 7, 11, 0.9)));
 }
 
 .bannerImage {
@@ -15,16 +20,16 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
-  filter: saturate(1.05) brightness(0.5);
+  filter: var(--start-banner-filter, saturate(1.05) brightness(0.5));
 }
 
 .overlay {
   position: absolute;
   inset: 0;
   background:
-    linear-gradient(135deg, rgba(5, 7, 11, 0.2), rgba(5, 7, 11, 0.82)),
-    radial-gradient(circle at 18% 24%, rgba(94, 240, 255, 0.16), transparent 28%),
-    linear-gradient(180deg, rgba(17, 24, 42, 0.08), rgba(17, 24, 42, 0.72));
+    linear-gradient(135deg, var(--start-overlay-from, rgba(5, 7, 11, 0.2)), var(--start-overlay-to, rgba(5, 7, 11, 0.82))),
+    radial-gradient(circle at 18% 24%, var(--start-overlay-glow, rgba(94, 240, 255, 0.16)), transparent 28%),
+    linear-gradient(180deg, var(--start-overlay-tint-from, rgba(17, 24, 42, 0.08)), var(--start-overlay-tint-to, rgba(17, 24, 42, 0.72)));
 }
 
 .panel {
@@ -35,9 +40,9 @@
   width: min(100%, 640px);
   margin: var(--space-8);
   padding: clamp(var(--space-6), 5vw, var(--space-10));
-  border: 1px solid rgba(94, 240, 255, 0.32);
+  border: 1px solid var(--start-panel-border, rgba(94, 240, 255, 0.32));
   border-radius: 20px;
-  background: linear-gradient(180deg, rgba(10, 14, 22, 0.76), rgba(10, 14, 22, 0.92));
+  background: linear-gradient(180deg, var(--start-panel-from, rgba(10, 14, 22, 0.76)), var(--start-panel-to, rgba(10, 14, 22, 0.92)));
   box-shadow: var(--shadow-float), inset 0 0 0 1px rgba(255, 255, 255, 0.03);
   backdrop-filter: blur(12px);
 }
@@ -62,20 +67,20 @@
 .saveSummary,
 .identityCard,
 .identitySection {
-  border: 1px solid rgba(138, 160, 200, 0.28);
-  background: rgba(17, 24, 42, 0.78);
+  border: 1px solid var(--start-card-border, rgba(138, 160, 200, 0.28));
+  background: var(--start-card-bg, rgba(17, 24, 42, 0.78));
 }
 
 .statusMessage {
-  border: 1px solid rgba(255, 196, 82, 0.36);
-  background: rgba(53, 34, 5, 0.82);
-  color: #ffe3a6;
+  border: 1px solid var(--start-status-border, rgba(255, 196, 82, 0.36));
+  background: var(--start-status-bg, rgba(53, 34, 5, 0.82));
+  color: var(--start-status-fg, #ffe3a6);
 }
 
 .errorMessage {
-  border: 1px solid rgba(255, 116, 116, 0.36);
-  background: rgba(68, 18, 18, 0.82);
-  color: #ffd0d0;
+  border: 1px solid var(--start-error-border, rgba(255, 116, 116, 0.36));
+  background: var(--start-error-bg, rgba(68, 18, 18, 0.82));
+  color: var(--start-error-fg, #ffd0d0);
 }
 
 .saveSummaryLabel,
@@ -124,8 +129,8 @@
   min-height: var(--touch-target-comfortable);
   padding: var(--space-3) var(--space-6);
   border-radius: 999px;
-  border: 1px solid rgba(138, 160, 200, 0.32);
-  background: rgba(10, 14, 22, 0.42);
+  border: 1px solid var(--start-chip-border, rgba(138, 160, 200, 0.32));
+  background: var(--start-chip-bg, rgba(10, 14, 22, 0.42));
   color: var(--fg-1);
   font-family: var(--font-display);
   font-size: var(--text-sm);
@@ -135,10 +140,10 @@
 }
 
 .difficultyOptionActive {
-  border-color: rgba(94, 240, 255, 0.65);
+  border-color: var(--start-chip-active-border, rgba(94, 240, 255, 0.65));
   color: var(--fg-0);
   box-shadow: var(--glow-cyan);
-  background: rgba(94, 240, 255, 0.08);
+  background: var(--start-chip-active-bg, rgba(94, 240, 255, 0.08));
 }
 
 .difficultyHint,
@@ -158,19 +163,19 @@
 .identityInput {
   min-height: var(--touch-target-comfortable);
   padding: var(--space-3) var(--space-4);
-  border: 1px solid rgba(138, 160, 200, 0.32);
+  border: 1px solid var(--start-chip-border, rgba(138, 160, 200, 0.32));
   border-radius: 12px;
-  background: rgba(8, 12, 20, 0.84);
+  background: var(--start-input-bg, rgba(8, 12, 20, 0.84));
   color: var(--fg-0);
   font-size: var(--text-base);
 }
 
 .identityInput::placeholder {
-  color: rgba(210, 220, 255, 0.45);
+  color: var(--start-placeholder, rgba(210, 220, 255, 0.45));
 }
 
 .identityInput:focus-visible {
-  outline: 2px solid rgba(94, 240, 255, 0.7);
+  outline: 2px solid var(--start-focus, rgba(94, 240, 255, 0.7));
   outline-offset: 2px;
 }
 
@@ -201,14 +206,14 @@
 
 .playAction,
 .primaryAction {
-  background: linear-gradient(180deg, rgba(155, 255, 90, 0.92), rgba(86, 188, 46, 0.92));
-  color: #041104;
+  background: linear-gradient(180deg, var(--start-play-from, rgba(155, 255, 90, 0.92)), var(--start-play-to, rgba(86, 188, 46, 0.92)));
+  color: var(--start-play-fg, #041104);
   box-shadow: var(--glow-lime);
 }
 
 .secondaryAction {
-  border: 1px solid rgba(94, 240, 255, 0.45);
-  background: rgba(10, 14, 22, 0.42);
+  border: 1px solid var(--start-secondary-border, rgba(94, 240, 255, 0.45));
+  background: var(--start-chip-bg, rgba(10, 14, 22, 0.42));
   color: var(--fg-0);
 }
 
@@ -224,7 +229,7 @@
 .secondaryAction:hover,
 .secondaryAction:focus-visible {
   box-shadow: var(--glow-cyan);
-  background: rgba(94, 240, 255, 0.08);
+  background: var(--start-chip-active-bg, rgba(94, 240, 255, 0.08));
 }
 
 .playAction:disabled,
@@ -283,10 +288,10 @@
   gap: var(--space-2);
   min-height: var(--touch-target-min, 44px);
   padding: var(--space-2) var(--space-5);
-  border: 1px solid rgba(255, 215, 94, 0.6);
+  border: 1px solid var(--start-alt-border, rgba(255, 215, 94, 0.6));
   border-radius: 999px;
-  background: rgba(10, 14, 22, 0.42);
-  color: #ffd75e;
+  background: var(--start-chip-bg, rgba(10, 14, 22, 0.42));
+  color: var(--start-alt-fg, #ffd75e);
   font-family: var(--font-display);
   font-size: var(--text-sm);
   font-weight: 700;
@@ -297,7 +302,7 @@
 
 .alternateClient:hover,
 .alternateClient:focus-visible {
-  background: rgba(255, 215, 94, 0.12);
-  outline: 2px solid rgba(255, 215, 94, 0.7);
+  background: var(--start-alt-hover-bg, rgba(255, 215, 94, 0.12));
+  outline: 2px solid var(--start-alt-focus, rgba(255, 215, 94, 0.7));
   outline-offset: 2px;
 }

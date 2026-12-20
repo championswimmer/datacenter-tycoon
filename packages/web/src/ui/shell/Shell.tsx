@@ -6,6 +6,7 @@ import type { Speed } from "../../store/tickDriver.js";
 import { hasSeenTutorial } from "../../store/tutorialPersist.js";
 import { useIsPhoneViewport } from "../responsive.js";
 import { TopBar } from "../topbar/TopBar.js";
+import { playIn3dUrl } from "../../platform/clientLinks.js";
 import { DatacenterList } from "../left-rail/DatacenterList.js";
 import { DatacenterView } from "../dc-view/DatacenterView.js";
 import { EmptyState } from "../dc-view/EmptyState.js";
@@ -128,7 +129,12 @@ export function Shell({ shouldAutoOpenTutorial = false }: ShellProps) {
 
   return (
     <div className={styles.shell}>
-      <TopBar speed={speed} onSpeedChange={setSpeed} onOpenTutorial={openTutorial} />
+      <TopBar
+        speed={speed}
+        onSpeedChange={setSpeed}
+        onOpenTutorial={openTutorial}
+        alternateClient={{ label: "3D", href: playIn3dUrl(), title: "Play in 3D (same save)", testId: "topbar-play-in-3d-link" }}
+      />
 
       <div className={[styles.body, isPhoneViewport ? styles.bodyPhone : ""].join(" ")}>
         {/* ── Left rail ── */}

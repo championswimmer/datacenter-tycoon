@@ -208,4 +208,26 @@ describe("TopBar", () => {
     badge.dispatchEvent(new MouseEvent("click", { bubbles: true }));
     expect(window.location.hash).toBe("#/contracts");
   });
+
+  it("shows a link to the other client only when one is given (2D passes Play in 3D, the 3D client passes none)", () => {
+    const { rerender } = render(
+      <Wrapper>
+        <TopBar speed={1} onSpeedChange={() => {}} />
+      </Wrapper>,
+    );
+    expect(screen.queryByTestId("topbar-play-in-3d-link")).toBeNull();
+
+    rerender(
+      <Wrapper>
+        <TopBar
+          speed={1}
+          onSpeedChange={() => {}}
+          alternateClient={{ label: "3D", href: "/3d/", title: "Play in 3D (same save)", testId: "topbar-play-in-3d-link" }}
+        />
+      </Wrapper>,
+    );
+    const link = screen.getByRole("link", { name: "Play in 3D (same save)" });
+    expect(link.getAttribute("href")).toBe("/3d/");
+    expect(link.textContent).toBe("3D");
+  });
 });

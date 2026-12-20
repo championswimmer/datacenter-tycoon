@@ -165,7 +165,8 @@
   border-radius: var(--radius-lg);
   padding: var(--space-3) var(--space-4);
   letter-spacing: 0.08em;
-  background: rgba(10, 14, 22, 0.96);
+  /* `--alert-bg`: the 3D client's sunny theme swaps the dark toast for a cream one; 2D keeps the original. */
+  background: var(--alert-bg, rgba(10, 14, 22, 0.96));
   border: 1px solid currentColor;
   box-shadow: var(--shadow-float);
   cursor: pointer;
@@ -231,6 +232,31 @@
   box-shadow: var(--glow-sm-cyan);
 }
 
+/* Small pill link to the other client (2D → "3D"). Same look as the round icon buttons, just wider. */
+.clientLink {
+  font-family: var(--font-display);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--neon-amber);
+  border: 1px solid var(--neon-amber);
+  border-radius: 14px;
+  min-width: 36px;
+  height: 28px;
+  padding: 0 var(--space-2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: color var(--duration-fast), border-color var(--duration-fast), box-shadow var(--duration-fast);
+}
+
+.clientLink:hover,
+.clientLink:focus-visible {
+  box-shadow: var(--glow-amber);
+}
+
 .speeds {
   display: flex;
   gap: 2px;
@@ -265,6 +291,12 @@
     width: var(--touch-target-min);
     height: var(--touch-target-min);
     font-size: var(--text-md);
+  }
+
+  .clientLink {
+    height: var(--touch-target-min);
+    min-width: var(--touch-target-min);
+    border-radius: 999px;
   }
 
   .speedBtn {
