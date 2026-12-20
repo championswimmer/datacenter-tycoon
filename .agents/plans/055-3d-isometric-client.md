@@ -34,7 +34,7 @@ owner: web-3d
   - [x] #99 `SceneSync`: `InstancedMesh` slot allocator keyed by entity id
   - [x] #100 Leak guard (counting approach; real `renderer.info` check pending #158): no geometry or material growth across 1k ticks
   - [x] #101 Cosmetic interpolation with `tickFraction`
-  - [ ] #102 Benchmark `tick()` at 1k / 5k / 10k racks and decide on a Web Worker
+  - [x] #102 Benchmark `tick()` at 1k / 5k / 10k racks and decide on a Web Worker
 - [ ] **Phase 4 — Procedural geometry and asset pipeline** ([#103](https://github.com/championswimmer/datacenter-tycoon/issues/103))
   - [ ] #104 Renderer: rack form-factor table (height in U per spec), kept out of `game-logic`
   - [ ] #105 Shared palette atlas and material library
@@ -293,6 +293,42 @@ most 20 draw calls; no geometry/texture growth across 1k ticks; the Worker decis
 - `cosmeticMotion.ts`: `PositionTween` (retarget on each sim snapshot, sample with the tick fraction), `phase`, `pingPong`,
   `blink`, `lerpAngle`, `phaseOffsetForId`. Gameplay numbers (cash, capacity, power, health, counts) are never
   interpolated; the clock is presentation-only (documented and tested not to touch state).
+
+### Step 3.5 — #102 Benchmark and Web Worker decision (done: **no Worker**)
+
+- Script: `packages/web-3d/scripts/bench-tick.ts` (`npm run bench:tick -w @datacenter-tycoon/web-3d [-- --json --racks=5000 --scenario=healthy-start]`,
+  needs `npm run build:logic`; typechecked via `scripts/tsconfig.json`). There is no 1k/5k/10k harness in `game-logic/src/perf`
+  (its profiles top out at ~2k racks), so the script builds fixtures with `createCustomPerformanceFixture` (125 racks per
+  hyperscale datacenter × 8/40/80 datacenters).
+- What the web client actually dispatches is **one `Subtick` (one game day) per step** — the tick driver never emits the
+  monthly `Tick` action — so the day step is the unit that matters; the monthly-settle day (every 30th) and a whole-month
+  `tick()` are reported for completeness.
+- Numbers (Node 26.15, one dev machine, 60 chained daily subticks, mean / p95, ms; `repair-heavy` = fixture default with a
+  fifth of racks repairing; `healthy-start` = none repairing at the start):
+
+  | racks | day subtick | monthly-settle day | `tick()` (30 days) | `projectRenderModel` cold | …incremental | `RackSceneSync.apply` cold | …incremental | frame total (sim + project + sync) |
+  |---|---|---|---|---|---|---|---|---|
+  | 1k repair-heavy | 0.16 / 0.41 | 1.4 | 2.8 | 1.3 | 0.76 / 1.8 | 3.8 | 0.13 | 1.1 / 3.2 |
+  | 5k repair-heavy | 0.41 / 0.68 | 2.9 | 9.0 | 4.9 | 3.04 / 6.0 | 10.9 | 0.39 | 3.9 / 8.3 |
+  | 10k repair-heavy | 0.64 / 0.86 | 3.9 | 17.7 | 6.9 | 5.30 / 8.7 | 13.1 | 0.83 | 6.9 / 14.1 |
+  | 1k healthy-start | 0.08 / 0.12 | 0.5 | 1.7 | 0.7 | 0.45 / 0.7 | 1.7 | 0.10 | 0.6 / 1.1 |
+  | 5k healthy-start | 0.33 / 0.42 | 1.7 | 8.5 | 3.0 | 2.04 / 2.9 | 6.3 | 0.29 | 2.7 / 3.5 |
+  | 10k healthy-start | 0.71 / 1.03 | 8.8 | 17.4 | 8.2 | 5.19 / 6.9 | 12.3 | 0.68 | 6.8 / 8.1 |
+
+  Run-to-run noise is roughly ±30 % (GC, JIT); three separate runs put the 5k day step at 0.33–0.44 ms mean, the 5k
+  monthly-settle day at 1.7–2.9 ms and the 10k monthly-settle day at 3.5–8.8 ms.
+
+- **Decision: no Web Worker.** The day step is 0.4 ms mean / ≤ 1.1 ms p95 at 5k racks (threshold: ~4 ms) and ~0.8 ms at
+  10k; only the monthly-settle day reaches ~2–3 ms at 5k (up to ~4–9 ms at 10k; once per 30 days, i.e. once every 10 s at 1× speed). A Worker would
+  have to ship state out: `structuredClone(state)` alone costs 1.3 / 5.6 / 10.5 ms at 1k / 5k / 10k racks (14× the sim step
+  at 5k), so full snapshots would be *slower* than computing in place, and id-keyed patches are a large engineering cost
+  for no measured win. The costly part of the bridge is `projectRenderModel` (≈ 2–3 ms mean at 5k, with ~5 ms p95 when many racks are repairing),
+  not `tick()`; it is already incremental (per-datacenter and per-rack memo, roughly 30–45 % cheaper than cold).
+- Mitigations to keep hitches away (for #89 `SceneController`): project + sync **at most once per animation frame**
+  (coalesce the up-to-8 subticks the driver may dispatch on catch-up), and never on the first paint path.
+- **Needs real-device verification (#159):** the numbers above are desktop-class; a mid-range phone is ~3–5× slower, which
+  would put a 5k-rack projection at ~10–15 ms. Re-run `bench:tick` conditions there and revisit (options: further memoise
+  the per-datacenter infrastructure views, throttle projection to the camera's visible datacenter, or the id-patch Worker).
 
 ## Phase 4 — Procedural geometry and asset pipeline
 

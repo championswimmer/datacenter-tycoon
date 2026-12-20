@@ -82,6 +82,7 @@ npm run dev:web3d        # Vite dev server on http://localhost:5174
 npm run build:web3d      # tsc --noEmit && vite build → packages/web-3d/dist
 npm run test:web3d       # vitest run
 npm run typecheck -w @datacenter-tycoon/web-3d
+npm run bench:tick -w @datacenter-tycoon/web-3d   # sim + RenderModel + SceneSync cost at 1k/5k/10k racks (needs build:logic)
 ```
 
 The local API server only allows `http://localhost:5173` by default. To use online features from the 3D dev server, run it
@@ -106,6 +107,9 @@ packages/web-3d/src/
 │   └── SceneHost.tsx, LoadingOverlay.tsx                   # the thin React layer
 ├── hud/                   # overlay HUD: pointer-events none container, `auto` panels (shared TopBar, dialogs, scene nav, controls help)
 ├── scene/                 # R3F <Canvas> mount (SceneCanvas), bench layout helpers
+├── model/                 # RenderModel: pure `projectRenderModel(state, prev?)` → id-keyed render data (no three.js)
+├── sync/                  # SceneSync: InstancedMeshSync / RackSceneSync, ResourceTracker, AnimationClock + cosmetic motion
+├── testing/               # test-only state builders over public game-logic commands
 ├── theme/                 # 3D client base styles (sunny theme tokens land in #154)
 └── test-setup.ts
 ```
