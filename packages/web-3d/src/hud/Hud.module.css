@@ -18,13 +18,15 @@
 /* Management buttons (datacenters, contracts, finances, log, resources): left edge under the scene nav. */
 .menuPanel {
   position: absolute;
-  top: 112px;
+  top: calc(var(--hud-top, 56px) + 56px);
   left: max(8px, var(--safe-area-left, 0px));
 }
 
 /* Phone: the menu is one row along the bottom edge; bottom-anchored panels sit above it. */
 @media (max-width: 767px) {
   .hud { --hud-bottom-offset: calc(var(--touch-target-min, 44px) + 16px); }
+  /* The top bar's alert banner hangs below the bar on phones and would cover the scene nav. */
+  .navPanel { margin-top: 56px; }
   .menuPanel {
     top: auto;
     left: max(8px, var(--safe-area-left, 0px));
@@ -41,6 +43,6 @@
 /* Hall info overlays: right edge, under the top bar. */
 .overlayPanel {
   position: absolute;
-  top: 56px;
+  top: var(--hud-top, 56px);
   right: 0;
 }

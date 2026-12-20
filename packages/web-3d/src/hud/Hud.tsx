@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type SetStateAction } from "react";
+import { useCallback, useEffect, useRef, useState, type SetStateAction } from "react";
 import { useGameDispatch, useSelector, useTickDriver } from "@datacenter-tycoon/web/store/storeContext";
 import type { Speed } from "@datacenter-tycoon/web/store/tickDriver";
 import { hasSeenTutorial } from "@datacenter-tycoon/web/store/tutorialPersist";
@@ -64,9 +64,24 @@ export function Hud({ route = { scene: "world" }, projection = "perspective", on
     setPanel((current) => (current?.kind === "datacenters" && phone ? null : current?.kind === "dc" && route.scene !== "hall" ? null : current));
   }, [routeKey, phone, route.scene]);
 
+  // The top bar wraps to several rows on phones; everything anchored "under the top bar" follows its real height (--hud-top).
+  const hudRef = useRef<HTMLDivElement>(null);
+  const topRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const hud = hudRef.current;
+    const top = topRef.current;
+    if (!hud || !top) return;
+    const apply = () => hud.style.setProperty("--hud-top", `${Math.ceil(top.getBoundingClientRect().height)}px`);
+    apply();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(apply);
+    observer.observe(top);
+    return () => observer.disconnect();
+  }, []);
+
   return (
-    <div className={styles.hud} data-testid="hud">
-      <div className={styles.panel} data-testid="hud-panel-top">
+    <div className={styles.hud} data-testid="hud" ref={hudRef}>
+      <div className={styles.panel} data-testid="hud-panel-top" ref={topRef}>
         <TopBar speed={speed} onSpeedChange={setSpeed} onOpenTutorial={() => setShowTutorial(true)} />
       </div>
       {onProjectionChange && (

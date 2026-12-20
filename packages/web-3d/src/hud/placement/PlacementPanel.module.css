@@ -1,9 +1,17 @@
+/* The HUD container is pointer-events: none; the picker (rendered inside it) must opt back in. */
+.host { pointer-events: auto; }
+
 /*
  * The shared RackPicker draws a full-screen dimming backdrop. In 3D the player needs to see the slot and the ghost rack,
  * so the backdrop turns transparent and the card list docks to the right edge (bottom sheet on phones). The dialog is
  * still `aria-modal`, so the canvas ignores input while it is open.
  */
+/* Cards that cannot be installed stay hoverable (the global [aria-disabled] rule would make them inert): hovering one
+   shows the red ghost and the card's own badge says why. Clicking does nothing (RackPicker re-checks legality). */
+.host [aria-disabled="true"] { pointer-events: auto; }
+
 .host > [role="presentation"] {
+  padding-top: calc(var(--hud-top, 56px) + 4px);
   background: transparent;
   backdrop-filter: none;
   justify-content: flex-end;
