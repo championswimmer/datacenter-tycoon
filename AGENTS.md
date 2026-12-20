@@ -15,6 +15,7 @@ datacenter-tycoon/
 ├── packages/
 │   ├── game-logic/   # Core game logic (pure TS, framework-agnostic) — START HERE for rules/sim
 │   ├── web/          # Web frontend
+│   ├── web-3d/       # Isometric 3D web client (three.js + React Three Fiber); render layer only, reuses web's store/dialogs
 │   ├── cli/          # Local daemon + one-shot commands + interactive terminal UI
 │   ├── desktop/      # Electron app (planned, not yet implemented)
 │   ├── server/       # DEPRECATED v1 API (TS, Bun + Elysia) — no longer deployed or used
@@ -55,7 +56,7 @@ npm run dev:cli            # run the CLI package in watch/dev mode
 1. **`game-logic` is the source of truth** for all game rules, entities, simulation tick, economy, contracts, and scoring. Frontends (`web`, `desktop`) and `server` consume it; they never reimplement game rules.
 2. **Deterministic simulation**: Game logic should be deterministic given a seed, to support replays, multiplayer, and testing.
 3. **Serializable state**: All game state must be JSON-serializable for save/load and network sync.
-4. **No circular deps** between packages. Dependency direction: `web`/`desktop`/`server` → `game-logic`.
+4. **No circular deps** between packages. Dependency direction: `web`/`desktop`/`server` → `game-logic`; `web-3d` → `web` + `game-logic`.
 5. **Shared gameplay queries stay in `game-logic`**. If multiple interfaces need the same derived domain answer — e.g. contract market/live/history buckets, contract-fit checks, datacenter available capacity, maintenance staffing affordances, legal rack-move targets, or effective datacenter upgrade/infrastructure views — add/export a read-only helper in `game-logic` and have consumers call it. Do not duplicate those reducers/filters in `web` or `cli`.
 
 **Default API:** `packages/server-go` is the default and only deployed backend. `packages/server` (TS v1) is deprecated; do not add features to it or deploy it.
