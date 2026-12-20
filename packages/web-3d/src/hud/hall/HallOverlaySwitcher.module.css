@@ -1,0 +1,95 @@
+/* Overlay palette for the hall (#139): a vertical strip of mode buttons with a legend under it. */
+.switcher {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--space-2, 8px);
+  margin: var(--space-2, 8px) max(8px, var(--safe-area-right, 0px));
+  pointer-events: auto;
+}
+
+.buttons {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px;
+  border: var(--border-panel, 1px solid rgba(255, 255, 255, 0.2));
+  border-radius: var(--radius-md, 8px);
+  background: var(--bg-1, #101820);
+}
+
+.button {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2, 8px);
+  min-height: var(--touch-target-min, 44px);
+  min-width: var(--touch-target-min, 44px);
+  padding: 0 var(--space-3, 12px) 0 var(--space-2, 8px);
+  border: 1px solid transparent;
+  border-radius: var(--radius-md, 8px);
+  background: transparent;
+  color: var(--fg-0, #fff);
+  font: inherit;
+  font-size: var(--text-sm, 13px);
+  cursor: pointer;
+}
+
+.button:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.button[aria-pressed="true"] {
+  border-color: var(--neon-cyan, #35e0ff);
+  background: rgba(53, 224, 255, 0.14);
+}
+
+.icon {
+  width: 1.5em;
+  text-align: center;
+  font-size: 1.2em;
+}
+
+/* Icon-only on narrow screens (phones). */
+@media (max-width: 640px) {
+  .label {
+    display: none;
+  }
+  .button {
+    padding: 0;
+    justify-content: center;
+  }
+}
+
+.legend {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: min(260px, 60vw);
+  padding: var(--space-2, 8px) var(--space-3, 12px);
+  border: var(--border-panel, 1px solid rgba(255, 255, 255, 0.2));
+  border-radius: var(--radius-md, 8px);
+  background: var(--bg-1, #101820);
+  color: var(--fg-0, #fff);
+  font-size: var(--text-sm, 13px);
+}
+
+.legendTitle {
+  font-size: var(--text-md, 14px);
+}
+
+.legendText,
+.summary {
+  color: var(--fg-1, #b8c4d0);
+  font-size: var(--text-xs, 12px);
+}
+
+.ramp {
+  height: 10px;
+  border-radius: 5px;
+}
+
+.rampLabels {
+  display: flex;
+  justify-content: space-between;
+  font-size: var(--text-xs, 12px);
+}
