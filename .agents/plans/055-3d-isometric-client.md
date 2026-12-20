@@ -12,14 +12,14 @@ owner: web-3d
 
 ## Progress
 
-- [ ] **Phase 1 — Foundations and workspace** ([#80](https://github.com/championswimmer/datacenter-tycoon/issues/80))
+- [x] **Phase 1 — Foundations and workspace** ([#80](https://github.com/championswimmer/datacenter-tycoon/issues/80))
   - [x] #81 Plan: write `.agents/plans/055-3d-isometric-client.md`
   - [x] #82 ADR: package placement for the 3D client (Option A — new workspace `packages/web-3d`)
   - [x] #83 Upgrade the workspace to React 19 (for React Three Fiber v9)
   - [x] #84 Scaffold the 3D client workspace
   - [x] #85 Export shared modules from `@datacenter-tycoon/web`
   - [x] #86 CI: build, test and audit the 3D workspace on PRs
-  - [x] #87 Spike: empty scene, camera and HUD overlay at 60 fps on a phone (automatable part done; phone fps needs real-device verification)
+  - [x] #87 Spike: empty scene, camera and HUD overlay at 60 fps on a phone (automatable part done; phone fps **needs real-device verification**)
 - [ ] **Phase 2 — Rendering core: scene controller, camera, loading, scenes** ([#88](https://github.com/championswimmer/datacenter-tycoon/issues/88))
   - [ ] #89 `SceneController`: imperative scene host behind a thin React wrapper
   - [ ] #90 Renderer factory: WebGL2, colour management, pixel-ratio cap
@@ -202,9 +202,8 @@ let 3D code sprawl into `Shell`, `TopBar` and `StartScreen`.
 - Acceptance: `Canvas frameloop="demand"`, ground grid, minimal near-isometric camera (replaced by #91), 5,000 boxes in one
   `InstancedMesh`, `TopBar` overlaid; lazy chunk size recorded below; phone fps recorded as needs real-device verification.
 
-#### Spike results (#87)
-
-_Filled in when the spike landed — see the "Spike results" table at the bottom of this file._
+Results are in the "Spike results (#87)" table below. Run on a phone with `?stats=1` (on-demand) and `?bench=1`
+(every frame, orbiting camera) to fill in the device rows.
 
 ## Phase 2 — Rendering core
 
@@ -271,12 +270,23 @@ Steps are issues #156–#162. Acceptance: perf and bundle budgets enforced in CI
 
 ## Spike results (#87)
 
+Scene: `<Canvas frameloop="demand">`, 600×600 ground + grid, near-isometric perspective camera (FOV 30°, pitch 45°, yaw 45°),
+5,000 placeholder boxes in ONE `InstancedMesh` (1 draw call for boxes, 3 for the scene), shared `TopBar` overlaid with
+`pointer-events: none` container / `auto` panel, started through the shared start screen (`useAppSession`).
+
 | Metric | Result |
 |---|---|
-| Lazy 3D chunk size | _recorded below after the first build_ |
-| Fps, empty scene, mid-range Android | needs real-device verification |
-| Fps, 5k instanced boxes, mid-range Android | needs real-device verification |
-| Fps, empty scene / 5k boxes, iPhone | needs real-device verification |
+| Lazy 3D chunk (`SceneCanvas-*.js`: three + R3F + drei `PerformanceMonitor`) | **936.75 kB raw / 251.80 kB gzip** (Vite 6 production build, 2026-12-20) |
+| Initial chunk (`index-*.js`: React 19 + shared web UI + start screen) | 343.19 kB raw / 107.18 kB gzip (+ 37.53 kB CSS / 7.40 kB gzip, banner jpgs 318 kB + 140 kB) |
+| drei cost in the lazy chunk | ~1.4 kB (tree-shaken); three + R3F dominate |
+| Headless Chrome smoke test (dev and preview builds) | canvas has a WebGL context, HUD present, `elementFromPoint` hits `CANVAS` on the scene and the TopBar on the HUD, game date advances |
+| Software GL (SwiftShader, no GPU) with `?bench=1` | ~17 fps — a CPU rasteriser, **not** a performance indicator |
+| Fps, empty scene, mid-range Android (target 60) | **needs real-device verification** |
+| Fps, 5k instanced boxes, mid-range Android (target ≥ 50) | **needs real-device verification** |
+| Fps, empty scene / 5k boxes, iPhone (Safari) | **needs real-device verification** |
+
+Notes: R3F 9.8.2 logs a `THREE.Clock` deprecation warning (internal to R3F, harmless). Dev port is 5174. The lazy chunk is well
+above the initial 2D budget, which is why 3D is a separate workspace (ADR) and why #157 will budget it separately.
 
 ## References
 
