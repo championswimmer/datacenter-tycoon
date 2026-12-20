@@ -151,6 +151,17 @@ URL flags on the game screen: `?stats=1` shows an fps/frame-time readout, `?benc
 performance scene and renders every frame while orbiting (worst case, implies `stats`), `?debug=1` exposes
 `window.__web3d = { engine, gl, assets }` for headless smoke tests (`gl.info.memory`, scene state).
 
+## World map scene (`src/scenes/world`, #123)
+
+- **Mesh**: `public/models/world.glb` is generated, committed and drift-tested; regenerate with `npm run world:build -w @datacenter-tycoon/web-3d`
+  (needs the `world-atlas` / `topojson-client` dev dependencies; Natural Earth data is public domain). Keep it under 300 kB. The runtime loads it through the
+  `AssetLoader` (owner `world`), swaps in the shared palette material and scatters decor from its biome swatches.
+- **Coordinates**: `mapProjection.ts` is shared by the build script and the scene. `pctToWorld(Region.coordinates)` is where a region's site stands; the
+  land is warped at build time so the real cities sit exactly there. `worldCurve(x, z)` is the slight map curvature — add it to the height of anything you put on the map.
+- **State shared with the HUD**: `worldUiStore` (selected region, data overlay, viewed contract → highlighted regions). The scene subscribes in `mount`; the HUD
+  (`src/hud/world`) writes to it. Clicks arrive through `pick()` → `routePick` → `selectRegion`.
+- **Gameplay numbers** (overlay values, affinity sets) come from RenderModel regions and the store selectors, never recomputed here.
+
 ## Procedural geometry (`src/render`, #103)
 
 Every mesh is a **pure builder** in `src/render/` returning a `BufferGeometry` (merged with `mergeParts`) or a small `Group`;
