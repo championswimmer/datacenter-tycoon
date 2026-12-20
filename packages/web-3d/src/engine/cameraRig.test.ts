@@ -286,6 +286,9 @@ describe("CameraRig world framing", () => {
     rig.panByPixels(500, 0);
     settle(rig);
     expect(Math.abs(rig.getState().target[0])).toBeLessThan(1e-6);
+  });
+});
+
 describe("CameraRig under prefers-reduced-motion (#160)", () => {
   it("jumps to the goal instead of easing, for pan, zoom and rotation", () => {
     const rig = makeRig();
