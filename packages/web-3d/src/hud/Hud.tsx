@@ -17,6 +17,7 @@ import { PlacementPanel } from "./placement/PlacementPanel.js";
 import { SceneNav } from "./SceneNav.js";
 import { TUTORIAL_3D_STEPS } from "./tutorial3d.js";
 import { SettingsMenu } from "./settings/index.js";
+import { WorldHud } from "./world/WorldHud.js";
 import styles from "./Hud.module.css";
 
 /**
@@ -93,6 +94,7 @@ export function Hud({ route = { scene: "world" }, projection = "perspective", on
       <div className={`${styles.panel} ${styles.menuPanel}`} data-testid="hud-panel-menu">
         <HudMenu route={route} active={panel?.kind ?? null} onOpen={setPanel} onClose={closePanel} />
       </div>
+      {route.scene === "world" && <WorldHud />}
       {route.scene === "district" && (
         <div className={styles.panel} data-testid="hud-panel-district">
           <DistrictPanel regionId={route.regionId} />

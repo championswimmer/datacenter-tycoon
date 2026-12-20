@@ -1,0 +1,126 @@
+import { newGame, REGION_CATALOG } from "@datacenter-tycoon/game-logic";
+import { createGameStore } from "@datacenter-tycoon/web/store/gameStore";
+import { selectMarketContractViews, selectRegions } from "@datacenter-tycoon/web/store/selectors";
+import { StoreProvider } from "@datacenter-tycoon/web/store/storeContext";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { getWorldUi, resetWorldUi, setWorldUi } from "../../scenes/world/worldUiStore.js";
+import { WorldHud } from "./WorldHud.js";
+
+function renderHud(seed = 7) {
+  const store = createGameStore(newGame(seed, { playerName: "Acme Corp" }));
+  const utils = render(
+    <StoreProvider store={store}>
+      <WorldHud />
+    </StoreProvider>,
+  );
+  return { store, ...utils };
+}
+
+beforeEach(() => {
+  window.location.hash = "#/world";
+});
+afterEach(() => {
+  resetWorldUi();
+});
+
+describe("overlay switcher and legend (#126)", () => {
+  it("shows each mode's legend with the same min/max values the RegionTable shows", () => {
+    const { store } = renderHud();
+    const regions = selectRegions(store.getState());
+    const costs = regions.map((r) => r.powerCostPerKwh);
+    fireEvent.click(screen.getByRole("button", { name: "Power $" }));
+    expect(getWorldUi().overlay).toBe("powerCost");
+    expect(screen.getByTestId("legend-good").textContent).toBe(`$${Math.min(...costs).toFixed(3)}`);
+    expect(screen.getByTestId("legend-bad").textContent).toBe(`$${Math.max(...costs).toFixed(3)}`);
+
+    fireEvent.click(screen.getByRole("button", { name: "Staff left" }));
+    const left = regions.map((r) => r.totalStaffAvailable - r.staffUsed);
+    expect(screen.getByTestId("legend-good").textContent).toBe(Math.max(...left).toLocaleString());
+    expect(screen.getByTestId("legend-bad").textContent).toBe(Math.min(...left).toLocaleString());
+
+    fireEvent.click(screen.getByRole("button", { name: "Staff left" })); // pressing the active mode turns it off
+    expect(getWorldUi().overlay).toBe("none");
+    expect(screen.queryByTestId("overlay-legend")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Tax" }));
+    fireEvent.click(screen.getByRole("button", { name: "Map" }));
+    expect(getWorldUi().overlay).toBe("none");
+  });
+});
+
+describe("region selection and build flow (#127)", () => {
+  it("opens the shared RegionPanel for the selected region and closes it", () => {
+    renderHud();
+    expect(screen.queryByTestId("region-panel-host")).toBeNull();
+    act(() => setWorldUi({ selectedRegionId: "eu_west" }));
+    const host = screen.getByTestId("region-panel-host");
+    expect(within(host).getByText(/EU West/i)).toBeTruthy();
+    fireEvent.click(within(host).getByRole("button", { name: /close/i }));
+    expect(screen.queryByTestId("region-panel-host")).toBeNull();
+    expect(getWorldUi().selectedRegionId).toBeNull();
+  });
+
+  it("enters the district of the region", () => {
+    renderHud();
+    act(() => setWorldUi({ selectedRegionId: "sa_east" }));
+    fireEvent.click(screen.getByRole("button", { name: /Enter São Paulo district/ }));
+    expect(window.location.hash).toBe("#/region/sa_east");
+  });
+
+  it("builds a datacenter entirely from the world map and lands in the region's district", async () => {
+    const { store } = renderHud();
+    act(() => setWorldUi({ selectedRegionId: "me_central" }));
+    fireEvent.click(screen.getByRole("button", { name: /build here/i }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText("ME Central")).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole("button", { name: /^build —/i }));
+    await waitFor(() => expect(store.getState().datacenters).toHaveLength(1));
+    expect(store.getState().datacenters[0]!.regionId).toBe("me_central");
+    await waitFor(() => expect(window.location.hash).toBe("#/region/me_central"));
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("keeps the player on the map when the build dialog is cancelled", async () => {
+    renderHud();
+    act(() => setWorldUi({ selectedRegionId: "us_west" }));
+    fireEvent.click(screen.getByRole("button", { name: /build here/i }));
+    fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: /cancel/i }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(window.location.hash).toBe("#/world");
+  });
+});
+
+describe("contract region hints (#128)", () => {
+  it("highlights exactly the regions of the canonical affinity view and shows its copy", () => {
+    const { store } = renderHud();
+    const restricted = selectMarketContractViews(store.getState()).find((v) => v.affinity.restricted)!;
+    expect(restricted).toBeDefined();
+    fireEvent.click(screen.getByRole("button", { name: /Contract hints/ }));
+    fireEvent.click(screen.getByRole("button", { name: new RegExp(restricted.contract.name) }));
+    expect(getWorldUi().highlightedContractId).toBe(String(restricted.contract.id));
+    expect(getWorldUi().highlightedRegionIds).toEqual(restricted.affinity.allowedRegionIds);
+    expect(screen.getByTestId("contract-hint-banner").textContent).toContain(`Allowed regions: ${restricted.affinity.allowedRegions.join(", ")}`);
+
+    fireEvent.click(screen.getByRole("button", { name: new RegExp(restricted.contract.name) }));
+    expect(getWorldUi().highlightedRegionIds).toBeNull();
+    expect(screen.queryByTestId("contract-hint-banner")).toBeNull();
+  });
+
+  it("gives unrestricted contracts no region hint", () => {
+    const { store } = renderHud();
+    const open = selectMarketContractViews(store.getState()).find((v) => !v.affinity.restricted)!;
+    fireEvent.click(screen.getByRole("button", { name: /Contract hints/ }));
+    fireEvent.click(screen.getByRole("button", { name: new RegExp(open.contract.name) }));
+    expect(getWorldUi().highlightedRegionIds).toBeNull();
+    expect(screen.getByTestId("contract-hint-banner").textContent).toContain("Any region");
+  });
+
+  it("can be driven by any panel through setHighlightedContract", async () => {
+    const { store } = renderHud();
+    const restricted = selectMarketContractViews(store.getState()).find((v) => v.affinity.restricted)!;
+    act(() => setWorldUi({ highlightedContractId: String(restricted.contract.id) }));
+    await waitFor(() => expect(getWorldUi().highlightedRegionIds).toEqual(restricted.affinity.allowedRegionIds));
+    act(() => setWorldUi({ highlightedContractId: "no-such-contract" }));
+    await waitFor(() => expect(getWorldUi().highlightedContractId).toBeNull());
+  });
+});

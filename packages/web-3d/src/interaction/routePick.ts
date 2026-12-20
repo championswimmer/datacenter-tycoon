@@ -11,6 +11,8 @@ export interface PickActions {
   navigate(route: SceneRoute): void;
   /** Open the "build a datacenter here" dialog for a district. */
   requestBuild(regionId: string): void;
+  /** World map: select (or clear, `null`) a region, which opens its `RegionPanel`. Without it a region pick enters the district. */
+  selectRegion?(regionId: string | null): void;
 }
 
 export const NO_SLOT_NOTICE = "That datacenter has no free slot that can take this rack.";
@@ -45,6 +47,7 @@ export function routePick(
     return;
   }
 
-  // World: region markers open their district.
+  // World: a region marker opens the region panel (build / enter from there); the open ocean clears the selection.
+  if (actions.selectRegion) return actions.selectRegion(pick?.kind === "region" ? pick.regionId : null);
   if (pick?.kind === "region") actions.navigate({ scene: "district", regionId: pick.regionId });
 }
