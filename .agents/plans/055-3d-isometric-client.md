@@ -33,7 +33,7 @@ owner: web-3d
   - [x] #98 `RenderModel`: pure projection from `GameState` to render data
   - [x] #99 `SceneSync`: `InstancedMesh` slot allocator keyed by entity id
   - [x] #100 Leak guard (counting approach; real `renderer.info` check pending #158): no geometry or material growth across 1k ticks
-  - [ ] #101 Cosmetic interpolation with `tickFraction`
+  - [x] #101 Cosmetic interpolation with `tickFraction`
   - [ ] #102 Benchmark `tick()` at 1k / 5k / 10k racks and decide on a Web Worker
 - [ ] **Phase 4 — Procedural geometry and asset pipeline** ([#103](https://github.com/championswimmer/datacenter-tycoon/issues/103))
   - [ ] #104 Renderer: rack form-factor table (height in U per spec), kept out of `game-logic`
@@ -280,6 +280,19 @@ most 20 draw calls; no geometry/texture growth across 1k ticks; the Worker decis
   (not disposing the old mesh on growth, or creating a geometry per class, fails the test).
 - Real headless GL is not available in the CI Node job, so `renderer.info.memory` is **not** asserted here; the Playwright
   job (#158) will add the true `renderer.info.memory.geometries/textures` check.
+
+### Step 3.4 — #101 Cosmetic interpolation (done)
+
+- Files: `packages/web-3d/src/sync/{animationClock,cosmeticMotion,tickFractionSource}.ts`; `packages/web/src/store/tickFractionStore.ts`
+  gained non-React `getTickFraction()` / `subscribeTickFraction()` (the hook is unchanged and now built on them; tested).
+- `AnimationClock({ source })`: `setSim(state.game)` on each store change, `frameAt(nowMs)` once per frame →
+  `{ animationTime, deltaTime, tickFraction, speed, paused }`. `animationTime` advances at the 1×/2×/3× multiplier and is
+  **frozen while paused**; `tickFraction` is the store's per-day fraction while running and the *last running value* while
+  paused (the tick driver itself reports 0 when paused, which would snap eased motion back to the start of the day).
+  Frame gaps are clamped (tab sleep). `onFractionChange(cb)` lets the scene `invalidate()` only while running.
+- `cosmeticMotion.ts`: `PositionTween` (retarget on each sim snapshot, sample with the tick fraction), `phase`, `pingPong`,
+  `blink`, `lerpAngle`, `phaseOffsetForId`. Gameplay numbers (cash, capacity, power, health, counts) are never
+  interpolated; the clock is presentation-only (documented and tested not to touch state).
 
 ## Phase 4 — Procedural geometry and asset pipeline
 

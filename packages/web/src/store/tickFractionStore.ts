@@ -20,14 +20,22 @@ export function setTickFraction(f: number): void {
   for (const cb of listeners) cb();
 }
 
-function subscribe(cb: () => void): () => void {
+/**
+ * Subscribes to fraction changes outside React (imperative consumers such as the 3D scene's animation clock).
+ * Returns the unsubscribe function.
+ */
+export function subscribeTickFraction(cb: () => void): () => void {
   listeners.add(cb);
   return () => listeners.delete(cb);
 }
 
-function getSnapshot(): number {
+/** Current fraction (0..1) outside React. 0 while paused. */
+export function getTickFraction(): number {
   return fraction;
 }
+
+const subscribe = subscribeTickFraction;
+const getSnapshot = getTickFraction;
 
 /**
  * React hook — subscribes to the per-frame subtick/day fraction.
