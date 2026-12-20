@@ -6,7 +6,7 @@
 .root {
   position: relative;
   display: grid;
-  place-items: center;
+  place-items: var(--start-root-align, center) center;
   min-height: var(--app-viewport-height);
   overflow: hidden;
   background:
@@ -18,8 +18,10 @@
   position: absolute;
   inset: 0;
   width: 100%;
-  height: 100%;
+  height: var(--start-banner-height, 100%);
   object-fit: cover;
+  object-position: var(--start-banner-position, 50% 50%);
+  mask-image: var(--start-banner-mask, none);
   filter: var(--start-banner-filter, saturate(1.05) brightness(0.5));
 }
 
@@ -36,10 +38,10 @@
   position: relative;
   z-index: var(--z-raised);
   display: grid;
-  gap: var(--space-5);
-  width: min(100%, 640px);
-  margin: var(--space-8);
-  padding: clamp(var(--space-6), 5vw, var(--space-10));
+  gap: var(--start-panel-gap, var(--space-5));
+  width: min(100%, var(--start-panel-width, 640px));
+  margin: var(--start-panel-margin, var(--space-8));
+  padding: var(--start-panel-padding, clamp(var(--space-6), 5vw, var(--space-10)));
   border: 1px solid var(--start-panel-border, rgba(94, 240, 255, 0.32));
   border-radius: 20px;
   background: linear-gradient(180deg, var(--start-panel-from, rgba(10, 14, 22, 0.76)), var(--start-panel-to, rgba(10, 14, 22, 0.92)));
@@ -249,14 +251,15 @@
 
 @media (max-width: 767px) {
   .root {
-    align-items: end;
+    align-items: var(--start-root-align-phone, end);
   }
 
   .panel {
     width: calc(100% - (2 * var(--mobile-shell-gutter)));
-    margin: var(--mobile-shell-gutter);
+    margin: var(--start-panel-margin-phone, var(--mobile-shell-gutter));
     margin-bottom: max(var(--mobile-shell-gutter), var(--safe-area-bottom));
-    padding: var(--space-6);
+    padding: var(--start-panel-padding-phone, var(--space-6));
+    gap: var(--start-panel-gap-phone, var(--start-panel-gap, var(--space-5)));
   }
 
   .description {

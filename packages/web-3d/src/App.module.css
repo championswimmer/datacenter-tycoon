@@ -32,3 +32,15 @@
 .statusDismiss:hover {
   opacity: 1;
 }
+
+/* The 3D page is `overflow: hidden` (the canvas owns the gestures), so the start screen scrolls inside its own full-viewport
+   container: a card taller than a phone screen (or an 800 px desktop) stays reachable by touch swipe, wheel and keyboard. */
+.startScroll {
+  position: fixed;
+  inset: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
+}
