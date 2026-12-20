@@ -35,12 +35,33 @@ export interface DistrictSceneModule extends SceneModule<RenderModel> {
   /** Current generated district / layout (after the first `update`). */
   getDistrict(): District | null;
   getLayout(): DistrictLayout | null;
+  /** The camera's starting point (see `districtFocus`), null until the layout exists. */
+  focus(): { x: number; z: number } | null;
   /** Resolve a screen point (NDC) to what is there; the same path a click takes. */
   pickAt(ndcX: number, ndcY: number, camera: Camera): DistrictPick | null;
   /** Same as `SceneModule.pick`, non-optional: the datacenter campus / "build here" lot under a screen point. */
   pick(ndcX: number, ndcY: number, camera: Camera): ScenePick | null;
   /** Ambient objects, for tests and debugging. */
   getAmbient(): { traffic: Traffic | null; steam: Steam | null; running: boolean };
+}
+
+/**
+ * Where the district camera starts: the middle of the player's datacenter lots, or the free "build here" lot when there
+ * are none yet. (The district origin is usually empty land: before this, the first view showed no campus at all.)
+ */
+export function districtFocus(layout: DistrictLayout): { x: number; z: number } {
+  if (layout.lots.length === 0) return { x: layout.available.center.x, z: layout.available.center.z };
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let minZ = Infinity;
+  let maxZ = -Infinity;
+  for (const lot of layout.lots) {
+    minX = Math.min(minX, lot.rect.minX);
+    maxX = Math.max(maxX, lot.rect.maxX);
+    minZ = Math.min(minZ, lot.rect.minZ);
+    maxZ = Math.max(maxZ, lot.rect.maxZ);
+  }
+  return { x: (minX + maxX) / 2, z: (minZ + maxZ) / 2 };
 }
 
 const DEFAULT_BOUNDS: SceneBounds = {
@@ -268,6 +289,7 @@ export function createDistrictScene(options: DistrictSceneOptions = {}): Distric
     pick,
     getDistrict: () => district,
     getLayout: () => layout,
+    focus: () => (layout ? districtFocus(layout) : null),
     pickAt,
     getAmbient: () => ({ traffic, steam, running: clock.running }),
     mount(context, route: SceneRoute) {

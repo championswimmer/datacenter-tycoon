@@ -6,7 +6,7 @@ import type { SceneContext } from "../../engine/sceneModule";
 import { projectRenderModel } from "../../model";
 import type { RenderModel } from "../../model/types";
 import { buildDatacenter, createTestGame, dcId } from "../../testing/gameStates";
-import { createDistrictScene } from "./districtScene";
+import { createDistrictScene, districtFocus } from "./districtScene";
 import { onBuildDatacenterRequest } from "./districtEvents";
 import { planInfrastructureLinks } from "./infrastructureLinks";
 import { districtQuality } from "./quality";
@@ -127,6 +127,30 @@ describe("district scene", () => {
     const campus = scene.root.getObjectByName("campus-dc-1");
     scene.update(projectRenderModel(state, model), 0.016);
     expect(scene.root.getObjectByName("campus-dc-1")).toBe(campus);
+    scene.dispose();
+  });
+});
+
+describe("district camera focus", () => {
+  it("frames the middle of the datacenter lots, and the free build lot while there are none", () => {
+    const { state, regionId } = gameWithCampuses();
+    const withLots = mounted(projectRenderModel(state), regionId);
+    const layout = withLots.scene.getLayout()!;
+    const focus = withLots.scene.focus()!;
+    const xs = layout.lots.flatMap((lot) => [lot.rect.minX, lot.rect.maxX]);
+    expect(focus.x).toBeCloseTo((Math.min(...xs) + Math.max(...xs)) / 2, 6);
+    withLots.scene.dispose();
+
+    const empty = mounted(projectRenderModel(createTestGame()), regionId);
+    expect(empty.scene.getLayout()!.lots).toHaveLength(0);
+    expect(empty.scene.focus()).toEqual({ x: empty.scene.getLayout()!.available.center.x, z: empty.scene.getLayout()!.available.center.z });
+    expect(districtFocus(empty.scene.getLayout()!)).toEqual(empty.scene.focus());
+    empty.scene.dispose();
+  });
+
+  it("has no focus before the first model update", () => {
+    const scene = createDistrictScene();
+    expect(scene.focus()).toBeNull();
     scene.dispose();
   });
 });

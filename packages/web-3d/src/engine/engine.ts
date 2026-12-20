@@ -67,6 +67,8 @@ export class Engine<TModel = unknown> {
   private pendingReady = false;
   private navToken = 0;
   private viewDirty = false;
+  /** A freshly shown scene still has to move the camera to its `focus()` (known once its layout exists). */
+  private focusPending = false;
   private orbitYaw = 45;
   private disposed = false;
   private lastModel: TModel | undefined;
@@ -188,6 +190,7 @@ export class Engine<TModel = unknown> {
     if (this.input.update(dt)) animating = true;
     if (this.rig.update(dt)) animating = true;
     if (this.controller.update(dt)) animating = true;
+    if (this.focusPending) this.applyFocus();
 
     if (!animating && this.viewDirty) this.persistView();
     this.frameDone.emit();
@@ -238,7 +241,22 @@ export class Engine<TModel = unknown> {
     this.rig.applyView(this.prefs.viewFor(route.scene) ?? DEFAULT_VIEW, { snap: true });
     this.rig.normaliseYaw();
     this.viewDirty = false;
+    this.focusPending = typeof module.focus === "function";
     this.options.invalidate();
+  }
+
+  /** Moves the camera to the scene's focus point once it is known (a district frames its datacenters or the free lot). */
+  private applyFocus(): void {
+    const module = this.controller.activeModule;
+    if (!module?.focus) {
+      this.focusPending = false;
+      return;
+    }
+    const point = module.focus();
+    if (!point) return;
+    this.focusPending = false;
+    if (this.viewDirty) return; // the player already moved the camera
+    this.rig.setTarget([point.x, point.z], { snap: true });
   }
 
   private persistView(): void {
