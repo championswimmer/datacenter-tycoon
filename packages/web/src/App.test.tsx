@@ -193,6 +193,14 @@ describe("App start flow", () => {
     expect(screen.getByRole("radio", { name: "HARD" }).getAttribute("aria-checked")).toBe("true");
   });
 
+  it("offers a Play in 3D link to the 3D client on the same origin (#161)", () => {
+    render(<App />);
+
+    const link = screen.getByRole("link", { name: /play in 3d/i });
+    // Under vitest `DEV` is true, so the link targets the 3D dev server; production builds link to `/3d/`.
+    expect(link.getAttribute("href")).toMatch(/^(\/3d\/|http:\/\/localhost:5174\/)$/);
+  });
+
   it("shows Load Game, New Game, and View Leaderboard when a save exists", () => {
     persistMocks.latestSave = savedGameInfo;
 

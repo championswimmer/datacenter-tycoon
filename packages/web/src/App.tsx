@@ -3,6 +3,7 @@ import { useAppSession } from "./session/useAppSession.js";
 import { StoreProvider } from "./store/storeContext.js";
 import { Shell } from "./ui/shell/Shell.js";
 import { StartScreen } from "./ui/start/StartScreen.js";
+import { playIn3dUrl } from "./platform/clientLinks.js";
 import styles from "./App.module.css";
 
 export { useAppSession } from "./session/useAppSession.js";
@@ -83,6 +84,7 @@ export default function App() {
         onSelectLeaderboardMetric={selectLeaderboardMetric}
         onSelectLeaderboardVisibility={selectLeaderboardVisibility}
         onRetryLeaderboard={retryLeaderboard}
+        alternateClient={{ label: "Play in 3D", href: playIn3dUrl(), testId: "play-in-3d-link" }}
       />
     );
   }

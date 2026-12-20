@@ -37,6 +37,8 @@ interface StartScreenProps {
   onSelectLeaderboardMetric: (metric: LeaderboardQueryMetric) => void;
   onSelectLeaderboardVisibility: (visibility: LeaderboardVisibility) => void;
   onRetryLeaderboard: () => void;
+  /** Small link to the other client (2D ⇄ 3D share one origin and one save store). Omitted: no link. */
+  alternateClient?: { label: string; href: string; testId?: string };
 }
 
 const currencyFormatter = new Intl.NumberFormat("en-US", {
@@ -75,6 +77,7 @@ export function StartScreen({
   onSelectLeaderboardMetric,
   onSelectLeaderboardVisibility,
   onRetryLeaderboard,
+  alternateClient,
 }: StartScreenProps) {
   const latestSaveDate = latestSave
     ? timestampFormatter.format(new Date(latestSave.updatedAt))
@@ -245,6 +248,16 @@ export function StartScreen({
               View Leaderboard
             </button>
           </div>
+        )}
+
+        {alternateClient && (
+          <a
+            className={styles.alternateClient}
+            href={alternateClient.href}
+            data-testid={alternateClient.testId ?? "alternate-client-link"}
+          >
+            {alternateClient.label} <span aria-hidden="true">→</span>
+          </a>
         )}
       </section>
 
