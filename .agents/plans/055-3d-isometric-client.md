@@ -29,7 +29,7 @@ owner: web-3d
   - [x] #94 Persist camera preferences in localStorage
   - [x] #95 Asset loading: GLTF + Meshopt + KTX2, cache, progress, disposal
   - [x] #96 Scene switching: world ↔ district ↔ hall transitions and routes
-- [ ] **Phase 3 — Sim → scene bridge: RenderModel, SceneSync, interpolation** ([#97](https://github.com/championswimmer/datacenter-tycoon/issues/97))
+- [x] **Phase 3 — Sim → scene bridge: RenderModel, SceneSync, interpolation** ([#97](https://github.com/championswimmer/datacenter-tycoon/issues/97))
   - [x] #98 `RenderModel`: pure projection from `GameState` to render data
   - [x] #99 `SceneSync`: `InstancedMesh` slot allocator keyed by entity id
   - [x] #100 Leak guard (counting approach; real `renderer.info` check pending #158): no geometry or material growth across 1k ticks
