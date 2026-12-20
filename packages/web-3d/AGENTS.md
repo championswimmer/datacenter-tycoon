@@ -91,11 +91,16 @@ with `CORS_ALLOWED_ORIGINS=http://localhost:5173,http://localhost:5174`.
 
 ```
 packages/web-3d/src/
-├── main.tsx, App.tsx      # entry, session/start flow, HUD overlay + canvas
-├── scene/                 # R3F <Canvas> mount, camera rig, spike scene (imperative three.js lives here)
-├── theme/                 # 3D client theme tokens (the shared dialogs restyle through CSS variables)
+├── main.tsx, App.tsx      # entry; start screen + session via the shared useAppSession
+├── GameScreen.tsx         # lazy canvas + HUD overlay (three.js/R3F live in the lazy SceneCanvas chunk)
+├── hud/                   # overlay HUD: pointer-events none container, `auto` panels (shared TopBar, dialogs)
+├── scene/                 # R3F <Canvas> mount, camera rig, placeholder scene (imperative three.js lives here)
+├── theme/                 # 3D client base styles (sunny theme tokens land in #154)
 └── test-setup.ts
 ```
+
+URL flags on the game screen (for device measurement, #87): `?stats=1` shows an fps/frame-time readout, `?bench=1`
+renders every frame while orbiting (worst case, implies `stats`).
 
 ## Importing shared web modules
 

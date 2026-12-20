@@ -28,10 +28,10 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      # Covers every workspace with a `typecheck` script, including packages/web-3d.
       - name: Typecheck workspaces
         run: npm run typecheck
 
-      # Covers every workspace with a `typecheck` script, including packages/web-3d.
       - name: Install ripgrep (query-boundary audit)
         run: sudo apt-get update -qq && sudo apt-get install -y -qq ripgrep
 

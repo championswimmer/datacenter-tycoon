@@ -1,0 +1,17 @@
+/* 3D client base styles. The shared dialogs keep using the web design tokens (tokens.css) for now;
+   the sunny theme that replaces them in this client only lands in #154. */
+html,
+body,
+#root {
+  height: 100%;
+  min-height: 0;
+}
+
+body {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+#root {
+  position: relative;
+}

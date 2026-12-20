@@ -1,0 +1,16 @@
+/*
+ * HUD overlay over the canvas. The container swallows no input; only the panels inside it opt back in.
+ * Dialogs rendered inside a panel inherit `pointer-events: auto` so they stay interactive.
+ */
+.hud {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.panel {
+  pointer-events: auto;
+}

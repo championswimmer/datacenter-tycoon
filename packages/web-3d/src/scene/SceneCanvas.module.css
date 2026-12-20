@@ -1,0 +1,25 @@
+.canvasHost {
+  position: absolute;
+  inset: 0;
+  /* The canvas owns all gestures: no browser scroll/zoom/pan inside it. */
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.canvasHost canvas {
+  display: block;
+}
+
+.fps {
+  position: absolute;
+  left: max(8px, var(--safe-area-left, 0px));
+  bottom: max(8px, var(--safe-area-bottom, 0px));
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.6);
+  color: #fff;
+  font: 12px/1.4 ui-monospace, monospace;
+  pointer-events: none;
+}
