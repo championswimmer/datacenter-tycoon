@@ -16,6 +16,7 @@ import { MoveHost } from "./move/MoveHost.js";
 import { PlacementPanel } from "./placement/PlacementPanel.js";
 import { SceneNav } from "./SceneNav.js";
 import { TUTORIAL_3D_STEPS } from "./tutorial3d.js";
+import { SettingsMenu } from "./settings/index.js";
 import styles from "./Hud.module.css";
 
 /**
@@ -108,6 +109,11 @@ export function Hud({ route = { scene: "world" }, projection = "perspective", on
       )}
       <MoveHost />
       <HudPanelHost panel={panel} route={route} onOpen={setPanel} onClose={closePanel} />
+      {onProjectionChange && (
+        <div className={`${styles.panel} ${styles.settingsPanel}`} data-testid="hud-panel-settings">
+          <SettingsMenu projection={projection} onProjectionChange={onProjectionChange} />
+        </div>
+      )}
       {showTutorial && (
         <div className={styles.panel}>
           <TutorialModal steps={TUTORIAL_3D_STEPS} onClose={() => setShowTutorial(false)} />

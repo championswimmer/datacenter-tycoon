@@ -1,0 +1,162 @@
+import { useEffect, useId, useRef, useState } from "react";
+import type { Projection } from "../../engine/types.js";
+import {
+  effectiveTier,
+  getLookSettings,
+  useLookSettings,
+  type LookSettings,
+} from "../../look/lookSettings.js";
+import { QUALITY_TIERS, type QualityPreference, type QualityTier } from "../../look/quality.js";
+import { usePrefersReducedMotion } from "../../look/useQuality.js";
+import styles from "./SettingsMenu.module.css";
+
+const QUALITY_LABELS: Record<QualityPreference, string> = {
+  auto: "Auto",
+  low: "Low",
+  medium: "Medium",
+  high: "High",
+};
+
+const QUALITY_HINTS: Record<QualityTier, string> = {
+  low: "Fastest: no post-processing, small shadows, no traffic or steam.",
+  medium: "Ambient occlusion, glow and sharper shadows.",
+  high: "Everything on, including the miniature tilt-shift blur.",
+};
+
+export interface SettingsPanelProps {
+  settings: LookSettings;
+  projection: Projection;
+  reducedMotion: boolean;
+  onQuality: (quality: QualityPreference) => void;
+  onDayNight: (enabled: boolean) => void;
+  onProjection: (projection: Projection) => void;
+}
+
+/** The settings form itself (pure props → UI, so it can be tested without the global store). */
+export function SettingsPanel({ settings, projection, reducedMotion, onQuality, onDayNight, onProjection }: SettingsPanelProps) {
+  const qualityName = useId();
+  const tier = effectiveTier(settings);
+  return (
+    <div className={styles.form}>
+      <fieldset className={styles.group}>
+        <legend className={styles.legend}>Graphics quality</legend>
+        <div className={styles.segmented} role="radiogroup" aria-label="Graphics quality">
+          {(["auto", ...QUALITY_TIERS] as QualityPreference[]).map((option) => (
+            <label key={option} className={styles.segment} data-checked={settings.quality === option}>
+              <input
+                type="radio"
+                name={qualityName}
+                className={styles.radio}
+                value={option}
+                checked={settings.quality === option}
+                onChange={() => onQuality(option)}
+              />
+              {QUALITY_LABELS[option]}
+            </label>
+          ))}
+        </div>
+        <p className={styles.hint} data-testid="quality-hint">
+          {settings.quality === "auto" ? `Auto is on ${QUALITY_LABELS[tier]}. ` : ""}
+          {QUALITY_HINTS[tier]}
+        </p>
+      </fieldset>
+
+      <fieldset className={styles.group}>
+        <legend className={styles.legend}>Camera</legend>
+        <div className={styles.segmented} role="radiogroup" aria-label="Camera projection">
+          {(["perspective", "orthographic"] as const).map((option) => (
+            <label key={option} className={styles.segment} data-checked={projection === option}>
+              <input
+                type="radio"
+                name="projection"
+                className={styles.radio}
+                value={option}
+                checked={projection === option}
+                onChange={() => onProjection(option)}
+              />
+              {option === "perspective" ? "Perspective" : "Orthographic"}
+            </label>
+          ))}
+        </div>
+        {projection === "orthographic" && <p className={styles.hint}>Ambient occlusion is skipped in orthographic mode.</p>}
+      </fieldset>
+
+      <label className={styles.toggleRow}>
+        <input
+          type="checkbox"
+          className={styles.check}
+          checked={settings.dayNight}
+          onChange={(event) => onDayNight(event.target.checked)}
+        />
+        <span>
+          Day and night cycle
+          <span className={styles.hint}>
+            {reducedMotion
+              ? " Your system asks for reduced motion, so the sun stays put."
+              : " The sun follows the game calendar; lights come on at night."}
+          </span>
+        </span>
+      </label>
+    </div>
+  );
+}
+
+export interface SettingsMenuProps {
+  projection: Projection;
+  onProjectionChange: (projection: Projection) => void;
+}
+
+/**
+ * Gear button + disclosure panel (not a modal: camera keys keep working while it is open). Wires the persisted look
+ * settings store (quality tier, day/night) and the projection choice.
+ */
+export function SettingsMenu({ projection, onProjectionChange }: SettingsMenuProps) {
+  const [open, setOpen] = useState(false);
+  const panelId = useId();
+  const settings = useLookSettings();
+  const reducedMotion = usePrefersReducedMotion();
+  const toggleRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (event: KeyboardEvent): void => {
+      if (event.key === "Escape") {
+        setOpen(false);
+        toggleRef.current?.focus();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open]);
+
+  return (
+    <div className={styles.root}>
+      <button
+        ref={toggleRef}
+        type="button"
+        className={styles.gear}
+        aria-label="Display settings"
+        aria-expanded={open}
+        aria-controls={panelId}
+        onClick={() => setOpen((value) => !value)}
+      >
+        <span aria-hidden="true">⚙</span>
+      </button>
+      {open && (
+        <section id={panelId} className={styles.panel} aria-labelledby={`${panelId}-title`} data-testid="settings-panel">
+          <h3 id={`${panelId}-title`} className={styles.title}>
+            Display
+          </h3>
+          <SettingsPanel
+            settings={settings}
+            projection={projection}
+            reducedMotion={reducedMotion}
+            onQuality={(quality) => getLookSettings().set({ quality })}
+            onDayNight={(dayNight) => getLookSettings().set({ dayNight })}
+            onProjection={onProjectionChange}
+          />
+        </section>
+      )}
+    </div>
+  );
+}
