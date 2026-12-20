@@ -65,6 +65,7 @@ export function getWorkerGeometry(variant: WorkerVariant = "shirt"): BufferGeome
   if (!g) {
     g = buildWorkerGeometry(variant);
     g.name = `worker-${variant}`;
+    g.userData.shared = true; // cached and reused by every scene
     geoCache.set(variant, g);
   }
   return g;
@@ -143,6 +144,8 @@ export interface WorkerSpec {
   phase?: number;
   variant?: WorkerVariant;
   y?: number;
+  /** Yaw in radians of a standing worker (a patrolling worker turns to its heading in the shader). */
+  ry?: number;
 }
 
 export interface WorkerCrowd {
@@ -154,6 +157,7 @@ export interface WorkerCrowd {
 const _m = new Matrix4();
 const _q = new Quaternion();
 const _s = new Vector3(1, 1, 1);
+const _up = new Vector3(0, 1, 0);
 
 /** Build instanced workers: one `InstancedMesh` per variant used. Everything animated is GPU-side. */
 export function createWorkerCrowd(specs: readonly WorkerSpec[]): WorkerCrowd {
@@ -170,7 +174,8 @@ export function createWorkerCrowd(specs: readonly WorkerSpec[]): WorkerCrowd {
     const patrol = new Float32Array(list.length * 3);
     const mesh = new InstancedMesh(geometry, getWorkerMaterial(), list.length);
     list.forEach((s, i) => {
-      mesh.setMatrixAt(i, _m.compose(new Vector3(s.x, s.y ?? 0, s.z), _q.identity(), _s));
+      _q.setFromAxisAngle(_up, s.ry ?? 0);
+      mesh.setMatrixAt(i, _m.compose(new Vector3(s.x, s.y ?? 0, s.z), _q, _s));
       phase[i] = s.phase ?? 0;
       patrol[i * 3] = s.patrolX ?? 0;
       patrol[i * 3 + 1] = s.patrolZ ?? 0;

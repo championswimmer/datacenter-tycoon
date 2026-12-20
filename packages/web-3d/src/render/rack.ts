@@ -136,6 +136,7 @@ export function getRackGeometry(heightClass: number, widthClass: RackWidthClass 
   let g = geometryCache.get(key);
   if (!g) {
     g = buildRackGeometry(h, widthClass);
+    g.userData.shared = true; // cached and reused by every scene: scene disposal (`engine/disposal.ts`) must skip it
     geometryCache.set(key, g);
   }
   return g;
