@@ -1,0 +1,291 @@
+---
+name: 3D Isometric Client (three.js / React Three Fiber)
+description: A cozy low-poly isometric 3D web client in packages/web-3d (three.js + R3F v9 + drei v10) that reuses the store, selectors, persistence, online sync and dialogs from @datacenter-tycoon/web.
+status: started
+created: 2026-12-20
+updated: 2026-12-20
+owner: web-3d
+---
+
+> GitHub epic: [#79](https://github.com/championswimmer/datacenter-tycoon/issues/79). Each phase below mirrors one
+> sub-epic; each checklist item is one GitHub issue (`#NNN`). Tick items as the issues close.
+
+## Progress
+
+- [ ] **Phase 1 — Foundations and workspace** ([#80](https://github.com/championswimmer/datacenter-tycoon/issues/80))
+  - [x] #81 Plan: write `.agents/plans/055-3d-isometric-client.md`
+  - [x] #82 ADR: package placement for the 3D client (Option A — new workspace `packages/web-3d`)
+  - [x] #83 Upgrade the workspace to React 19 (for React Three Fiber v9)
+  - [x] #84 Scaffold the 3D client workspace
+  - [x] #85 Export shared modules from `@datacenter-tycoon/web`
+  - [x] #86 CI: build, test and audit the 3D workspace on PRs
+  - [x] #87 Spike: empty scene, camera and HUD overlay at 60 fps on a phone (automatable part done; phone fps needs real-device verification)
+- [ ] **Phase 2 — Rendering core: scene controller, camera, loading, scenes** ([#88](https://github.com/championswimmer/datacenter-tycoon/issues/88))
+  - [ ] #89 `SceneController`: imperative scene host behind a thin React wrapper
+  - [ ] #90 Renderer factory: WebGL2, colour management, pixel-ratio cap
+  - [ ] #91 Camera rig: near-isometric perspective with 90° rotation steps
+  - [ ] #92 Desktop controls: mouse drag, wheel zoom, Q/E rotate, WASD pan
+  - [ ] #93 Touch controls: one-finger pan, pinch zoom, two-finger rotate snap
+  - [ ] #94 Persist camera preferences in localStorage
+  - [ ] #95 Asset loading: GLTF + Meshopt + KTX2, cache, progress, disposal
+  - [ ] #96 Scene switching: world ↔ district ↔ hall transitions and routes
+- [ ] **Phase 3 — Sim → scene bridge: RenderModel, SceneSync, interpolation** ([#97](https://github.com/championswimmer/datacenter-tycoon/issues/97))
+  - [ ] #98 `RenderModel`: pure projection from `GameState` to render data
+  - [ ] #99 `SceneSync`: `InstancedMesh` slot allocator keyed by entity id
+  - [ ] #100 Leak guard: no geometry or material growth across 1k ticks
+  - [ ] #101 Cosmetic interpolation with `tickFraction`
+  - [ ] #102 Benchmark `tick()` at 1k / 5k / 10k racks and decide on a Web Worker
+- [ ] **Phase 4 — Procedural geometry and asset pipeline** ([#103](https://github.com/championswimmer/datacenter-tycoon/issues/103))
+  - [ ] #104 Renderer: rack form-factor table (height in U per spec), kept out of `game-logic`
+  - [ ] #105 Shared palette atlas and material library
+  - [ ] #106 Parametric rack generator
+  - [ ] #107 Procedural infrastructure props
+    - [ ] #108 Solar arrays: tiled instanced panels
+    - [ ] #109 Cooling towers and dry coolers: lathe geometry
+    - [ ] #110 Generators, substation and transformer yard
+    - [ ] #111 Power lines and poles: catenary tubes
+    - [ ] #112 Roads, sidewalks, parking and fences: tile set
+    - [ ] #113 Hall equipment: CRAC/CRAH units, PDUs, network racks, raised floor tiles
+  - [ ] #114 Datacenter building shells per tier, reacting to upgrades
+    - [ ] #115 Garage datacenter shell
+    - [ ] #116 Warehouse datacenter shell
+    - [ ] #117 Hyperscale campus shell
+  - [ ] #118 Upgrade visuals mapped from canonical upgrade views
+  - [ ] #119 Source and recolour CC0 kits; keep a licences file
+  - [ ] #120 Asset build pipeline: Blender bpy export + gltf-transform in CI
+  - [ ] #121 Workers and vehicles: low-poly, instanced
+  - [ ] #122 Credits screen for CC-BY assets
+- [ ] **Phase 5 — World map scene (the 8 catalog regions)** ([#123](https://github.com/championswimmer/datacenter-tycoon/issues/123))
+  - [ ] #124 Low-poly world mesh from Natural Earth (public domain)
+  - [ ] #125 Region sites: city landmarks, pins and owned datacenters
+  - [ ] #126 Region data overlays: power cost, wages, tax, remaining pools
+  - [ ] #127 Region selection → `RegionPanel` and build-datacenter flow
+  - [ ] #128 Contract region-affinity hints on the map
+- [ ] **Phase 6 — City district scene (per-region campus view)** ([#129](https://github.com/championswimmer/datacenter-tycoon/issues/129))
+  - [ ] #130 Deterministic district generator: `hash(seed, regionId)` → tile grid
+  - [ ] #131 Campus lots: placing the player's datacenters in a district
+  - [ ] #132 Infrastructure links: grid feed, on-site generation, regional fiber
+  - [ ] #133 Ambient district life: traffic, cooling-tower steam, birds
+- [ ] **Phase 7 — Datacenter hall scene (cut-away interior)** ([#134](https://github.com/championswimmer/datacenter-tycoon/issues/134))
+  - [ ] #135 Hall floor layout from `DatacenterGrid`
+  - [ ] #136 Racks from placements: instanced by height class
+  - [ ] #137 Cutaway: roof fade, wall dithering and clipping as the camera nears
+  - [ ] #138 Maintenance staff in the hall
+  - [ ] #139 Info overlays: power, thermal, network, health
+- [ ] **Phase 8 — Interaction and HUD** ([#140](https://github.com/championswimmer/datacenter-tycoon/issues/140))
+  - [ ] #141 Picking: ground-plane ray → grid cell → entity
+  - [ ] #142 Place racks: ghost preview on legal slots
+  - [ ] #143 Move racks using `listRackMoveTargets`
+  - [ ] #144 HUD overlay: reuse the React dialogs over the canvas
+  - [ ] #145 In-world labels for regions, datacenters and alerts
+  - [ ] #146 Audio hooks for 3D events
+  - [ ] #147 Onboarding and tutorial adapted to the 3D scenes
+- [ ] **Phase 9 — The look: lighting, post-processing, materials** ([#148](https://github.com/championswimmer/datacenter-tycoon/issues/148))
+  - [ ] #149 Lighting: hemisphere + fitted directional sun + baked contact shadows
+  - [ ] #150 Post-processing chain: N8AO, tilt-shift, bloom, LUT, SMAA
+  - [ ] #151 Fake glass material for hall walls
+  - [ ] #152 Day and night cycle tied to the game calendar
+  - [ ] #153 Quality tiers with `PerformanceMonitor` and a settings UI
+  - [ ] #154 Sunny UI theme matching the cover art
+- [ ] **Phase 10 — Performance, testing and release** ([#155](https://github.com/championswimmer/datacenter-tycoon/issues/155))
+  - [ ] #156 Perf budget script: draw calls, triangles and memory at 1k / 5k racks
+  - [ ] #157 Bundle and download budget: lazy 3D chunk, assets under 8 MB initial
+  - [ ] #158 Playwright visual regression with a fixed seed and camera
+  - [ ] #159 Real-device test matrix
+  - [ ] #160 Accessibility: keyboard selection fallback and reduced motion
+  - [ ] #161 Deploy the 3D client and decide the 2D ↔ 3D entry
+  - [ ] #162 Docs: package `AGENTS.md`, README and root layout updates
+
+## Overview
+
+Datacenter Tycoon's 2D web client (`packages/web`) is a neon control-center UI. This plan adds a second client that
+renders the same game as a cozy, sunny, low-poly isometric 3D world — world map → city district → datacenter hall —
+in the spirit of the cover art (`assets/images/game-banner-001.jpg`). The 3D client is a **render and input layer
+only**: every rule, derived gameplay answer and number still comes from `@datacenter-tycoon/game-logic` (directly, or
+through the store/selectors exported by `@datacenter-tycoon/web`). Cosmetic procedural content (district layout, trees,
+traffic) derives from `hash(seed, …)` in the client and never enters `GameState`.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    GL["@datacenter-tycoon/game-logic\n(types, reduce, tick, queries)"] --> WEB["@datacenter-tycoon/web\n(store, selectors, persist, online, audio, dialogs)"]
+    GL --> W3D["@datacenter-tycoon/web-3d"]
+    WEB -- "package exports (source)" --> W3D
+    subgraph W3D_INNER[web-3d]
+        APP["App + HUD overlay\n(shared dialogs, pointer-events)"]
+        RM["RenderModel (pure)\nGameState → render data"]
+        SYNC["SceneSync\n(InstancedMesh slot allocator)"]
+        SC["SceneController (imperative three.js)"]
+        R3F["R3F Canvas frameloop=demand\n(thin React wrapper)"]
+        APP --> R3F --> SC
+        RM --> SYNC --> SC
+    end
+    W3D --> W3D_INNER
+```
+
+Key decisions:
+
+- **Imperative scene, thin React.** Thousands of racks must never become React nodes. A `SceneController` (plain
+  TypeScript) owns the scene graphs; React mounts it once. `SceneSync` applies `RenderModel` diffs to `InstancedMesh`
+  slots (id → slot map + free list).
+- **`frameloop="demand"`**: render only on state change, camera move or active animation (`invalidate()`).
+- **One shared palette material** (small gradient atlas) so everything batches; geometry generated in code unless a CC0
+  kit is clearly cheaper.
+- **Renderer-only data stays in the client** (e.g. the rack form-factor table `heightU`); no change to `game-logic`
+  types or the goja bundle.
+- **Quality tiers** (low/medium/high) gate AO, tilt-shift, shadows, bloom, ambient life and DPR; phones start low.
+
+### ADR summary — package placement (#82)
+
+**Decision: Option A — a new workspace `packages/web-3d` (`@datacenter-tycoon/web-3d`)** that imports the store,
+selectors, persistence, online sync and dialogs from `@datacenter-tycoon/web` through package `exports` (never relative
+cross-package paths). The full record lives in [`packages/web-3d/AGENTS.md`](../../packages/web-3d/AGENTS.md).
+
+Why not Option B (lazy route inside `packages/web`, the removed #76 attempt): it couples three.js, R3F and the 3D
+theme to the 2D client's bundle budgets (`perf:budgets`: 150 KB gzip JS) and its "neon, no engine baggage" ADR, and it
+let 3D code sprawl into `Shell`, `TopBar` and `StartScreen`.
+
+### Lessons from the removed attempts (plans 053 and 054, commit `7cbb026`)
+
+- 053 built a **Canvas 2D** pseudo-3D engine (painter's algorithm, ~10k lines in `engine/*`, `ui/viewport/*`,
+  `ui/hud/*`) — heavy to maintain, hand-rolled projection/picking/depth sorting, no GPU instancing, no real shadows or
+  post-processing. This plan uses real WebGL via three.js instead.
+- 054 **merged the 3D client into `packages/web`** (`/2d` + `/3d` routes, `viewModePreference`, switch buttons wired
+  through `Shell`/`TopBar`/`StartScreen`, a Vite plugin copying `index.html` to `2d/`, `3d/`, `404.html`). That touched
+  many 2D files and made the two clients hard to evolve independently; it was removed in `7cbb026` (49 files, -10k
+  lines). Lessons: keep the 3D client's code out of `packages/web`; keep 2D UI changes to the minimum needed for
+  exports; decide the 2D ↔ 3D entry point deliberately at the end (#161) rather than weaving it through 2D components.
+- Both plans were big-bang single-PR efforts. This plan is issue-per-step with an early spike (#87) to prove the stack.
+- What worked and is kept: reusing store/selectors/persistence/online/audio/dialogs instead of reimplementing them,
+  and extending `audit:query-boundary` to cover the 3D package.
+- 054's GitHub Pages SPA trick (copying `index.html` per route) is unnecessary for a hash-routed app; #96 uses hash routes
+  consistent with `hashRouter.ts`.
+
+## Phase 1 — Foundations and workspace
+
+**Goal**: package, toolchain, CI and planning artefacts; an empty scene renders with the existing HUD on top.
+
+### Step 1.1 — #81 Plan
+
+- File: `.agents/plans/055-3d-isometric-client.md`, `.agents/plans/README.md`
+- Acceptance: plan exists, is indexed, checklist matches the issue tree.
+
+### Step 1.2 — #82 ADR
+
+- File: `packages/web-3d/AGENTS.md`
+- Acceptance: decision recorded (see ADR summary above).
+
+### Step 1.3 — #83 React 19
+
+- Files: `package.json` of web (+ lockfile), web-3d.
+- Acceptance: `typecheck`, `test`, `build`, `perf:budgets` (web) pass on React 19; R3F `9.x` and drei `10.x` pinned exactly.
+
+### Step 1.4 — #84 Scaffold
+
+- Files: `packages/web-3d/**`, root `package.json` (`build:web3d`, `dev:web3d`, `test:web3d`, workspaces).
+- Acceptance: `npm run build`, `typecheck`, `test` pass at the root with the new package.
+
+### Step 1.5 — #85 Exports from `@datacenter-tycoon/web`
+
+- Files: `packages/web/package.json`, any provider shims needed so dialogs render without `Shell`.
+- Acceptance: web-3d imports store/selectors/persist/online/dialogs by package name.
+
+### Step 1.6 — #86 CI
+
+- Files: `.github/workflows/pr-tests.yml` (verify), root `package.json` `audit:query-boundary`.
+- Acceptance: planted `dc.spec.powerCapacityKw` read in web-3d fails the audit.
+
+### Step 1.7 — #87 Spike
+
+- Files: `packages/web-3d/src/**`.
+- Acceptance: `Canvas frameloop="demand"`, ground grid, minimal near-isometric camera (replaced by #91), 5,000 boxes in one
+  `InstancedMesh`, `TopBar` overlaid; lazy chunk size recorded below; phone fps recorded as needs real-device verification.
+
+#### Spike results (#87)
+
+_Filled in when the spike landed — see the "Spike results" table at the bottom of this file._
+
+## Phase 2 — Rendering core
+
+**Goal**: renderer setup, camera rig, input, asset loading and scene switching used by all scenes.
+
+Steps are issues #89–#96 (see checklist). Acceptance for the phase: React re-renders never recreate three.js objects, a
+mount/unmount cycle returns `renderer.info.memory` to baseline, camera never shows outside bounds, and scene transitions
+take under 1 s with deep-linkable hash routes.
+
+## Phase 3 — Sim → scene bridge
+
+**Goal**: turn immutable `GameState` snapshots into efficient scene updates without duplicating rules.
+
+Steps are issues #98–#102. Acceptance: `RenderModel` has ≥ 90 % coverage and no `dc.spec.*` capacity reads; 5k racks in at
+most 20 draw calls; no geometry/texture growth across 1k ticks; the Worker decision is recorded with numbers.
+
+## Phase 4 — Procedural geometry and asset pipeline
+
+**Goal**: every mesh in the game, generated in code or sourced from free kits, sharing one palette material.
+
+Steps are issues #104–#122. Acceptance: every spec in `RACK_CATALOG` has a renderer-side form factor (enforced by a test),
+every shipped model has a recorded source and licence, one command rebuilds assets and CI enforces the size budget.
+
+## Phase 5 — World map scene
+
+**Goal**: a stylised low-poly world showing the 8 fixed catalog regions (no invented regions).
+
+Steps are issues #124–#128. Acceptance: a datacenter can be built entirely from the 3D world map; overlay values match `RegionTable`.
+
+## Phase 6 — City district scene
+
+**Goal**: each region opens into a sunny district where the player's campuses sit among roads, power plants and trees.
+
+Steps are issues #130–#133. Acceptance: same seed + region ⇒ same district (tested); lots never overlap and are stable across reloads.
+
+## Phase 7 — Datacenter hall scene
+
+**Goal**: cut-away interior with racks at real heights, support equipment, staff and info overlays.
+
+Steps are issues #135–#139. Acceptance: rack visuals match the 2D floor view slot for slot; overlay values match `PowerView`.
+
+## Phase 8 — Interaction and HUD
+
+**Goal**: a full build loop in 3D, reusing the React dialogs as an overlay.
+
+Steps are issues #141–#147. Acceptance: every 2D management action is reachable from 3D; placing a rack in 3D yields the same state as 2D.
+
+## Phase 9 — The look
+
+**Goal**: match the cover art — flat bright colours, warm sun, soft cool shadows, glowing LEDs, slight miniature blur — with tiers for phones.
+
+Steps are issues #149–#154. Acceptance: full post chain < 4 ms on desktop; phones start on low and step up.
+
+## Phase 10 — Performance, testing and release
+
+**Goal**: fast on phones, visually tested in CI, shipped.
+
+Steps are issues #156–#162. Acceptance: perf and bundle budgets enforced in CI, stable Playwright screenshots, the 3D client is live with the 2D client still reachable, saves load in both.
+
+## Open items needing real devices
+
+- #87 phone fps (mid-range Android + iPhone) — **needs real-device verification**.
+- #159 real-device matrix — **needs real-device verification**.
+
+## Spike results (#87)
+
+| Metric | Result |
+|---|---|
+| Lazy 3D chunk size | _recorded below after the first build_ |
+| Fps, empty scene, mid-range Android | needs real-device verification |
+| Fps, 5k instanced boxes, mid-range Android | needs real-device verification |
+| Fps, empty scene / 5k boxes, iPhone | needs real-device verification |
+
+## References
+
+- [AGENTS.md](../../AGENTS.md), [packages/web/AGENTS.md](../../packages/web/AGENTS.md), [packages/web-3d/AGENTS.md](../../packages/web-3d/AGENTS.md)
+- [053 — Isometric 3D Web Client](./053-isometric-3d-web-client.md) (Canvas 2D attempt, removed in `7cbb026`)
+- [054 — Unified 2D & 3D Web Frontend](./054-unified-2d-3d-web-frontend.md) (merge into `packages/web`, removed in `7cbb026`)
+- GitHub epic [#79](https://github.com/championswimmer/datacenter-tycoon/issues/79)
+- Cover art: `assets/images/game-banner-001.jpg`
+
+## Changelog
+
+- 2026-12-20 — created; Phase 1 (foundations) implemented on `feat/web-3d`.
