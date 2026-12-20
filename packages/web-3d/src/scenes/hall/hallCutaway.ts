@@ -20,6 +20,7 @@ import {
   type Mesh,
   type WebGLProgramParametersWithUniforms,
 } from "three";
+import { GLASS_PROGRAM_KEY, patchGlassShader } from "../../render/glass";
 import { getMaterialRegistry, getMaterials } from "../../render/materials";
 import type { Shell } from "../../render/shells";
 
@@ -165,8 +166,13 @@ function cutawayMaterial(name: string, mode: CutawayMode, source: MeshLambertMat
     opacity: source.opacity,
     depthWrite: source.depthWrite,
   });
-  material.onBeforeCompile = (shader: WebGLProgramParametersWithUniforms) => patchCutawayShader(shader, mode);
-  material.customProgramCacheKey = () => `dctycoon-hall-cutaway-${mode}`;
+  // The hall's glass walls keep the fake-glass look (#151): chain its patch after the cutaway discard.
+  const isGlass = source === getMaterials().glass;
+  material.onBeforeCompile = (shader: WebGLProgramParametersWithUniforms) => {
+    patchCutawayShader(shader, mode);
+    if (isGlass) patchGlassShader(shader);
+  };
+  material.customProgramCacheKey = () => `dctycoon-hall-cutaway-${mode}${isGlass ? `-${GLASS_PROGRAM_KEY}` : ""}`;
   return getMaterialRegistry().register(name, material);
 }
 
@@ -198,6 +204,11 @@ function swapMaterials(group: Group, map: (material: Material, mesh: Mesh) => Ma
 /** Points a built shell's walls, corner posts and roof at the cutaway materials. */
 export function applyCutawayMaterials(shell: Pick<Shell, "walls" | "frame" | "roof">, materials = getHallCutawayMaterials()): void {
   const { palette, glass } = getMaterials();
+  // The roof and the camera-facing walls are dithered away (see above) but a shadow map would still see all of them and
+  // put the interior in stripes of shade, so they receive shadows but do not cast any. (look/shadows.ts: `userData.look`
+  // overrides the automatic flags for the subtree.)
+  shell.roof.userData.look = { cast: false };
+  for (const wall of Object.values(shell.walls)) wall.userData.look = { cast: false };
   for (const wall of Object.values(shell.walls)) {
     swapMaterials(wall, (m) => (m === glass ? materials.glass : m === palette ? materials.wall : undefined));
   }

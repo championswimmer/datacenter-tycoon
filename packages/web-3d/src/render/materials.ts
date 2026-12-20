@@ -6,16 +6,56 @@
  * (later) the perf budget script (#156).
  */
 import {
+  Color,
+  DataTexture,
   DoubleSide,
   InstancedMesh,
   Material,
   Mesh,
   MeshBasicMaterial,
   MeshLambertMaterial,
-  type DataTexture,
+  NearestFilter,
+  RGBAFormat,
+  SRGBColorSpace,
+  UnsignedByteType,
   type Object3D,
 } from "three";
-import { createPaletteTexture } from "./palette";
+import { createGlassMaterial } from "./glass";
+import { PALETTE_GRID, PALETTE_SIZE, SWATCH_NAMES, createPaletteTexture, type SwatchName } from "./palette";
+
+/** Swatches that light up at night (building windows). Their glow colour is the warm interior light, not the pane colour. */
+export const NIGHT_GLOW_SWATCHES: Readonly<Partial<Record<SwatchName, string>>> = {
+  glass: "#ffd98a",
+  glassDark: "#ffc96a",
+};
+
+/**
+ * Emissive map for the palette material: black everywhere except the {@link NIGHT_GLOW_SWATCHES}. `emissiveIntensity`
+ * is driven by the night-glow level (#152), so windows light up at night with no extra draw calls or geometry.
+ */
+export function createNightGlowTexture(): DataTexture {
+  const data = new Uint8Array(PALETTE_SIZE * 4);
+  const tmp = new Color();
+  for (let i = 0; i < PALETTE_SIZE; i += 1) {
+    const name = SWATCH_NAMES[i];
+    const hex = name ? NIGHT_GLOW_SWATCHES[name] : undefined;
+    if (hex) {
+      const srgb = tmp.set(hex).getHex(SRGBColorSpace);
+      data[i * 4] = (srgb >> 16) & 255;
+      data[i * 4 + 1] = (srgb >> 8) & 255;
+      data[i * 4 + 2] = srgb & 255;
+    }
+    data[i * 4 + 3] = 255;
+  }
+  const texture = new DataTexture(data, PALETTE_GRID, PALETTE_GRID, RGBAFormat, UnsignedByteType);
+  texture.colorSpace = SRGBColorSpace;
+  texture.magFilter = NearestFilter;
+  texture.minFilter = NearestFilter;
+  texture.generateMipmaps = false;
+  texture.needsUpdate = true;
+  texture.name = "palette-night-glow";
+  return texture;
+}
 
 export interface MaterialLibrary {
   readonly paletteTexture: DataTexture;
@@ -25,8 +65,10 @@ export interface MaterialLibrary {
   readonly paletteDoubleSided: MeshLambertMaterial;
   /** Unlit, tone-mapping-exempt colours for LEDs / window glow / warning lights (blooms later, #150). */
   readonly emissive: MeshBasicMaterial;
-  /** Placeholder glass: transparent, no depth write. Replaced by the fake-glass shader in #151. */
+  /** Fake glass (#151): transparent, no depth write, fresnel edge + reflection gradient + night glow. See `glass.ts`. */
   readonly glass: MeshLambertMaterial;
+  /** Window-glow emissive map shared by the palette materials (`emissiveIntensity` follows the night-glow level). */
+  readonly nightGlowTexture: DataTexture;
 }
 
 export class MaterialRegistry {
@@ -63,9 +105,10 @@ export class MaterialRegistry {
 
   dispose(): void {
     for (const m of this.byName.values()) {
-      const map = (m as MeshLambertMaterial).map;
+      const { map, emissiveMap } = m as MeshLambertMaterial;
       m.dispose();
       map?.dispose();
+      emissiveMap?.dispose();
     }
     this.byName.clear();
   }
@@ -75,17 +118,18 @@ export class MaterialRegistry {
 export function createMaterialLibrary(registry: MaterialRegistry = new MaterialRegistry()): MaterialLibrary {
   const paletteTexture = createPaletteTexture();
   paletteTexture.userData.shared = true;
-  const palette = registry.register("palette", new MeshLambertMaterial({ map: paletteTexture }));
+  const nightGlowTexture = createNightGlowTexture();
+  nightGlowTexture.userData.shared = true;
+  // `emissive` is white so the emissive map alone decides what glows; intensity 0 in daylight (set by the look controller).
+  const withGlow = { emissive: new Color(1, 1, 1), emissiveMap: nightGlowTexture, emissiveIntensity: 0 };
+  const palette = registry.register("palette", new MeshLambertMaterial({ map: paletteTexture, ...withGlow }));
   const paletteDoubleSided = registry.register(
     "palette-double",
-    new MeshLambertMaterial({ map: paletteTexture, side: DoubleSide }),
+    new MeshLambertMaterial({ map: paletteTexture, side: DoubleSide, ...withGlow }),
   );
   const emissive = registry.register("emissive", new MeshBasicMaterial({ map: paletteTexture, toneMapped: false }));
-  const glass = registry.register(
-    "glass",
-    new MeshLambertMaterial({ map: paletteTexture, transparent: true, opacity: 0.3, depthWrite: false, side: DoubleSide }),
-  );
-  return { paletteTexture, palette, paletteDoubleSided, emissive, glass };
+  const glass = registry.register("glass", createGlassMaterial(paletteTexture));
+  return { paletteTexture, palette, paletteDoubleSided, emissive, glass, nightGlowTexture };
 }
 
 let sharedRegistry: MaterialRegistry | null = null;
