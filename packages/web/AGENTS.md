@@ -2,11 +2,11 @@
 
 ## Framework Decision (ADR)
 
-**Stack**: React 18 + Vite + TypeScript + Vanilla CSS + CSS Modules.
+**Stack**: React 19 + Vite + TypeScript + Vanilla CSS + CSS Modules.
 
 | Concern | Choice | Rationale |
 |---|---|---|
-| Framework | **React 18 + TypeScript** | `useSyncExternalStore` is a perfect fit for the game store pattern; largest ecosystem; no engine baggage. |
+| Framework | **React 19 + TypeScript** | `useSyncExternalStore` is a perfect fit for the game store pattern; largest ecosystem; no engine baggage. |
 | Bundler / dev | **Vite** | Fast HMR, native ESM, minimal config, matches repo's ESM-first stance. |
 | Styling | **Vanilla CSS + CSS variables + CSS Modules** | Zero runtime, intentional neon design, no Tailwind. |
 | State | **Custom store** over `reduce()` from `game-logic` + `useSyncExternalStore` | Game state is already a pure reducer; no Redux/Zustand needed. |
