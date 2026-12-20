@@ -55,12 +55,12 @@ owner: web-3d
   - [x] #120 Asset build pipeline: Blender bpy export + gltf-transform in CI
   - [x] #121 Workers and vehicles: low-poly, instanced
   - [x] #122 Credits screen for CC-BY assets
-- [ ] **Phase 5 — World map scene (the 8 catalog regions)** ([#123](https://github.com/championswimmer/datacenter-tycoon/issues/123))
-  - [ ] #124 Low-poly world mesh from Natural Earth (public domain)
-  - [ ] #125 Region sites: city landmarks, pins and owned datacenters
-  - [ ] #126 Region data overlays: power cost, wages, tax, remaining pools
-  - [ ] #127 Region selection → `RegionPanel` and build-datacenter flow
-  - [ ] #128 Contract region-affinity hints on the map
+- [x] **Phase 5 — World map scene (the 8 catalog regions)** ([#123](https://github.com/championswimmer/datacenter-tycoon/issues/123))
+  - [x] #124 Low-poly world mesh from Natural Earth (public domain)
+  - [x] #125 Region sites: city landmarks, pins and owned datacenters
+  - [x] #126 Region data overlays: power cost, wages, tax, remaining pools
+  - [x] #127 Region selection → `RegionPanel` and build-datacenter flow
+  - [x] #128 Contract region-affinity hints on the map
 - [x] **Phase 6 — City district scene (per-region campus view)** ([#129](https://github.com/championswimmer/datacenter-tycoon/issues/129))
   - [x] #130 Deterministic district generator: `hash(seed, regionId)` → tile grid
   - [x] #131 Campus lots: placing the player's datacenters in a district
@@ -361,6 +361,25 @@ the placeholder glass is replaced by the fake-glass shader in #151; roof/wall cu
 
 Steps are issues #124–#128. Acceptance: a datacenter can be built entirely from the 3D world map; overlay values match `RegionTable`.
 
+Implementation notes (done):
+
+- **#124 World mesh**: `npm run world:build -w @datacenter-tycoon/web-3d` (`scripts/world/`) turns Natural Earth 110m land (`world-atlas` + `topojson-client`,
+  ISC packages over public-domain data, dev dependencies only) into `public/models/world.glb` (≈216 kB, committed, drift-checked by a unit test):
+  Douglas–Peucker simplification, earcut triangulation (three `ShapeUtils`), conforming refinement so biome patches read, extruded walls from boundary
+  edges, shallow-water and foam rings, a flat map with a 4-unit corner droop (`worldCurve`). Projection = the 2D SVG's plate carrée (1000×500 px);
+  a Gaussian-RBF warp (`scripts/world/warp.ts`) pins the eight real cities exactly onto `Region.coordinates`, because the 2D pins are hand placed a few degrees
+  off. Biomes (desert, tundra, tropics, boreal, mountains, snow) are encoded as palette swatches; the runtime reads them back to scatter instanced trees and
+  peaks (`scenes/world/decor.ts`, hash-seeded, never in GameState). One draw call for the land, ≤ 4 for decor.
+- **#125 Sites**: per region a plinth, a merged city cluster (`render/cityBuildings`) + landmark (`landmarks.ts`), a pin and one small flagged building per owned
+  datacenter (`markers.ts`, up to 8). Region labels use the pooled label layer (`labels/`, `worldLabelSpecs.ts`: code · city · owned DC count · overlay value).
+- **#126 Overlays**: `overlayModes.ts` (power cost, wage, tax, remaining power / staff) normalises across regions into a 5-step good→bad ramp; plinths are
+  tinted via `instanceColor` and extruded (damped in `frame()`); the HUD switcher + legend are `hud/world/OverlaySwitcher.tsx`; values use the `RegionTable` formats.
+- **#127 Selection**: `WorldSceneModule.pick()` → `{ kind: "region" }` → `routePick` → `PickActions.selectRegion` → `worldUiStore` → `RegionPanelHost` renders the
+  shared `RegionPanel` (+ "Enter district", + `NewDatacenterModal`; after a build the modal's `#/dc/<id>` is replaced by `#/region/<id>`).
+- **#128 Hints**: `ContractHints` lists market + active contracts; choosing one (or calling `setHighlightedContract(id)` from any panel) resolves its allowed regions
+  from the canonical `affinity` of the contract views (`selectContractAffinityView`) and rings / ticks those regions.
+- Needs real-device verification: frame time of the world scene on phones (≈45 draw calls, ≈21 k triangles for land + ocean, ≤ 1.7 k trees).
+
 ## Phase 6 — City district scene
 
 **Goal**: each region opens into a sunny district where the player's campuses sit among roads, power plants and trees.
@@ -431,7 +450,7 @@ Steps are issues #141–#147. Acceptance: every 2D management action is reachabl
 | Contracts (market / active / history, filters, accept + choose DC) | HUD menu 📋 → `ContractsPage` |
 | Finances | HUD menu 💹 → `FinancesPage` |
 | Event log | HUD menu 📜 → `LogFeed` drawer |
-| Region map / region select | "← World" breadcrumb, `#/map`; world region click → district (world scene by another agent) |
+| Region map / region select | "← World" breadcrumb, `#/map`; world: click a region → `RegionPanel` (Build here / Enter district), labels + data overlays |
 | New datacenter | district panel "+ Build datacenter here" or click the BUILD HERE lot → `NewDatacenterModal` |
 | Datacenter resources, staffing, upgrades, fabric, power, cooling | hall HUD menu ⚡ Resources (and inspector "Details") → `DatacenterView` |
 | Datacenter contracts tab | same dialog, contracts tab |

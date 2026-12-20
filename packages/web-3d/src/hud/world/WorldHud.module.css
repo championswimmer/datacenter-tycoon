@@ -3,14 +3,18 @@
   pointer-events: auto;
 }
 
+/* Contract hints: top-right under the top bar (the left edge belongs to the scene nav and the management menu). */
 .hintsPanel {
-  align-self: flex-start;
-  margin: 0 max(8px, var(--safe-area-left, 0px));
+  position: absolute;
+  top: calc(var(--hud-top, 56px) + 56px); /* clear of the top bar's alert banner */
+  right: max(8px, var(--safe-area-right, 0px));
+  z-index: 2;
 }
 
 .hints {
   display: flex;
   flex-direction: column;
+  align-items: flex-end;
   gap: 6px;
   max-width: min(360px, calc(100vw - 24px));
 }
@@ -99,7 +103,7 @@
 .overlayPanel {
   position: absolute;
   left: 50%;
-  bottom: max(8px, var(--safe-area-bottom, 0px));
+  bottom: calc(max(8px, var(--safe-area-bottom, 0px)) + var(--hud-bottom-offset, 0px));
   transform: translateX(-50%);
   max-width: calc(100vw - 16px);
 }
@@ -162,9 +166,9 @@
 .regionPanel {
   position: absolute;
   right: max(8px, var(--safe-area-right, 0px));
-  top: 64px;
+  top: calc(var(--hud-top, 56px) + 116px);
   width: min(380px, calc(100vw - 16px));
-  max-height: calc(100% - 140px);
+  max-height: calc(100% - var(--hud-top, 56px) - 210px);
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -189,11 +193,15 @@
 
 /* Phones: the region panel becomes a bottom sheet above the overlay switcher. */
 @media (max-width: 767px) {
+  .hintsPanel {
+    top: calc(var(--hud-top, 56px) + 112px);
+  }
+
   .regionPanel {
     right: 0;
     left: 0;
     top: auto;
-    bottom: 0;
+    bottom: var(--hud-bottom-offset, 0px);
     width: 100%;
     max-height: 55%;
     padding: 8px;
@@ -201,7 +209,4 @@
     border-radius: 12px 12px 0 0;
   }
 
-  .overlayPanel {
-    bottom: 56px;
-  }
 }

@@ -63,6 +63,13 @@ const PIN_LIFT = 1.6;
 const LABEL_LIFT = 5.2;
 const SITE_CLEAR_RADIUS = PLINTH_RADIUS + 2.4;
 
+/** Label nudges (world units) for regions whose sites sit close together, so their city labels do not overlap. */
+const LABEL_OFFSET: Readonly<Record<string, { x: number; y: number }>> = {
+  eu_west: { x: -6, y: 9 },
+  eu_central: { x: 4, y: 0 },
+  us_west: { x: -5, y: 0 },
+};
+
 const NEUTRAL_PLINTH = new Color(PALETTE.concreteLight);
 const DIMMED_PLINTH = new Color(PALETTE.concreteDark);
 
@@ -426,7 +433,9 @@ export function createWorldScene(options: WorldSceneOptions = {}): WorldSceneMod
     },
     getRegionAnchor(regionId) {
       const site = sites.get(regionId);
-      return site ? { x: site.x, y: site.baseY + site.targetHeight + site.landmarkHeight + LABEL_LIFT, z: site.z } : null;
+      if (!site) return null;
+      const nudge = LABEL_OFFSET[regionId];
+      return { x: site.x + (nudge?.x ?? 0), y: site.baseY + site.targetHeight + site.landmarkHeight + LABEL_LIFT + (nudge?.y ?? 0), z: site.z };
     },
     unmount() {
       unsubscribeUi?.();
