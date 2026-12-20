@@ -31,6 +31,15 @@ jobs:
       - name: Typecheck workspaces
         run: npm run typecheck
 
+      # Covers every workspace with a `typecheck` script, including packages/web-3d.
+      - name: Install ripgrep (query-boundary audit)
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ripgrep
+
+      - name: Audit gameplay query boundary (web, web-3d, cli)
+        run: npm run audit:query-boundary
+
+      # `npm run build` includes build:web3d (tsc --noEmit + vite build); `npm run test:ci`
+      # runs every workspace's coverage tests, including packages/web-3d.
       - name: Build packages
         run: npm run build
 
