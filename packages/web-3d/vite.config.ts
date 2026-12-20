@@ -1,0 +1,41 @@
+import { defineConfig } from "vitest/config";
+import react from "@vitejs/plugin-react";
+import { fileURLToPath } from "node:url";
+
+const gameLogicPath = fileURLToPath(
+  new URL("../game-logic/src/index.ts", import.meta.url),
+);
+const assetsPath = fileURLToPath(new URL("../../assets", import.meta.url));
+
+/** Dev/preview port. `packages/web` owns Vite's default 5173. */
+const WEB_3D_DEV_PORT = 5174;
+
+// https://vitejs.dev/config/
+export default defineConfig({
+  plugins: [react()],
+  server: { port: WEB_3D_DEV_PORT, strictPort: true },
+  preview: { port: 4174, strictPort: true },
+  resolve: {
+    alias: {
+      // Same aliases as packages/web so shared source modules resolve identically.
+      "@datacenter-tycoon/game-logic": gameLogicPath,
+      "@assets": assetsPath,
+    },
+    // Align with TypeScript's bundler module resolution.
+    conditions: ["import", "module", "browser", "default"],
+  },
+  build: {
+    // three.js is large by nature; the real budget lives in the perf/bundle epics (#156, #157).
+    chunkSizeWarningLimit: 1500,
+  },
+  test: {
+    environment: "jsdom",
+    globals: true,
+    setupFiles: ["./src/test-setup.ts"],
+    coverage: {
+      provider: "v8",
+      reporter: ["lcov", "text"],
+      reportsDirectory: "./coverage",
+    },
+  },
+});

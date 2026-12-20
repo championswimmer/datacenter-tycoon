@@ -64,3 +64,49 @@ management dialogs from `@datacenter-tycoon/web` through that package's `exports
   next to source as `*.test.ts(x)` (Vitest).
 - HUD overlay: container `pointer-events: none`, interactive panels `pointer-events: auto`. Follow the phone drawer /
   bottom-sheet rules in `packages/web/AGENTS.md`.
+
+## Stack
+
+| Concern | Choice |
+|---|---|
+| Framework | React 19 + TypeScript (`strict`), ESM, ES2022 |
+| 3D | `three` + `@react-three/fiber` v9 + `@react-three/drei` v10 (WebGL2 `WebGLRenderer`), `@react-three/postprocessing` + `postprocessing` |
+| Bundler / dev | Vite (dev server on **port 5174**; `packages/web` owns 5173) |
+| Tests | Vitest + jsdom (`src/test-setup.ts` mocks canvas 2D / `matchMedia` / `ResizeObserver`; WebGL is never created in jsdom — test pure modules and mount code against mocks) |
+| Shared code | `@datacenter-tycoon/web/*` subpath exports (store, selectors, persistence, online sync, audio, router, dialogs) and `@datacenter-tycoon/game-logic` |
+
+## Commands
+
+```bash
+npm run dev:web3d        # Vite dev server on http://localhost:5174
+npm run build:web3d      # tsc --noEmit && vite build → packages/web-3d/dist
+npm run test:web3d       # vitest run
+npm run typecheck -w @datacenter-tycoon/web-3d
+```
+
+The local API server only allows `http://localhost:5173` by default. To use online features from the 3D dev server, run it
+with `CORS_ALLOWED_ORIGINS=http://localhost:5173,http://localhost:5174`.
+
+## Layout
+
+```
+packages/web-3d/src/
+├── main.tsx, App.tsx      # entry, session/start flow, HUD overlay + canvas
+├── scene/                 # R3F <Canvas> mount, camera rig, spike scene (imperative three.js lives here)
+├── theme/                 # 3D client theme tokens (the shared dialogs restyle through CSS variables)
+└── test-setup.ts
+```
+
+## Importing shared web modules
+
+`packages/web/package.json` exposes **source** subpath exports. `web-3d` compiles them as if they were its own files
+(Vite handles CSS modules; `tsc --noEmit` type-checks them under this package's config).
+
+```ts
+import { StoreProvider, useSelector } from "@datacenter-tycoon/web/store/storeContext";
+import { selectCash } from "@datacenter-tycoon/web/store/selectors";
+import { TopBar } from "@datacenter-tycoon/web/ui/topbar/TopBar";
+```
+
+The full list of exports is the `exports` map in `packages/web/package.json`. Add to it (not a relative import) when the 3D
+client needs another shared module.
