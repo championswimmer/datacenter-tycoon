@@ -34,6 +34,16 @@ describe("world region labels (#125, #145)", () => {
     expect(prio("region:eu_west")).toBeGreaterThan(prio("region:ap_northeast"));
   });
 
+  it("opts every label into collision avoidance with a compact form that drops the city name but keeps the rest", () => {
+    const info = overlayModeInfo("powerCost")!;
+    const specs = worldRegionLabelSpecs(model, anchor, { ...base, overlay: "powerCost", highlightedRegionIds: ["me_central"] });
+    expect(specs.every((s) => s.avoidOverlap === true && typeof s.compactText === "string")).toBe(true);
+    const dubai = specs.find((s) => s.id === "region:me_central")!;
+    expect(dubai.compactText).toBe(`✓ DXB · 1 DC · ${info.format(info.value(model.regions.get("me_central" as never)!))}`);
+    expect(specs.find((s) => s.id === "region:eu_west")!.compactText).toMatch(/^DUB( · |$)/);
+    expect(dubai.text.length).toBeGreaterThan(dubai.compactText!.length);
+  });
+
   it("skips regions the scene has no site for", () => {
     expect(worldRegionLabelSpecs(model, () => null, base)).toHaveLength(0);
   });

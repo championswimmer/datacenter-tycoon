@@ -96,6 +96,15 @@ describe("HUD management panels (#144)", () => {
     expect(screen.getByTestId("hud").className).toMatch(/hud/);
     expect(screen.getByTestId("hud-panel-menu").className).toMatch(/panel/);
   });
+
+  it("the scene nav and the management menu share one flow column, so one can never sit behind the other", () => {
+    renderHud();
+    const column = screen.getByTestId("hud-left-column");
+    expect(column.contains(screen.getByTestId("hud-panel-nav"))).toBe(true);
+    expect(column.contains(screen.getByTestId("hud-panel-menu"))).toBe(true);
+    const children = [...column.children].map((el) => el.getAttribute("data-testid"));
+    expect(children).toEqual(["hud-panel-nav", "hud-panel-menu"]);
+  });
 });
 
 describe("3D tutorial (#147)", () => {

@@ -10,6 +10,7 @@
  *   (< 1 ms for thousands of labels) and DOM writes only happen for labels whose rounded screen position changed.
  */
 import { Vector3, type Camera } from "three";
+import { estimateLabelWidth, resolveLabelOverlaps, type LabelBox } from "./labelCollisions";
 
 export type LabelKind = "region" | "datacenter" | "alert";
 export type LabelTone = "info" | "warn" | "danger";
@@ -26,6 +27,13 @@ export interface LabelSpec {
   /** Higher wins when more labels exist than the pool holds. */
   priority?: number;
   tone?: LabelTone;
+  /**
+   * Opt in to collision avoidance (`resolveLabelOverlaps`): the label is nudged up, switched to `compactText` or hidden
+   * rather than drawn on top of a higher-priority label that also opted in. Used by the dense world-map labels.
+   */
+  avoidOverlap?: boolean;
+  /** Shorter text (e.g. the code without the city) used when the full label would collide. */
+  compactText?: string;
 }
 
 export interface ScreenRect {
@@ -46,6 +54,8 @@ const scratch = new Vector3();
 /** Approximate label box above the anchor, for clipping against the HUD. */
 const LABEL_HALF_WIDTH = 60;
 const LABEL_HEIGHT = 24;
+/** Box height used by the collision resolver (18px line + 2×2px padding). */
+const LABEL_BOX_HEIGHT = 22;
 
 /** Projects `specs` to `out` (resized as needed) and applies the clip rules. Pure math: no DOM. */
 export function projectLabels(
@@ -90,6 +100,8 @@ interface PooledLabel {
   shown: boolean;
   px: number;
   py: number;
+  /** The text currently in the element (the full text, or the compact text when a collision swapped it). */
+  shownText: string;
 }
 
 export interface LabelLayerOptions {
@@ -123,7 +135,7 @@ export class LabelLayer {
       el.style.top = "0";
       el.style.willChange = "transform";
       container.appendChild(el);
-      this.pool.push({ el, id: null, text: "", className: "", shown: false, px: NaN, py: NaN });
+      this.pool.push({ el, id: null, text: "", className: "", shown: false, px: NaN, py: NaN, shownText: "" });
     }
   }
 
@@ -154,7 +166,7 @@ export class LabelLayer {
   /** Replaces the label set. Cheap no-op when the (id, text, tone) content and positions are unchanged. */
   setLabels(specs: readonly LabelSpec[]): void {
     const chosen = specs.length > this.pool.length ? [...specs].sort((a, b) => (b.priority ?? 0) - (a.priority ?? 0)).slice(0, this.pool.length) : specs;
-    const key = chosen.map((s) => `${s.id}|${s.kind}|${s.text}|${s.tone ?? ""}|${s.x.toFixed(2)},${s.y.toFixed(2)},${s.z.toFixed(2)}`).join("\n");
+    const key = chosen.map((s) => `${s.id}|${s.kind}|${s.text}|${s.tone ?? ""}|${s.compactText ?? ""}|${s.avoidOverlap ? 1 : 0}|${s.x.toFixed(2)},${s.y.toFixed(2)},${s.z.toFixed(2)}`).join("\n");
     if (key === this.dataKey) return;
     this.dataKey = key;
     this.active = [...chosen];
@@ -175,6 +187,7 @@ export class LabelLayer {
       if (label.text !== spec.text) {
         label.el.textContent = spec.text;
         label.text = spec.text;
+        label.shownText = spec.text;
         this.domWrites++;
       }
       const variant = `${spec.kind}:${spec.tone ?? "info"}`;
@@ -207,9 +220,22 @@ export class LabelLayer {
     if (cameraKey === this.lastCameraKey) return;
     this.lastCameraKey = cameraKey;
     projectLabels(this.active, camera, width, height, this.occluders, this.placements);
+    const collisions = this.resolveCollisions(width, height);
     for (let i = 0; i < this.active.length; i++) {
       const label = this.orderedPool[i]!;
       const placement = this.placements[i]!;
+      const resolved = collisions.get(i);
+      if (resolved) {
+        placement.visible = resolved.visible;
+        placement.x = resolved.x;
+        placement.y = resolved.y;
+        const wanted = resolved.compact ? this.active[i]!.compactText ?? label.text : label.text;
+        if (label.shownText !== wanted) {
+          label.el.textContent = wanted;
+          label.shownText = wanted;
+          this.domWrites++;
+        }
+      }
       if (!placement.visible) {
         if (label.shown) this.hide(label);
         continue;
@@ -228,6 +254,38 @@ export class LabelLayer {
         this.domWrites++;
       }
     }
+  }
+
+  /** Collision avoidance for the labels that opted in (`avoidOverlap`) and are currently on screen; keyed by active index. */
+  private resolveCollisions(width: number, height: number): Map<number, { visible: boolean; x: number; y: number; compact: boolean }> {
+    const out = new Map<number, { visible: boolean; x: number; y: number; compact: boolean }>();
+    const boxes: LabelBox[] = [];
+    const indices: number[] = [];
+    this.active.forEach((spec, i) => {
+      const placement = this.placements[i]!;
+      if (!spec.avoidOverlap) return;
+      if (!placement.visible) {
+        // Hidden by the clip rules: restore the full text for when it comes back.
+        out.set(i, { visible: false, x: placement.x, y: placement.y, compact: false });
+        return;
+      }
+      boxes.push({
+        id: spec.id,
+        x: placement.x,
+        y: placement.y,
+        width: estimateLabelWidth(spec.text),
+        height: LABEL_BOX_HEIGHT,
+        compactWidth: spec.compactText !== undefined ? estimateLabelWidth(spec.compactText) : undefined,
+        priority: spec.priority,
+      });
+      indices.push(i);
+    });
+    if (boxes.length > 0) {
+      resolveLabelOverlaps(boxes, { width, height }).forEach((resolved, k) => {
+        out.set(indices[k]!, { visible: resolved.visible, x: resolved.x, y: resolved.y, compact: resolved.compact });
+      });
+    }
+    return out;
   }
 
   dispose(): void {

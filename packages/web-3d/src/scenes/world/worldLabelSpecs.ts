@@ -15,13 +15,18 @@ export function worldRegionLabelSpecs(
   const regions = [...model.regions.values()];
   return regionLabels(regions, (region) => anchorOf(region.id)).map((spec, i) => {
     const region = regions.find((r) => `region:${r.id}` === spec.id) ?? regions[i]!;
-    const parts = [`${allowed?.has(region.id) ? "✓ " : ""}${region.code} · ${region.city}`];
+    const mark = allowed?.has(region.id) ? "✓ " : "";
+    const extras: string[] = [];
     const owned = region.datacenterIds.length;
-    if (owned > 0) parts.push(`${owned} DC`);
-    if (info) parts.push(info.format(info.value(region)));
+    if (owned > 0) extras.push(`${owned} DC`);
+    if (info) extras.push(info.format(info.value(region)));
+    const join = (head: string): string => [head, ...extras].join(" · ");
     return {
       ...spec,
-      text: parts.join(" · "),
+      text: join(`${mark}${region.code} · ${region.city}`),
+      // Dense map: when two labels collide the lower-priority one nudges up, then drops its city name, then hides.
+      avoidOverlap: true,
+      compactText: join(`${mark}${region.code}`),
       // Selected and hinted regions win the pool when labels have to be dropped.
       priority: (spec.priority ?? 0) + (ui.selectedRegionId === region.id ? 50 : 0) + (allowed?.has(region.id) ? 20 : 0),
     };
