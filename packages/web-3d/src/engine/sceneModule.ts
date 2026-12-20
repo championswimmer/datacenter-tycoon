@@ -1,0 +1,43 @@
+/**
+ * The contract between the engine and a scene (#89). A scene module is plain TypeScript that owns one three.js
+ * `Group` (its scene graph) and knows nothing about React. Later epics replace the placeholder modules with the real
+ * world map (#123), district (#129) and hall (#134) behind the same interface.
+ */
+import type { Group } from "three";
+import type { AssetLoader } from "./assetLoader.js";
+import type { SceneBounds, SceneId, SceneRoute } from "./types.js";
+
+export interface SceneContext {
+  readonly sceneId: SceneId;
+  /** Shared asset loader; load assets under `sceneId` so they are released when the scene unloads. */
+  readonly assets: AssetLoader;
+  /** Request a rendered frame (state change or animation). */
+  invalidate(): void;
+}
+
+export interface SceneModule<TModel = unknown> {
+  readonly id: SceneId;
+  /** The scene graph. Added to the scene while the module is active, removed when it is not. */
+  readonly root: Group;
+  /** Camera limits for this scene. May be updated in `mount` once the route is known (e.g. district size). */
+  readonly bounds: SceneBounds;
+  /**
+   * Fetch what the scene needs for `route` (called while the previous scene is still showing, i.e. during the
+   * transition). Resolves when it is safe to `mount`.
+   */
+  preload?(ctx: SceneContext, route: SceneRoute): Promise<void>;
+  /** Called when the scene becomes active for `route` (or the route within the same scene changes). */
+  mount(ctx: SceneContext, route: SceneRoute): void;
+  /**
+   * Called with the latest model when it changes, and every frame while the scene reports animating. Return `true`
+   * while an animation is running so the host keeps rendering; return nothing/false to let rendering go idle.
+   */
+  update(model: TModel | undefined, dt: number): boolean | void;
+  /** Called when the scene stops being active (root is detached by the controller). */
+  unmount?(): void;
+  /** Free GPU resources. The controller also runs `disposeObject3D(root)` afterwards as a safety net. */
+  dispose(): void;
+}
+
+export type SceneModuleFactory<TModel = unknown> = () => SceneModule<TModel>;
+export type SceneModuleFactories<TModel = unknown> = Record<SceneId, SceneModuleFactory<TModel>>;

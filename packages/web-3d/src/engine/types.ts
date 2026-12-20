@@ -20,3 +20,20 @@ export interface SceneBounds {
   /** Distance used at zoom 1 and when a scene opens for the first time. */
   defaultDistance: number;
 }
+
+/** Which scene is showing and what it is about (#96). Mirrors the hash routes `#/world`, `#/region/<id>`, `#/dc/<id>`. */
+export type SceneRoute =
+  | { scene: "world" }
+  | { scene: "district"; regionId: string }
+  | { scene: "hall"; datacenterId: string };
+
+export function sceneRouteKey(route: SceneRoute): string {
+  switch (route.scene) {
+    case "world":
+      return "world";
+    case "district":
+      return `district:${route.regionId}`;
+    case "hall":
+      return `hall:${route.datacenterId}`;
+  }
+}
