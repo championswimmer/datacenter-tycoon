@@ -72,6 +72,8 @@ export class CameraRig {
   /** Debug/bench: a free yaw that bypasses snapping. */
   private yawOverride: number | null = null;
   private dirty = true;
+  /** `prefers-reduced-motion`: the camera jumps to its goal instead of easing there (#160). */
+  private reducedMotion = false;
 
   constructor(bounds: SceneBounds = DEFAULT_BOUNDS, projection: Projection = "perspective") {
     this.bounds = bounds;
@@ -267,8 +269,20 @@ export class CameraRig {
     this.dirty = true;
   }
 
+  setReducedMotion(reduced: boolean): void {
+    if (reduced === this.reducedMotion) return;
+    this.reducedMotion = reduced;
+    this.dirty = true;
+  }
+
   /** Advances the damping. Returns `true` while the camera is still moving (the host should render another frame). */
   update(dt: number): boolean {
+    if (this.reducedMotion) {
+      if (!this.isAnimating() && !this.dirty) return false;
+      this.snapToGoal();
+      this.dirty = false;
+      return false;
+    }
     const goalYawDeg = this.goalYawDeg;
     const before = this.dirty;
     const prevX = this.current.target[0];

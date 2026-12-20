@@ -21,6 +21,7 @@ import { PositionTween, phaseOffsetForId, type Vec3 } from "../../sync/cosmeticM
 import { InstancedMeshSync } from "../../sync/instancedMeshSync";
 import { RackSceneSync } from "../../sync/rackSceneSync";
 import { ResourceTracker } from "../../sync/resourceTracker";
+import { prefersReducedMotion } from "../../engine/motionPrefs";
 import type { WorkerSpec } from "../../render/workers";
 import { HALL_FLOOR_Y, hallRackFacing, hallRackYaw, hallSlotPosition, type HallGridSource } from "./hallLayout";
 import { rackOverlayAttributes, type HallOverlayMode } from "./hallOverlay";
@@ -225,7 +226,8 @@ export class HallRackLayer {
   private registerArrivals(racks: readonly RenderRack[]): void {
     const ids = new Set<RackPlacementId>();
     for (const rack of racks) ids.add(rack.id);
-    if (this.known) {
+    // `prefers-reduced-motion`: new racks simply appear (#160).
+    if (this.known && !prefersReducedMotion()) {
       for (const rack of racks) {
         if (this.known.has(rack.id) || this.drops.has(rack.id)) continue;
         const base = hallSlotPosition({ grid: this.grid }, rack.slot.row, rack.slot.position);

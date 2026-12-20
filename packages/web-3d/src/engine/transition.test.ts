@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DOLLY_IN, DOLLY_OUT, SceneTransition, TRANSITION_DURATION_MS, TRANSITION_MAX_HOLD_MS } from "./transition.js";
+import { DOLLY_IN, DOLLY_OUT, REDUCED_TRANSITION_DURATION_MS, SceneTransition, TRANSITION_DURATION_MS, TRANSITION_MAX_HOLD_MS } from "./transition.js";
 
 function run(transition: SceneTransition, ready: (ms: number) => boolean, stepMs = 16, maxMs = 10_000) {
   const frames: Array<{ ms: number; opacity: number; dolly: number; swap: boolean; done: boolean }> = [];
@@ -86,5 +86,18 @@ describe("SceneTransition", () => {
     expect(transition.isActive).toBe(false);
     transition.start();
     expect(transition.isBeforeSwap).toBe(true);
+  });
+});
+
+describe("SceneTransition under prefers-reduced-motion (#160)", () => {
+  it("never dollies and is much shorter, but still swaps exactly once at full cover", () => {
+    const transition = new SceneTransition();
+    transition.setReducedMotion(true);
+    transition.start();
+    const frames = run(transition, () => true);
+    expect(frames.every((f) => f.dolly === 1)).toBe(true);
+    expect(frames.filter((f) => f.swap)).toHaveLength(1);
+    expect(frames.filter((f) => f.swap)[0]!.opacity).toBe(1);
+    expect(frames.at(-1)!.ms).toBeLessThan(REDUCED_TRANSITION_DURATION_MS + 50);
   });
 });

@@ -8,7 +8,8 @@ import { SOFTWARE_GL_ARGS } from "./e2e/support/browser";
 const PORT = 4174;
 
 export default defineConfig({
-  testDir: "./e2e/visual",
+  testDir: "./e2e",
+  testMatch: "**/*.spec.ts",
   snapshotPathTemplate: "{testDir}/__screenshots__/{arg}{ext}",
   fullyParallel: false,
   workers: 1,

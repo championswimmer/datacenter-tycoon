@@ -28,11 +28,15 @@ export const DOLLY_OUT = 0.72;
 export const DOLLY_IN = 1.32;
 
 const easeInOut = (t: number): number => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
-const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
+const lerpDolly = (a: number, b: number, t: number): number => a + (b - a) * t;
 
 const IDLE: TransitionFrame = { active: false, opacity: 0, dolly: 1, swap: false, done: false };
 
+/** With `prefers-reduced-motion` the dolly goes away and the fade shrinks to a short cut-through (#160). */
+export const REDUCED_TRANSITION_DURATION_MS = 160;
+
 export class SceneTransition {
+  private reducedMotion = false;
   private phase: "idle" | "out" | "hold" | "in" = "idle";
   private elapsedMs = 0;
   private heldMs = 0;
@@ -41,6 +45,11 @@ export class SceneTransition {
     private readonly durationMs = TRANSITION_DURATION_MS,
     private readonly maxHoldMs = TRANSITION_MAX_HOLD_MS,
   ) {}
+
+  /** Takes effect on the next `start()`. */
+  setReducedMotion(reduced: boolean): void {
+    this.reducedMotion = reduced;
+  }
 
   get isActive(): boolean {
     return this.phase !== "idle";
@@ -64,7 +73,9 @@ export class SceneTransition {
   /** Advances by `dtSeconds`. `ready` says whether the next scene finished preloading. */
   advance(dtSeconds: number, ready: boolean): TransitionFrame {
     if (this.phase === "idle") return IDLE;
-    const half = Math.max(1, this.durationMs / 2);
+    const reduced = this.reducedMotion;
+    const half = Math.max(1, (reduced ? Math.min(this.durationMs, REDUCED_TRANSITION_DURATION_MS) : this.durationMs) / 2);
+    const lerp = reduced ? (_a: number, _b: number, _t: number): number => 1 : lerpDolly;
     let dtMs = Math.max(0, dtSeconds) * 1000;
 
     if (this.phase === "out") {
@@ -79,11 +90,11 @@ export class SceneTransition {
     if (this.phase === "hold") {
       this.heldMs += dtMs;
       if (!ready && this.heldMs < this.maxHoldMs) {
-        return { active: true, opacity: 1, dolly: DOLLY_OUT, swap: false, done: false };
+        return { active: true, opacity: 1, dolly: reduced ? 1 : DOLLY_OUT, swap: false, done: false };
       }
       this.phase = "in";
       this.elapsedMs = 0;
-      return { active: true, opacity: 1, dolly: DOLLY_IN, swap: true, done: false };
+      return { active: true, opacity: 1, dolly: reduced ? 1 : DOLLY_IN, swap: true, done: false };
     }
 
     this.elapsedMs += dtMs;

@@ -286,5 +286,24 @@ describe("CameraRig world framing", () => {
     rig.panByPixels(500, 0);
     settle(rig);
     expect(Math.abs(rig.getState().target[0])).toBeLessThan(1e-6);
+describe("CameraRig under prefers-reduced-motion (#160)", () => {
+  it("jumps to the goal instead of easing, for pan, zoom and rotation", () => {
+    const rig = makeRig();
+    rig.setReducedMotion(true);
+    rig.rotateSteps(1);
+    expect(rig.update(1 / 60)).toBe(false);
+    expect(rig.isAnimating()).toBe(false);
+    expect(rig.yawDeg).toBe(yawDegForSteps(rig.goalYawSteps));
+    rig.zoomBy(1.5);
+    rig.update(1 / 60);
+    expect(rig.getState().distance).toBeCloseTo(rig.distanceGoal, 9);
+  });
+
+  it("eases again once the preference is off", () => {
+    const rig = makeRig();
+    rig.setReducedMotion(true);
+    rig.setReducedMotion(false);
+    rig.rotateSteps(1);
+    expect(rig.update(1 / 60)).toBe(true);
   });
 });

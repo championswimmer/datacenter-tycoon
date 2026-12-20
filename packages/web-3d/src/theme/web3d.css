@@ -15,3 +15,16 @@ body {
 #root {
   position: relative;
 }
+
+/* prefers-reduced-motion (#160): UI transitions and CSS animations collapse to instant state changes. The 3D side is handled
+   in code (engine/motionPrefs.ts: camera easing, scene dolly, cosmetic clock, sun, tilt-shift). */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
