@@ -63,6 +63,22 @@ describe("Shell tutorial flow", () => {
     expect(screen.getByRole("dialog", { name: "HOW TO PLAY" })).toBeTruthy();
   });
 
+  it("pauses the sim while the tutorial is open and restores the speed when it closes", () => {
+    const store = createGameStore(newGame(42, { playerName: "Acme Corp" }));
+    act(() => store.dispatch({ type: "SetSpeed", speed: 2 }));
+    render(
+      <StoreProvider store={store}>
+        <Shell shouldAutoOpenTutorial />
+      </StoreProvider>,
+    );
+    expect(screen.getByRole("dialog", { name: "HOW TO PLAY" })).toBeTruthy();
+    expect(store.getState().game.speed).toBe(0);
+
+    fireEvent.click(screen.getByRole("button", { name: /skip tutorial/i }));
+    expect(screen.queryByRole("dialog", { name: "HOW TO PLAY" })).toBeNull();
+    expect(store.getState().game.speed).toBe(2);
+  });
+
   it("does not auto-open the tutorial when the session start is not fresh", () => {
     render(
       <Wrapper>
