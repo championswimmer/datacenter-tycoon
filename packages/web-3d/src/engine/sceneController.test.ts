@@ -148,6 +148,18 @@ describe("SceneController", () => {
     expect(log).toContain("preload:hall");
   });
 
+  it("discards a preloaded-but-never-activated scene, but never the active or kept-alive ones", async () => {
+    const { controller, tracked } = setup();
+    controller.activate({ scene: "world" });
+    await controller.preload({ scene: "hall", datacenterId: "dc-1" });
+    expect(controller.loadedSceneIds).toEqual(["world", "hall"]);
+    controller.discard("hall");
+    expect(tracked.hall.module.dispose).toHaveBeenCalledTimes(1);
+    expect(controller.loadedSceneIds).toEqual(["world"]);
+    controller.discard("world"); // active + kept alive
+    expect(controller.loadedSceneIds).toEqual(["world"]);
+  });
+
   it("invalidates when a scene is activated", () => {
     const { controller, invalidate } = setup();
     controller.activate({ scene: "world" });

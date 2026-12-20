@@ -1,5 +1,8 @@
+import { AgXToneMapping, NoToneMapping, PCFShadowMap, SRGBColorSpace, type WebGLRenderer } from "three";
 import { describe, expect, it, vi } from "vitest";
 import {
+  applyRendererSettings,
+  setToneMappingOwner,
   clampDpr,
   DPR_CAP_DESKTOP,
   DPR_CAP_MOBILE,
@@ -33,6 +36,32 @@ describe("pixel ratio", () => {
     expect(dprForFactor(0.5, 1.5)).toBe(1.25);
     expect(dprForFactor(Number.NaN, 2)).toBe(2);
     expect(dprForFactor(5, 1.5)).toBe(1.5);
+  });
+});
+
+describe("applyRendererSettings", () => {
+  const fakeRenderer = () =>
+    ({ shadowMap: { enabled: false, type: 0 }, toneMapping: 0, outputColorSpace: "", toneMappingExposure: 0 }) as unknown as WebGLRenderer;
+
+  it("sets sRGB output, AgX tone mapping and PCF shadows (idempotent, so it can be re-applied after R3F's defaults)", () => {
+    const renderer = fakeRenderer();
+    renderer.toneMapping = 4; // R3F's ACES default
+    applyRendererSettings(renderer);
+    applyRendererSettings(renderer);
+    expect(renderer.outputColorSpace).toBe(SRGBColorSpace);
+    expect(renderer.toneMapping).toBe(AgXToneMapping);
+    expect(renderer.shadowMap.enabled).toBe(true);
+    expect(renderer.shadowMap.type).toBe(PCFShadowMap);
+  });
+
+  it("leaves tone mapping to the post-processing chain once it takes ownership", () => {
+    const renderer = fakeRenderer();
+    setToneMappingOwner("postprocessing");
+    applyRendererSettings(renderer);
+    expect(renderer.toneMapping).toBe(NoToneMapping);
+    setToneMappingOwner("renderer");
+    applyRendererSettings(renderer);
+    expect(renderer.toneMapping).toBe(AgXToneMapping);
   });
 });
 

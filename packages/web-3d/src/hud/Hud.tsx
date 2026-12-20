@@ -3,7 +3,9 @@ import { useGameDispatch, useSelector, useTickDriver } from "@datacenter-tycoon/
 import type { Speed } from "@datacenter-tycoon/web/store/tickDriver";
 import { TopBar } from "@datacenter-tycoon/web/ui/topbar/TopBar";
 import { TutorialModal } from "@datacenter-tycoon/web/ui/help/TutorialModal";
+import type { Projection, SceneRoute } from "../engine/types.js";
 import { ControlsHelp } from "./ControlsHelp.js";
+import { SceneNav } from "./SceneNav.js";
 import styles from "./Hud.module.css";
 
 /**
@@ -12,7 +14,13 @@ import styles from "./Hud.module.css";
  * The container is `pointer-events: none` so drags and taps reach the canvas underneath; each panel opts back in
  * with `pointer-events: auto`. Later issues add more panels (#144) and dialog-aware canvas input blocking.
  */
-export function Hud() {
+export interface HudProps {
+  route?: SceneRoute;
+  projection?: Projection;
+  onProjectionChange?: (projection: Projection) => void;
+}
+
+export function Hud({ route = { scene: "world" }, projection = "perspective", onProjectionChange }: HudProps = {}) {
   const dispatch = useGameDispatch();
   const speed = useSelector((state) => state.game.speed as Speed);
   const [showTutorial, setShowTutorial] = useState(false);
@@ -37,6 +45,11 @@ export function Hud() {
           onOpenTutorial={() => setShowTutorial(true)}
         />
       </div>
+      {onProjectionChange && (
+        <div className={`${styles.panel} ${styles.navPanel}`} data-testid="hud-panel-nav">
+          <SceneNav route={route} projection={projection} onProjectionChange={onProjectionChange} />
+        </div>
+      )}
       <div className={`${styles.panel} ${styles.helpPanel}`} data-testid="hud-panel-help">
         <ControlsHelp />
       </div>

@@ -23,3 +23,32 @@
   font: 12px/1.4 ui-monospace, monospace;
   pointer-events: none;
 }
+
+/* Transition cover: opacity is driven imperatively by the engine every frame (no React re-render). */
+.fade {
+  position: absolute;
+  inset: 0;
+  background: #bfe3ff;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.notice {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: min(420px, calc(100vw - 32px));
+  padding: 16px 20px;
+  transform: translate(-50%, -50%);
+  border-radius: 10px;
+  background: rgba(16, 24, 32, 0.9);
+  color: #fff;
+  font: 14px/1.4 system-ui, sans-serif;
+  text-align: center;
+  z-index: 1;
+}

@@ -20,15 +20,15 @@ owner: web-3d
   - [x] #85 Export shared modules from `@datacenter-tycoon/web`
   - [x] #86 CI: build, test and audit the 3D workspace on PRs
   - [x] #87 Spike: empty scene, camera and HUD overlay at 60 fps on a phone (automatable part done; phone fps **needs real-device verification**)
-- [ ] **Phase 2 — Rendering core: scene controller, camera, loading, scenes** ([#88](https://github.com/championswimmer/datacenter-tycoon/issues/88))
-  - [ ] #89 `SceneController`: imperative scene host behind a thin React wrapper
-  - [ ] #90 Renderer factory: WebGL2, colour management, pixel-ratio cap
-  - [ ] #91 Camera rig: near-isometric perspective with 90° rotation steps
-  - [ ] #92 Desktop controls: mouse drag, wheel zoom, Q/E rotate, WASD pan
-  - [ ] #93 Touch controls: one-finger pan, pinch zoom, two-finger rotate snap
-  - [ ] #94 Persist camera preferences in localStorage
-  - [ ] #95 Asset loading: GLTF + Meshopt + KTX2, cache, progress, disposal
-  - [ ] #96 Scene switching: world ↔ district ↔ hall transitions and routes
+- [x] **Phase 2 — Rendering core: scene controller, camera, loading, scenes** ([#88](https://github.com/championswimmer/datacenter-tycoon/issues/88))
+  - [x] #89 `SceneController`: imperative scene host behind a thin React wrapper
+  - [x] #90 Renderer factory: WebGL2, colour management, pixel-ratio cap
+  - [x] #91 Camera rig: near-isometric perspective with 90° rotation steps
+  - [x] #92 Desktop controls: mouse drag, wheel zoom, Q/E rotate, WASD pan
+  - [x] #93 Touch controls: one-finger pan, pinch zoom, two-finger rotate snap
+  - [x] #94 Persist camera preferences in localStorage
+  - [x] #95 Asset loading: GLTF + Meshopt + KTX2, cache, progress, disposal
+  - [x] #96 Scene switching: world ↔ district ↔ hall transitions and routes
 - [ ] **Phase 3 — Sim → scene bridge: RenderModel, SceneSync, interpolation** ([#97](https://github.com/championswimmer/datacenter-tycoon/issues/97))
   - [ ] #98 `RenderModel`: pure projection from `GameState` to render data
   - [ ] #99 `SceneSync`: `InstancedMesh` slot allocator keyed by entity id
@@ -213,6 +213,16 @@ Steps are issues #89–#96 (see checklist). Acceptance for the phase: React re-r
 mount/unmount cycle returns `renderer.info.memory` to baseline, camera never shows outside bounds, and scene transitions
 take under 1 s with deep-linkable hash routes.
 
+All of it lives in `packages/web-3d/src/engine/` (layout and decisions in `packages/web-3d/AGENTS.md`). Decisions recorded
+there: AgX tone mapping + `PCFShadowMap` (PCFSoft was removed in three 0.187), DPR cap 2/1.5 with an adaptive hook,
+camera yaw = 45° + k·90°, Basis transcoder emitted by Vite as a same-origin hashed asset, controls help as a HUD
+disclosure (the shared `TutorialModal` takes no step props; #147 may fold the controls into it).
+
+Verified in headless Chrome (software GL, `?debug=1`): `renderer.info.memory` identical after 6 district round trips,
+transition world→district 747 ms, context loss + restore recovers in place, `touch-action: none` on the canvas, back/forward
+between scenes restores each scene's yaw/zoom. **Needs real-device verification**: iOS Safari context-loss recovery,
+touch gestures (pinch/twist feel and thresholds), mid-range phone transition smoothness.
+
 ## Phase 3 — Sim → scene bridge
 
 **Goal**: turn immutable `GameState` snapshots into efficient scene updates without duplicating rules.
@@ -267,6 +277,7 @@ Steps are issues #156–#162. Acceptance: perf and bundle budgets enforced in CI
 
 - #87 phone fps (mid-range Android + iPhone) — **needs real-device verification**.
 - #159 real-device matrix — **needs real-device verification**.
+- #90 iOS context-loss recovery, #93 touch gesture feel (twist threshold ~50°), #96 transition smoothness on phones — **need real-device verification**.
 
 ## Spike results (#87)
 
@@ -299,3 +310,4 @@ above the initial 2D budget, which is why 3D is a separate workspace (ADR) and w
 ## Changelog
 
 - 2026-12-20 — created; Phase 1 (foundations) implemented on `feat/web-3d`.
+- 2026-12-20 — Phase 2 (rendering core, #89–#96) implemented on `feat/web-3d-render-core`.

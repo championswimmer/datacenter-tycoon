@@ -1,0 +1,226 @@
+/**
+ * Engine: the plain-TypeScript composition root of the rendering core. One instance lives for the lifetime of a
+ * canvas; React only creates/disposes it (see `SceneHost`) and forwards the route, model and size.
+ *
+ *   SceneController  – scene modules (world / district / hall), disposal lifecycle   (#89)
+ *   CameraRig        – damped near-isometric camera, bounds, 90° yaw, ortho option    (#91)
+ *   CameraInput      – mouse / keyboard / touch → rig, "select at screen point"       (#92, #93)
+ *   CameraPrefsStore – persisted projection + per-scene yaw/zoom                       (#94)
+ *   AssetLoader      – shared glTF loading, preload per scene, disposal                (#95)
+ *   SceneTransition  – dolly + fade, swap at the midpoint, preload during it           (#96)
+ *
+ * `frame(dt)` is called from the render loop and returns whether another frame is needed (`frameloop="demand"`).
+ */
+import type { Object3D, OrthographicCamera, PerspectiveCamera } from "three";
+import type { AssetLoader } from "./assetLoader.js";
+import { CameraInput } from "./cameraInput.js";
+import { CameraPrefsStore } from "./cameraPrefs.js";
+import { CameraRig } from "./cameraRig.js";
+import { createEmitter, type Emitter, type ScreenSelectEvent } from "./inputEvents.js";
+import { SceneController } from "./sceneController.js";
+import type { SceneModuleFactories } from "./sceneModule.js";
+import { SceneTransition } from "./transition.js";
+import { sceneRouteKey, type Projection, type SceneRoute } from "./types.js";
+
+export interface EngineOptions<TModel> {
+  /** The R3F scene the active module's root is added to. */
+  scene: Object3D;
+  /** The canvas (or its host): receives pointer, wheel and touch input. */
+  domElement: HTMLElement;
+  invalidate: () => void;
+  assets: AssetLoader;
+  factories: SceneModuleFactories<TModel>;
+  prefs?: CameraPrefsStore;
+  /** Called when the active camera object changes (projection switch) so the renderer can use it. */
+  onCameraChange?: (camera: PerspectiveCamera | OrthographicCamera) => void;
+  /** Fade cover opacity 0..1 for the scene transition. */
+  onFade?: (opacity: number) => void;
+  transition?: SceneTransition;
+  /** Benchmark mode: free-orbit the camera at this many degrees per second and keep rendering. */
+  orbitDegPerSec?: number;
+  onError?: (error: unknown) => void;
+}
+
+const DEFAULT_VIEW = { yawIndex: 0, zoom: 1 } as const;
+
+export class Engine<TModel = unknown> {
+  readonly rig: CameraRig;
+  readonly controller: SceneController<TModel>;
+  readonly input: CameraInput;
+  readonly prefs: CameraPrefsStore;
+  readonly transition: SceneTransition;
+  /** Left click / tap: "select at screen point" (consumed by picking, #141). */
+  readonly select: Emitter<ScreenSelectEvent> = createEmitter<ScreenSelectEvent>();
+
+  private pending: SceneRoute | null = null;
+  private pendingReady = false;
+  private navToken = 0;
+  private viewDirty = false;
+  private orbitYaw = 45;
+  private disposed = false;
+  private lastModel: TModel | undefined;
+  private unsubscribeSelect: () => void;
+
+  constructor(private readonly options: EngineOptions<TModel>) {
+    this.prefs = options.prefs ?? new CameraPrefsStore();
+    this.transition = options.transition ?? new SceneTransition();
+    this.rig = new CameraRig(undefined, this.prefs.projection);
+    this.controller = new SceneController<TModel>({
+      container: options.scene,
+      factories: options.factories,
+      assets: options.assets,
+      invalidate: options.invalidate,
+    });
+    this.input = new CameraInput(options.domElement, this.rig, {
+      isEnabled: () => !this.transition.isActive && !this.disposed,
+      onActivity: () => {
+        this.viewDirty = true;
+        options.invalidate();
+      },
+    });
+    this.unsubscribeSelect = this.input.select.subscribe((event) => this.select.emit(event));
+    options.onCameraChange?.(this.rig.camera);
+    if (options.orbitDegPerSec) this.rig.setYawOverride(this.orbitYaw);
+  }
+
+  get route(): SceneRoute | null {
+    return this.pending ?? this.controller.route;
+  }
+
+  get projection(): Projection {
+    return this.rig.currentProjection;
+  }
+
+  get isTransitioning(): boolean {
+    return this.transition.isActive;
+  }
+
+  /** Go to a scene. The first call shows it immediately; later calls run the dolly + fade transition. */
+  navigate(route: SceneRoute): void {
+    if (this.disposed) return;
+    const current = this.pending ?? this.controller.route;
+    if (current && sceneRouteKey(current) === sceneRouteKey(route)) return;
+    if (!this.controller.route) {
+      this.swapTo(route);
+      return;
+    }
+
+    // A scene preloaded for an abandoned target must not stay loaded.
+    if (this.pending && this.pending.scene !== route.scene) this.controller.discard(this.pending.scene);
+    this.pending = route;
+    this.pendingReady = false;
+    const token = ++this.navToken;
+    if (!this.transition.isBeforeSwap) this.transition.start();
+    // Preload the next scene's assets while the dolly/fade of the current one plays.
+    this.controller.preload(route).then(
+      () => this.markReady(token),
+      (error: unknown) => {
+        this.options.onError?.(error);
+        this.markReady(token); // show the scene anyway; it renders without the failed assets
+      },
+    );
+    this.options.invalidate();
+  }
+
+  setModel(model: TModel | undefined): void {
+    this.lastModel = model;
+    this.controller.setModel(model);
+  }
+
+  setProjection(projection: Projection): void {
+    if (projection === this.rig.currentProjection) return;
+    this.rig.setProjection(projection);
+    this.prefs.setProjection(projection);
+    this.options.onCameraChange?.(this.rig.camera);
+    this.options.invalidate();
+  }
+
+  resize(width: number, height: number): void {
+    this.rig.setViewport(width, height);
+    this.rig.apply();
+    this.options.invalidate();
+  }
+
+  /** Per-frame update. Returns `true` when more frames are needed. */
+  frame(dtSeconds: number): boolean {
+    if (this.disposed) return false;
+    const dt = Math.min(Math.max(dtSeconds, 0), 0.1);
+    let animating = false;
+
+    if (this.transition.isActive) {
+      const step = this.transition.advance(dt, this.pendingReady);
+      if (step.swap && this.pending) {
+        const route = this.pending;
+        this.pending = null;
+        this.swapTo(route);
+      }
+      this.rig.setDolly(step.dolly);
+      this.options.onFade?.(step.opacity);
+      animating = step.active;
+      if (step.done) {
+        this.rig.setDolly(1);
+        this.options.onFade?.(0);
+      }
+    }
+
+    if (this.options.orbitDegPerSec) {
+      this.orbitYaw += this.options.orbitDegPerSec * dt;
+      this.rig.setYawOverride(this.orbitYaw);
+      animating = true;
+    }
+
+    if (this.input.update(dt)) animating = true;
+    if (this.rig.update(dt)) animating = true;
+    if (this.controller.update(dt)) animating = true;
+
+    if (!animating && this.viewDirty) this.persistView();
+    return animating;
+  }
+
+  /** Re-applies GPU-dependent state after a WebGL context restore. */
+  handleContextRestored(): void {
+    this.rig.apply();
+    this.controller.setModel(this.lastModel); // re-deliver the model so the scene refreshes its GPU buffers
+  }
+
+  dispose(): void {
+    if (this.disposed) return;
+    this.persistView();
+    this.disposed = true;
+    this.navToken += 1;
+    this.unsubscribeSelect();
+    this.select.clear();
+    this.input.dispose();
+    this.controller.dispose();
+    this.prefs.dispose();
+    this.options.onFade?.(0);
+  }
+
+  // ── internals ────────────────────────────────────────────────────────────────
+
+  private markReady(token: number): void {
+    if (token === this.navToken) {
+      this.pendingReady = true;
+      this.options.invalidate();
+    }
+  }
+
+  /** Saves the leaving scene's view, mounts the new scene and restores (or defaults) its camera. */
+  private swapTo(route: SceneRoute): void {
+    this.persistView();
+    const module = this.controller.activate(route);
+    this.rig.setBounds(module.bounds, { reset: true, snap: true });
+    this.rig.applyView(this.prefs.viewFor(route.scene) ?? DEFAULT_VIEW, { snap: true });
+    this.rig.normaliseYaw();
+    this.viewDirty = false;
+    this.options.invalidate();
+  }
+
+  private persistView(): void {
+    this.viewDirty = false;
+    const id = this.controller.activeId;
+    if (!id) return;
+    this.rig.normaliseYaw();
+    this.prefs.setView(id, this.rig.getView());
+  }
+}

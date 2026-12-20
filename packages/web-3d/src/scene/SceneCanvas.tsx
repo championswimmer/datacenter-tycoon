@@ -1,143 +1,172 @@
-import { Canvas, useFrame, useThree } from "@react-three/fiber";
+import { Canvas, useFrame } from "@react-three/fiber";
 import { PerformanceMonitor } from "@react-three/drei";
-import { useLayoutEffect, useMemo, useRef, useState } from "react";
-import { InstancedBufferAttribute, type InstancedMesh } from "three";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { WebGLRenderer } from "three";
+import { AssetLoader, createGltfBackend } from "../engine/assetLoader.js";
+import type { Engine } from "../engine/engine.js";
+import { LoadingOverlay } from "../engine/LoadingOverlay.js";
+import { useAdaptiveDpr } from "../engine/adaptiveDpr.js";
+import { SceneHost } from "../engine/SceneHost.js";
 import {
-  computeIsoCameraPose,
-  distanceToFit,
-  ISO_DEFAULT_YAW_DEG,
-  ISO_FOV_DEG,
-  ISO_PITCH_DEG,
-} from "./cameraRig.js";
-import { layoutPlaceholderBoxes, SPIKE_BOX_COUNT } from "./placeholderBoxes.js";
+  applyRendererSettings,
+  createRenderer,
+  detectWebGL2,
+  getContextLossGuard,
+} from "../engine/rendererFactory.js";
+import { createDefaultSceneFactories } from "../engine/scenes/defaultScenes.js";
+import type { Projection, SceneRoute } from "../engine/types.js";
 import styles from "./SceneCanvas.module.css";
 
 export interface SceneCanvasProps {
-  /** Number of placeholder boxes in the single InstancedMesh. */
-  boxCount?: number;
+  route: SceneRoute;
+  projection: Projection;
   /**
-   * Benchmark mode: render every frame (`frameloop="always"`) while slowly orbiting, so fps on a device reflects
-   * the worst case rather than the idle on-demand case.
+   * Benchmark mode (`?bench=1`): the world scene is the 5k-box performance scene, the camera orbits and every frame is
+   * rendered (`frameloop="always"`), so fps on a device reflects the worst case rather than the idle on-demand case.
    */
   bench?: boolean;
   /** Show a tiny fps/frame-time readout (for real-device measurement). */
   showFps?: boolean;
+  /** `?debug=1`: expose `window.__web3d = { engine, gl }` for headless smoke tests (renderer.info, scene state). */
+  debug?: boolean;
 }
 
-const GROUND_SIZE = 600;
+type ContextStatus = "ok" | "recovering" | "failed";
+
+/** Remount budget for unrecoverable context loss: more than this many within the window shows an error instead. */
+const MAX_REMOUNTS = 3;
+const REMOUNT_WINDOW_MS = 60_000;
+const BENCH_ORBIT_DEG_PER_SEC = 8;
 
 /**
- * #87 spike scene: ground grid + one InstancedMesh of placeholder boxes under a near-isometric perspective camera.
- * The camera rig, controls, scene controller and look all replace pieces of this in later issues.
+ * Canvas host: R3F `<Canvas frameloop="demand">` + the engine (`SceneHost`), loading overlay, transition fade cover and
+ * WebGL2 / context-loss handling. All three.js objects live in the engine; this component only wires props.
  */
-export default function SceneCanvas({
-  boxCount = SPIKE_BOX_COUNT,
-  bench = false,
-  showFps = false,
-}: SceneCanvasProps) {
-  const [dprMax, setDprMax] = useState(() => (isCoarsePointer() ? 1.5 : 2));
+export default function SceneCanvas({ route, projection, bench = false, showFps = false, debug = false }: SceneCanvasProps) {
+  const webgl2 = useMemo(() => detectWebGL2(), []);
+  const { dpr, onPerformanceChange } = useAdaptiveDpr();
   const [fps, setFps] = useState<string>("idle (on-demand)");
-  const layout = useMemo(
-    () => layoutPlaceholderBoxes({ count: boxCount, columns: 100, spacing: 2 }),
-    [boxCount],
+  const [assets, setAssets] = useState<AssetLoader | null>(null);
+  const [canvasKey, setCanvasKey] = useState(0);
+  const [contextStatus, setContextStatus] = useState<ContextStatus>("ok");
+  const rendererRef = useRef<WebGLRenderer | null>(null);
+  const fadeRef = useRef<HTMLDivElement>(null);
+  const unsubscribeGuard = useRef<(() => void) | null>(null);
+  const remounts = useRef<number[]>([]);
+  const factories = useMemo(() => createDefaultSceneFactories({ bench }), [bench]);
+
+  // The loader is created in an effect (not during render) so React StrictMode's mount/unmount/mount cycle is safe.
+  useEffect(() => {
+    const loader = new AssetLoader(createGltfBackend({ getRenderer: () => rendererRef.current }));
+    setAssets(loader);
+    return () => {
+      setAssets(null);
+      loader.dispose();
+    };
+  }, []);
+
+  useEffect(
+    () => () => {
+      unsubscribeGuard.current?.();
+    },
+    [],
   );
+
+  const onFade = useCallback((opacity: number) => {
+    const el = fadeRef.current;
+    if (!el) return;
+    el.style.opacity = String(opacity);
+    el.style.visibility = opacity > 0 ? "visible" : "hidden";
+  }, []);
+
+  const onEngine = useCallback(
+    (engine: Engine | null) => {
+      if (!debug) return;
+      const win = window as unknown as { __web3d?: unknown };
+      win.__web3d = engine ? { engine, gl: rendererRef.current, assets } : undefined;
+    },
+    [debug, assets],
+  );
+
+  const handleCreated = useCallback(({ gl }: { gl: WebGLRenderer }) => {
+    rendererRef.current = gl;
+    // R3F installs its own tone mapping after a custom `gl` factory returns; re-apply ours (single source of truth).
+    applyRendererSettings(gl);
+    unsubscribeGuard.current?.();
+    unsubscribeGuard.current =
+      getContextLossGuard(gl)?.subscribe((event) => {
+        if (event === "lost") setContextStatus("recovering");
+        else if (event === "restored") setContextStatus("ok");
+        else if (event === "unrecoverable") {
+          const now = Date.now();
+          remounts.current = remounts.current.filter((t) => now - t < REMOUNT_WINDOW_MS);
+          if (remounts.current.length >= MAX_REMOUNTS) {
+            setContextStatus("failed");
+            return;
+          }
+          remounts.current.push(now);
+          // Fresh canvas + renderer, no page reload: game state, route and camera prefs all survive.
+          setCanvasKey((key) => key + 1);
+          setContextStatus("ok");
+        }
+      }) ?? null;
+  }, []);
+
+  if (!webgl2.supported) {
+    return (
+      <div className={styles.canvasHost} data-testid="scene-canvas">
+        <div className={styles.notice} role="alert">
+          <strong>3D view unavailable</strong>
+          <span>{webgl2.reason ?? "WebGL 2 is required."} Try a different browser, or use the 2D client.</span>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className={styles.canvasHost} data-testid="scene-canvas">
-      <Canvas
-        frameloop={bench ? "always" : "demand"}
-        dpr={[1, dprMax]}
-        camera={{ fov: ISO_FOV_DEG, near: 1, far: 3000 }}
-        gl={{ antialias: true, powerPreference: "high-performance" }}
-      >
-        <PerformanceMonitor onDecline={() => setDprMax(1)} />
-        <color attach="background" args={["#bfe3ff"]} />
-        <hemisphereLight args={["#e6f4ff", "#7fae6a", 1.1]} />
-        <directionalLight color="#fff1d0" intensity={2.2} position={[120, 200, 80]} />
-        <IsoCamera orbit={bench} extent={layout.halfExtent.x * 2} />
-        <Ground />
-        <PlaceholderBoxes layout={layout} count={boxCount} />
-        {showFps && <FpsProbe onSample={setFps} />}
-      </Canvas>
+      {assets && (
+        <Canvas
+          key={canvasKey}
+          frameloop={bench ? "always" : "demand"}
+          dpr={dpr}
+          gl={createRenderer as never}
+          onCreated={handleCreated}
+        >
+          <PerformanceMonitor onChange={onPerformanceChange} />
+          <color attach="background" args={["#bfe3ff"]} />
+          <hemisphereLight args={["#e6f4ff", "#7fae6a", 1.1]} />
+          <directionalLight color="#fff1d0" intensity={2.2} position={[120, 200, 80]} />
+          <SceneHost
+            route={route}
+            projection={projection}
+            assets={assets}
+            factories={factories}
+            orbitDegPerSec={bench ? BENCH_ORBIT_DEG_PER_SEC : undefined}
+            onFade={onFade}
+            onEngine={onEngine}
+            onError={(error) => console.warn("[web-3d] scene error", error)}
+          />
+          {showFps && <FpsProbe onSample={setFps} />}
+        </Canvas>
+      )}
+      <div ref={fadeRef} className={styles.fade} aria-hidden="true" data-testid="scene-fade" />
+      {assets && <LoadingOverlay assets={assets} />}
       {showFps && <output className={styles.fps}>{fps}</output>}
+      {contextStatus === "recovering" && (
+        <div className={styles.notice} role="status">
+          Graphics context lost — recovering…
+        </div>
+      )}
+      {contextStatus === "failed" && (
+        <div className={styles.notice} role="alert">
+          <strong>The graphics context could not be recovered.</strong>
+          <button type="button" onClick={() => window.location.reload()}>
+            Reload
+          </button>
+        </div>
+      )}
     </div>
-  );
-}
-
-function isCoarsePointer(): boolean {
-  return typeof window !== "undefined" && typeof window.matchMedia === "function"
-    ? window.matchMedia("(pointer: coarse)").matches
-    : false;
-}
-
-function IsoCamera({ orbit, extent }: { orbit: boolean; extent: number }) {
-  const camera = useThree((state) => state.camera);
-  const invalidate = useThree((state) => state.invalidate);
-  const distance = distanceToFit(extent * 0.9);
-
-  const place = (yawDeg: number) => {
-    const pose = computeIsoCameraPose({
-      target: [0, 0, 0],
-      yawDeg,
-      pitchDeg: ISO_PITCH_DEG,
-      distance,
-    });
-    camera.position.set(...pose.position);
-    camera.lookAt(...pose.target);
-    camera.updateMatrixWorld();
-  };
-
-  useLayoutEffect(() => {
-    place(ISO_DEFAULT_YAW_DEG);
-    invalidate();
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- `place` closes over stable camera + distance
-  }, [camera, distance, invalidate]);
-
-  useFrame(({ clock }) => {
-    if (orbit) place(ISO_DEFAULT_YAW_DEG + clock.elapsedTime * 8);
-  });
-
-  return null;
-}
-
-function Ground() {
-  return (
-    <group>
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.02, 0]}>
-        <planeGeometry args={[GROUND_SIZE, GROUND_SIZE]} />
-        <meshLambertMaterial color="#9bd37a" />
-      </mesh>
-      <gridHelper args={[GROUND_SIZE, GROUND_SIZE / 2, "#6faa55", "#82bd68"]} />
-    </group>
-  );
-}
-
-function PlaceholderBoxes({
-  layout,
-  count,
-}: {
-  layout: ReturnType<typeof layoutPlaceholderBoxes>;
-  count: number;
-}) {
-  const meshRef = useRef<InstancedMesh>(null);
-  const invalidate = useThree((state) => state.invalidate);
-
-  useLayoutEffect(() => {
-    const mesh = meshRef.current;
-    if (!mesh) return;
-    (mesh.instanceMatrix.array as Float32Array).set(layout.matrices);
-    mesh.instanceMatrix.needsUpdate = true;
-    mesh.instanceColor = new InstancedBufferAttribute(layout.colors, 3);
-    mesh.instanceColor.needsUpdate = true;
-    mesh.computeBoundingSphere();
-    invalidate();
-  }, [layout, invalidate]);
-
-  return (
-    <instancedMesh ref={meshRef} args={[undefined, undefined, count]} frustumCulled>
-      <boxGeometry args={[1, 1, 1]} />
-      <meshLambertMaterial />
-    </instancedMesh>
   );
 }
 
