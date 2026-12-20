@@ -185,6 +185,10 @@ export interface RenderOverlays {
 }
 
 export interface RenderModel {
+  /** `GameState.seed`: input of cosmetic procedural content (district layout, trees); never gameplay. */
+  seed: number;
+  /** Sim speed / pause flag for cosmetic clocks (`AnimationClock.setSim`). */
+  game: { speed: number; paused: boolean };
   /** Tick / subtick the model was projected from (cosmetic clocks only; gameplay numbers are never interpolated). */
   tick: number;
   subtick: number;

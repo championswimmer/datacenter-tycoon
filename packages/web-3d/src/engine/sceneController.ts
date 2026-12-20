@@ -8,7 +8,8 @@
  * Rendering is demand-driven: `update()` reports whether anything is still animating, `setModel()` and `activate()`
  * invalidate, and nothing else triggers a frame.
  */
-import type { Object3D } from "three";
+import type { Camera, Object3D } from "three";
+import type { Emitter, ScreenSelectEvent } from "./inputEvents.js";
 import type { AssetLoader } from "./assetLoader.js";
 import { disposeObject3D } from "./disposal.js";
 import type { SceneContext, SceneModule, SceneModuleFactories } from "./sceneModule.js";
@@ -20,6 +21,10 @@ export interface SceneControllerOptions<TModel> {
   factories: SceneModuleFactories<TModel>;
   assets: AssetLoader;
   invalidate: () => void;
+  /** Picking / navigation services handed to scene modules through their `SceneContext`. */
+  select?: Emitter<ScreenSelectEvent>;
+  getCamera?: () => Camera;
+  navigate?: (route: SceneRoute) => void;
   /** Scenes that stay loaded (hidden) when inactive; everything else is disposed on leave. Default `["world"]`. */
   keepAlive?: readonly SceneId[];
 }
@@ -116,6 +121,7 @@ export class SceneController<TModel = unknown> {
       this.modelDirty = false;
       this.animating = module.update(this.model, dt) === true;
     }
+    if (module.frame?.(dt) === true) return true;
     return this.animating;
   }
 
@@ -153,6 +159,7 @@ export class SceneController<TModel = unknown> {
   }
 
   private contextFor(id: SceneId): SceneContext {
+    const { select, getCamera, navigate } = this.options;
     return {
       sceneId: id,
       assets: this.options.assets,
@@ -162,6 +169,9 @@ export class SceneController<TModel = unknown> {
         this.modelDirty = true;
         this.options.invalidate();
       },
+      select,
+      getCamera,
+      navigate,
     };
   }
 

@@ -3,8 +3,9 @@
  * `Group` (its scene graph) and knows nothing about React. Later epics replace the placeholder modules with the real
  * world map (#123), district (#129) and hall (#134) behind the same interface.
  */
-import type { Group } from "three";
+import type { Camera, Group } from "three";
 import type { AssetLoader } from "./assetLoader.js";
+import type { Emitter, ScreenSelectEvent } from "./inputEvents.js";
 import type { SceneBounds, SceneId, SceneRoute } from "./types.js";
 
 export interface SceneContext {
@@ -17,6 +18,12 @@ export interface SceneContext {
   getModel?(): unknown;
   /** Ask the host to call `update` again on the next frame even though no model changed (e.g. animations resuming). */
   wake?(): void;
+  /** Click / tap at a screen point (NDC), for picking. Absent in tests that build a bare controller. */
+  readonly select?: Emitter<ScreenSelectEvent>;
+  /** The active camera (changes with the projection), for raycasting. */
+  getCamera?(): Camera;
+  /** Navigate to another scene (writes the hash route; the engine runs the transition). */
+  navigate?(route: SceneRoute): void;
 }
 
 export interface SceneModule<TModel = unknown> {
@@ -37,6 +44,11 @@ export interface SceneModule<TModel = unknown> {
    * while an animation is running so the host keeps rendering; return nothing/false to let rendering go idle.
    */
   update(model: TModel | undefined, dt: number): boolean | void;
+  /**
+   * Optional cheap per-rendered-frame hook (camera moves included, even when the model did not change): ambient
+   * animation visibility checks, etc. Return `true` to keep rendering.
+   */
+  frame?(dt: number): boolean | void;
   /** Called when the scene stops being active (root is detached by the controller). */
   unmount?(): void;
   /** Free GPU resources. The controller also runs `disposeObject3D(root)` afterwards as a safety net. */
