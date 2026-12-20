@@ -5,6 +5,7 @@ import { TopBar } from "@datacenter-tycoon/web/ui/topbar/TopBar";
 import { TutorialModal } from "@datacenter-tycoon/web/ui/help/TutorialModal";
 import type { Projection, SceneRoute } from "../engine/types.js";
 import { ControlsHelp } from "./ControlsHelp.js";
+import { DistrictPanel } from "./district/DistrictPanel.js";
 import { HallOverlaySwitcher } from "./hall/HallOverlaySwitcher.js";
 import { SceneNav } from "./SceneNav.js";
 import styles from "./Hud.module.css";
@@ -49,6 +50,11 @@ export function Hud({ route = { scene: "world" }, projection = "perspective", on
       {onProjectionChange && (
         <div className={`${styles.panel} ${styles.navPanel}`} data-testid="hud-panel-nav">
           <SceneNav route={route} projection={projection} onProjectionChange={onProjectionChange} />
+        </div>
+      )}
+      {route.scene === "district" && (
+        <div className={styles.panel} data-testid="hud-panel-district">
+          <DistrictPanel regionId={route.regionId} />
         </div>
       )}
       {route.scene === "hall" && (

@@ -19,6 +19,7 @@ import { CameraRig } from "./cameraRig.js";
 import { createEmitter, type Emitter, type ScreenSelectEvent } from "./inputEvents.js";
 import { SceneController } from "./sceneController.js";
 import type { SceneModuleFactories } from "./sceneModule.js";
+import { navigateToScene } from "./routes.js";
 import { SceneTransition } from "./transition.js";
 import { sceneRouteKey, type Projection, type SceneRoute } from "./types.js";
 
@@ -39,6 +40,8 @@ export interface EngineOptions<TModel> {
   /** Benchmark mode: free-orbit the camera at this many degrees per second and keep rendering. */
   orbitDegPerSec?: number;
   onError?: (error: unknown) => void;
+  /** How scenes navigate (default: write the hash route). */
+  navigate?: (route: SceneRoute) => void;
 }
 
 const DEFAULT_VIEW = { yawIndex: 0, zoom: 1 } as const;
@@ -70,6 +73,9 @@ export class Engine<TModel = unknown> {
       factories: options.factories,
       assets: options.assets,
       invalidate: options.invalidate,
+      select: this.select,
+      getCamera: () => this.rig.camera,
+      navigate: options.navigate ?? ((route) => navigateToScene(route)),
     });
     this.input = new CameraInput(options.domElement, this.rig, {
       isEnabled: () => !this.transition.isActive && !this.disposed,

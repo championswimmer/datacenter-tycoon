@@ -558,6 +558,8 @@ function stableMap<K, V>(previous: ReadonlyMap<K, V> | undefined, entries: reado
 
 export function createEmptyRenderModel(): RenderModel {
   return {
+    seed: 0,
+    game: { speed: 0, paused: true },
     tick: 0,
     subtick: 0,
     regions: new Map(),
@@ -649,6 +651,8 @@ export function projectRenderModel(state: GameState, prev?: RenderModel): Render
       : { racks: rackOverlays, datacenters: datacenterOverlays, regions: regionOverlays };
 
   return {
+    seed: state.seed,
+    game: { speed: state.game.speed, paused: state.game.paused },
     tick: state.tick,
     subtick: state.subtick,
     regions,
