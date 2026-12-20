@@ -37,11 +37,13 @@ interface TopBarProps {
   speed: Speed;
   onSpeedChange: Dispatch<SetStateAction<Speed>>;
   onOpenTutorial?: () => void;
+  /** Small pill link to the other client (2D ⇄ 3D share one origin and one save store). Omitted: no link (the 3D client has its own). */
+  alternateClient?: { label: string; href: string; title: string; testId?: string };
 }
 
 const SPEED_LABELS: Record<Speed, string> = { 0: "⏸", 1: "▶", 2: "▶▶", 3: "▶▶▶" };
 
-export function TopBar({ speed, onSpeedChange, onOpenTutorial }: TopBarProps) {
+export function TopBar({ speed, onSpeedChange, onOpenTutorial, alternateClient }: TopBarProps) {
   const fraction = useTickFraction();
   const dispatch = useGameDispatch();
   const playerName = useSelector(selectPlayerName);
@@ -159,6 +161,18 @@ export function TopBar({ speed, onSpeedChange, onOpenTutorial }: TopBarProps) {
         </div>
 
         <div className={styles.right}>
+          {alternateClient && (
+            <a
+              className={styles.clientLink}
+              href={alternateClient.href}
+              title={alternateClient.title}
+              aria-label={alternateClient.title}
+              data-testid={alternateClient.testId ?? "alternate-client-link"}
+            >
+              {alternateClient.label}
+            </a>
+          )}
+
           <button
             className={styles.helpBtn}
             onClick={() => setShowAudioModal(true)}

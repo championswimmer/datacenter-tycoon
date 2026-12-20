@@ -61,10 +61,10 @@
 .footer {
   flex-shrink: 0;
   padding: var(--space-3) var(--space-4) max(var(--space-4), var(--safe-area-bottom));
-  border-top: 1px solid rgba(94, 240, 255, 0.18);
+  border-top: 1px solid var(--log-footer-border, rgba(94, 240, 255, 0.18));
   background:
-    linear-gradient(180deg, rgba(10, 14, 22, 0.85), rgba(5, 7, 11, 0.96)),
-    radial-gradient(circle at 50% 0%, rgba(94, 240, 255, 0.12), transparent 62%);
+    linear-gradient(180deg, var(--log-footer-from, rgba(10, 14, 22, 0.85)), var(--log-footer-to, rgba(5, 7, 11, 0.96))),
+    radial-gradient(circle at 50% 0%, var(--log-footer-glow, rgba(94, 240, 255, 0.12)), transparent 62%);
 }
 
 .sourceLink {
@@ -76,8 +76,8 @@
   min-height: var(--touch-target-min);
   padding: var(--space-2) var(--space-3);
   border-radius: var(--radius-sm);
-  border: 1px solid rgba(94, 240, 255, 0.35);
-  background: rgba(10, 14, 22, 0.82);
+  border: 1px solid var(--log-link-border, rgba(94, 240, 255, 0.35));
+  background: var(--log-link-bg, rgba(10, 14, 22, 0.82));
   color: var(--neon-cyan);
   text-decoration: none;
   font-family: var(--font-mono);
@@ -92,9 +92,9 @@
 
 .sourceLink:hover,
 .sourceLink:focus-visible {
-  color: #ffffff;
+  color: var(--log-link-hover-fg, #ffffff);
   border-color: var(--neon-cyan);
-  background: rgba(12, 18, 28, 0.96);
+  background: var(--log-link-hover-bg, rgba(12, 18, 28, 0.96));
   transform: translateY(-1px);
   box-shadow: var(--glow-sm-cyan), 0 0 26px rgba(94, 240, 255, 0.18);
 }
