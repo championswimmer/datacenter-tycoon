@@ -25,7 +25,13 @@ import {
   rackId,
   removeRack,
 } from "../testing/gameStates.js";
-import { createEmptyRenderModel, datacenterTier, projectRenderModel, rackOverlayValues } from "./renderModel.js";
+import {
+  alignActivities,
+  createEmptyRenderModel,
+  datacenterTier,
+  projectRenderModel,
+  rackOverlayValues,
+} from "./renderModel.js";
 
 function sorted<T>(map: ReadonlyMap<string, T>): [string, T][] {
   return [...map.entries()].sort(([a], [b]) => a.localeCompare(b));
@@ -414,6 +420,44 @@ describe("projectRenderModel — memoisation on shared structure", () => {
     const rack = [...second.racks.values()][0]!;
     expect(rack.ageMonths).toBe(1);
     expect(second).toEqual(projectRenderModel(next));
+  });
+});
+
+describe("projectRenderModel — robustness to an unrelated prev", () => {
+  it("yields identical values and a consistent flat index when prev is stale or from another game", () => {
+    const state = createPopulatedGame({ datacenters: 2, racksEach: 6 });
+    const stale = projectRenderModel(state);
+    const newer = projectRenderModel(reduce(state, { type: "Subtick" }), stale); // overwrites memo bookkeeping
+    expect(newer.tick).toBe(stale.tick);
+    const added = placeRack(state, dcId("dc-0"), "M0", "late-rack").state;
+    const fromStale = projectRenderModel(added, stale);
+    expect(fromStale).toEqual(projectRenderModel(added));
+    for (const [id, rack] of fromStale.racks) {
+      expect(fromStale.racksByDatacenter.get(rack.datacenterId)!.some((entry) => entry === rack)).toBe(true);
+      expect(fromStale.overlays.racks.get(id)).toBe(rackOverlayValues(rack));
+    }
+
+    const otherGame = projectRenderModel(createPopulatedGame({ datacenters: 2, racksEach: 3, specIds: ["G0"] }));
+    expect(projectRenderModel(added, otherGame)).toEqual(projectRenderModel(added));
+  });
+
+  it("aligns rack activity views to placements even if the allocation reorders them", () => {
+    const state = createPopulatedGame({ datacenters: 1, racksEach: 4 });
+    const placements = state.datacenters[0]!.placements;
+    const model = projectRenderModel(state);
+    const views = placements.map((placement) => ({
+      placementId: placement.id,
+      specId: placement.specId,
+      kind: placement.kind,
+      status: model.racks.get(placement.id)!.status,
+      reservedPowerKw: 1,
+      billedPowerKw: 1,
+    }));
+    expect(alignActivities(placements, views)).toBe(views);
+    const shuffled = [...views].reverse();
+    expect(alignActivities(placements, shuffled).map((view) => view.placementId)).toEqual(
+      placements.map((placement) => placement.id),
+    );
   });
 });
 
