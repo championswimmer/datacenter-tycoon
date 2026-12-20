@@ -13,6 +13,10 @@ export interface SceneContext {
   readonly assets: AssetLoader;
   /** Request a rendered frame (state change or animation). */
   invalidate(): void;
+  /** The latest model the host holds (before the first `update`), so `mount` can size itself to its datacenter. */
+  getModel?(): unknown;
+  /** Ask the host to call `update` again on the next frame even though no model changed (e.g. animations resuming). */
+  wake?(): void;
 }
 
 export interface SceneModule<TModel = unknown> {
