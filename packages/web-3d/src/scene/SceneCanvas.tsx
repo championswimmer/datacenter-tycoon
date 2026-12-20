@@ -11,6 +11,7 @@ import { useRenderModel } from "../model/useRenderModel.js";
 import { setActiveEngine } from "../interaction/engineRegistry.js";
 import { InteractionHost } from "../interaction/InteractionHost.js";
 import { LabelsHost } from "../labels/LabelsHost.js";
+import { Audio3dHost } from "../audio/Audio3dHost.js";
 import {
   applyRendererSettings,
   createRenderer,
@@ -159,6 +160,7 @@ export default function SceneCanvas({ route, projection, bench = false, showFps 
         </Canvas>
       )}
       <LabelsHost model={model} />
+      <Audio3dHost model={model} />
       <div ref={fadeRef} className={styles.fade} aria-hidden="true" data-testid="scene-fade" />
       {assets && <LoadingOverlay assets={assets} />}
       {showFps && <output className={styles.fps}>{fps}</output>}
