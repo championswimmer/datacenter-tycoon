@@ -124,7 +124,7 @@ export function Hud({ route = { scene: "world" }, projection = "perspective", on
         </div>
       )}
       {showTutorial && (
-        <div className={styles.panel}>
+        <div className={`${styles.panel} ${styles.tutorialHost}`}>
           <TutorialModal steps={TUTORIAL_3D_STEPS} onClose={() => setShowTutorial(false)} />
         </div>
       )}
