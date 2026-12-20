@@ -4,6 +4,7 @@ import { selectAllDatacenters } from "../../store/selectors.js";
 import { useRoute, navigate, navigateToDc, navigateToFinances, navigateToMap } from "../../router/hashRouter.js";
 import type { Speed } from "../../store/tickDriver.js";
 import { hasSeenTutorial } from "../../store/tutorialPersist.js";
+import { usePauseWhileOpen } from "../../store/pauseWhileOpen.js";
 import { useIsPhoneViewport } from "../responsive.js";
 import { TopBar } from "../topbar/TopBar.js";
 import { playIn3dUrl } from "../../platform/clientLinks.js";
@@ -27,6 +28,8 @@ export function Shell({ shouldAutoOpenTutorial = false }: ShellProps) {
   const dispatch = useGameDispatch();
   const speed = useSelector(s => s.game.speed as Speed);
   const [showTutorial, setShowTutorial] = useState(false);
+  // The sim waits while the tutorial is read; the previous speed returns when it closes.
+  usePauseWhileOpen(showTutorial);
   const [activeMobileDrawer, setActiveMobileDrawer] = useState<MobileDrawer>("none");
   const isPhoneViewport = useIsPhoneViewport();
   const datacenterTriggerRef = useRef<HTMLButtonElement>(null);

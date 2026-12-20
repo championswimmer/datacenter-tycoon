@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type SetStateAction } from "r
 import { useGameDispatch, useSelector, useTickDriver } from "@datacenter-tycoon/web/store/storeContext";
 import type { Speed } from "@datacenter-tycoon/web/store/tickDriver";
 import { hasSeenTutorial } from "@datacenter-tycoon/web/store/tutorialPersist";
+import { usePauseWhileOpen } from "@datacenter-tycoon/web/store/pauseWhileOpen";
 import { TopBar } from "@datacenter-tycoon/web/ui/topbar/TopBar";
 import { TutorialModal } from "@datacenter-tycoon/web/ui/help/TutorialModal";
 import { useIsPhoneViewport } from "@datacenter-tycoon/web/ui/responsive";
@@ -42,6 +43,8 @@ export function Hud({ route = { scene: "world" }, projection = "perspective", on
   const phone = useIsPhoneViewport();
   const [showTutorial, setShowTutorial] = useState(() => autoOpenTutorial && !hasSeenTutorial());
   const [panel, setPanel] = useState<HudPanel | null>(null);
+  // The sim waits while the tutorial is read; the previous speed returns when it closes.
+  usePauseWhileOpen(showTutorial);
 
   const setSpeed = useCallback(
     (value: SetStateAction<Speed>) => {

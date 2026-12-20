@@ -162,4 +162,26 @@ describe("3D tutorial (#147)", () => {
     );
     expect(screen.getByText("Moving around")).toBeTruthy();
   });
+
+  it("pauses the sim while it is open and restores the speed on close (also when opened from the ? button)", () => {
+    const { store } = renderHud();
+    act(() => store.dispatch({ type: "SetSpeed", speed: 3 }));
+    fireEvent.click(screen.getByRole("button", { name: "How to Play" }));
+    expect(store.getState().game.speed).toBe(0);
+    fireEvent.click(screen.getByRole("button", { name: /skip tutorial/i }));
+    expect(store.getState().game.speed).toBe(3);
+  });
+
+  it("starts a fresh game paused behind the auto-opened tutorial", () => {
+    const store = createGameStore(createHallState({ racks: 2 }));
+    act(() => store.dispatch({ type: "SetSpeed", speed: 1 }));
+    render(
+      <StoreProvider store={store}>
+        <Hud autoOpenTutorial />
+      </StoreProvider>,
+    );
+    expect(store.getState().game.speed).toBe(0);
+    fireEvent.click(screen.getByRole("button", { name: /skip tutorial/i }));
+    expect(store.getState().game.speed).toBe(1);
+  });
 });
