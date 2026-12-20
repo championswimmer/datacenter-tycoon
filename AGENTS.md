@@ -14,8 +14,8 @@ This is a **TypeScript monorepo** using **npm workspaces**.
 datacenter-tycoon/
 ├── packages/
 │   ├── game-logic/   # Core game logic (pure TS, framework-agnostic) — START HERE for rules/sim
-│   ├── web/          # Web frontend
-│   ├── web-3d/       # Isometric 3D web client (three.js + React Three Fiber); render layer only, reuses web's store/dialogs
+│   ├── web/          # Web frontend (2D), deployed at the site root `/`
+│   ├── web-3d/       # Isometric 3D web client (three.js + React Three Fiber), deployed at `/3d/` on the same origin; render layer only, reuses web's store/dialogs
 │   ├── cli/          # Local daemon + one-shot commands + interactive terminal UI
 │   ├── desktop/      # Electron app (planned, not yet implemented)
 │   ├── server/       # DEPRECATED v1 API (TS, Bun + Elysia) — no longer deployed or used
@@ -23,6 +23,7 @@ datacenter-tycoon/
 ├── .agents/
 │   ├── plans/        # Numbered implementation plans
 │   └── skills/       # Project-local agent skills (SKILL.md format)
+├── scripts/          # Repo scripts (dev-online, assemble-pages: builds the 2D + 3D GitHub Pages site)
 ├── AGENTS.md         # (this file)
 └── package.json      # Workspace root
 ```

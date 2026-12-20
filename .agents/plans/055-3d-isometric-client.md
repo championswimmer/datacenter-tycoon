@@ -32,7 +32,7 @@ owner: web-3d
 - [x] **Phase 3 — Sim → scene bridge: RenderModel, SceneSync, interpolation** ([#97](https://github.com/championswimmer/datacenter-tycoon/issues/97))
   - [x] #98 `RenderModel`: pure projection from `GameState` to render data
   - [x] #99 `SceneSync`: `InstancedMesh` slot allocator keyed by entity id
-  - [x] #100 Leak guard (counting approach; real `renderer.info` check pending #158): no geometry or material growth across 1k ticks
+  - [x] #100 Leak guard (counting approach; the true `renderer.info` check landed with #156): no geometry or material growth across 1k ticks
   - [x] #101 Cosmetic interpolation with `tickFraction`
   - [x] #102 Benchmark `tick()` at 1k / 5k / 10k racks and decide on a Web Worker
 - [x] **Phase 4 — Procedural geometry and asset pipeline** ([#103](https://github.com/championswimmer/datacenter-tycoon/issues/103))
@@ -87,14 +87,14 @@ owner: web-3d
   - [x] #152 Day and night cycle tied to the game calendar (cosmetic day = 120 game days, season from `tickToGameDate`, held while paused, switchable, night is a bright blue hour). Street lights do not exist in the district yet; the glow uniform is ready for them.
   - [x] #153 Quality tiers with `PerformanceMonitor` (DPR ladder first, then tier steps, idle-frame guard, oscillation ceiling) and a settings UI (gear, bottom-left). *Needs real-device verification:* phone auto-stepping behaviour.
   - [x] #154 Sunny UI theme (`theme/sunny.css`, `.web3d-theme`, Fredoka + Nunito OFL via `@fontsource-variable`, AA contrast audited by `sunny.test.ts`, 44 px targets). *Needs real-device verification:* contrast on real screens. Follow-up: tokenise the shared `StartScreen`'s hard-coded dark scrims (kept dark meanwhile via `.web3d-dark`).
-- [ ] **Phase 10 — Performance, testing and release** ([#155](https://github.com/championswimmer/datacenter-tycoon/issues/155))
-  - [ ] #156 Perf budget script: draw calls, triangles and memory at 1k / 5k racks
-  - [ ] #157 Bundle and download budget: lazy 3D chunk, assets under 8 MB initial
-  - [ ] #158 Playwright visual regression with a fixed seed and camera
-  - [ ] #159 Real-device test matrix
-  - [ ] #160 Accessibility: keyboard selection fallback and reduced motion
-  - [ ] #161 Deploy the 3D client and decide the 2D ↔ 3D entry
-  - [ ] #162 Docs: package `AGENTS.md`, README and root layout updates
+- [~] **Phase 10 — Performance, testing and release** ([#155](https://github.com/championswimmer/datacenter-tycoon/issues/155))
+  - [x] #156 Perf budget script: draw calls, triangles and memory at 1k / 5k racks
+  - [x] #157 Bundle and download budget: lazy 3D chunk, assets under 8 MB initial
+  - [x] #158 Playwright visual regression with a fixed seed and camera
+  - [ ] #159 Real-device test matrix — table and manual script written; every cell *pending real-device verification*
+  - [x] #160 Accessibility: keyboard selection fallback and reduced motion
+  - [x] #161 Deploy the 3D client and decide the 2D ↔ 3D entry
+  - [x] #162 Docs: package `AGENTS.md`, README and root layout updates
 
 ## Overview
 
@@ -279,7 +279,7 @@ most 20 draw calls; no geometry/texture growth across 1k ticks; the Worker decis
   warm-up, no tracked resource is live-but-unreachable, and no shared resource is created after warm-up. Mutation-checked
   (not disposing the old mesh on growth, or creating a geometry per class, fails the test).
 - Real headless GL is not available in the CI Node job, so `renderer.info.memory` is **not** asserted here; the Playwright
-  job (#158) will add the true `renderer.info.memory.geometries/textures` check.
+  job (#156) added the true `renderer.info.memory.geometries/textures` check.
 
 ### Step 3.4 — #101 Cosmetic interpolation (done)
 
@@ -481,10 +481,96 @@ Steps are issues #149–#154. Acceptance: full post chain < 4 ms on desktop; pho
 
 Steps are issues #156–#162. Acceptance: perf and bundle budgets enforced in CI, stable Playwright screenshots, the 3D client is live with the 2D client still reachable, saves load in both.
 
+### #156 Perf budgets (`scripts/perf-budgets.ts`, CI job `web3d-perf`)
+
+`npm run perf:budgets -w @datacenter-tycoon/web-3d` builds nothing itself (run `build:logic` + `build:web3d` first), serves `vite preview`, drives headless
+Chromium (SwiftShader) through Playwright and reads `gl.info` from the `?debug=1` probe (`window.__web3dProbe.measureFrame()`: draw calls and triangles for exactly one frame).
+Fixtures: 1,000 and 5,000 racks (199 racks per hall — the largest hall with free slots — spread over many halls) from `e2e/support/fixtures.ts`.
+
+| Budget | Desktop (high / medium) | Low tier (`?quality=low`) |
+|---|---|---|
+| Draw calls per frame | ≤ 300 | ≤ 150 |
+| Triangles per frame | ≤ 2 M | ≤ 400 k |
+
+Measured 2026-12-20 (all pass): world 62–72 calls / 140–154 k tris; district high 504 k / 565 k tris at 1k / 5k racks; hall ≈ 97 k tris; low-tier district 300 k / 358 k tris
+(the low tier stops forest, road and city-building meshes from casting shadows, which halves the shadow pass; `LOW_TIER_NO_CAST_GROUPS`).
+Leak check: 5 round trips district → hall → world at medium; geometries, textures and programs in `renderer.info` must not grow after the first (warm-up) trip. Passes.
+The script retries a failed scene once, writes `$GITHUB_STEP_SUMMARY` and takes ~100 s.
+
+### #157 Download budget (`scripts/bundle-budgets.mjs`, runs in the CI `test` job)
+
+three.js, R3F, drei, the post chain and the scenes are lazy (`SceneCanvas` chunk); the HUD and start screen no longer import them (three-free modules: `engine/dpr.ts`, `scenes/hall/hallOverlayLegend.ts`,
+`render/paletteData.ts`; `entryGraph.test.ts` guards the static import graph). Stable `manualChunks`: `vendor-react` (react, react-dom, scheduler, vite preload helper), `vendor-three`, `vendor-postprocessing`.
+
+| Metric (gzip for text) | Measured | Budget |
+|---|---|---|
+| Initial download (hard, issue) | 826 kB | **8 MB** |
+| Initial download (regression: measured + ~15 %) | 826 kB | 940 kB |
+| Initial JS | 158 kB | 175 kB |
+| Everything in `dist` (incl. `world.glb`, Basis transcoder) | 1.80 MB | 2.075 MB |
+| Largest lazy JS chunk | 290 kB | 335 kB |
+
+Entry JS dropped from 1,284 kB raw to 289 kB. Per-scene asset streaming already exists (`AssetLoader.preload(sceneId, urls)`; the world loads `world.glb` on entry);
+all three scenes share the one lazy canvas chunk rather than three chunks, since they share the engine and palette material.
+
+### #158 Visual regression (`e2e/visual/scenes.spec.ts`, CI job `web3d-visual`)
+
+One fixed game (`e2e/support/showcase.ts`: seed 4242, garage + warehouse + hyperscale in us_east, 4 / 26 / 60 racks, paused so the cosmetic clock is frozen),
+viewport 1280×800, DSF 1, `?quality=medium&tod=0.5`, `reducedMotion: reduce`. Shots: world, district, hall, hall overlays power / thermal / network / health.
+`maxDiffPixelRatio 0.015`, `threshold 0.2`. Baselines are generated in `mcr.microsoft.com/playwright:v1.66.1-jammy` (`npm run test:visual:docker`) and CI runs the same image
+(a guard step fails if the installed Playwright version differs from the image tag). A deliberate change (grass swatch recoloured) failed all scene shots at ~22 % of pixels, then was reverted.
+When Playwright is upgraded, bump the image tag in `scripts/visual-docker.sh` and `pr-tests.yml` and regenerate the baselines in the same change.
+
+### #159 Real-device test matrix
+
+**Status: pending — needs real-device verification.** Nothing below can be run headless (SwiftShader is a CPU rasteriser; touch/audio/context loss/contrast need hardware).
+The automatable parts of these checks run in CI instead: touch is emulated in `e2e/phone.e2e.mjs`, context loss is unit-tested (`contextLoss.test.ts`), contrast is audited by `theme/sunny.test.ts`.
+The step-by-step script is in [`packages/web-3d/e2e/README.md`](../../packages/web-3d/e2e/README.md#real-device-test-script-manual-15-minutes-per-device). Fill in a row per device (status → `pass` / `fail #issue`, date, tester, fps numbers).
+
+| Device | Browser | fps (world / district / hall) | Touch | Context loss | Contrast | Audio |
+|---|---|---|---|---|---|---|
+| iPhone, recent (iOS 17+) | Safari | pending | pending | pending | pending | pending |
+| iPhone, older (3+ years) | Safari | pending | pending | pending | pending | pending |
+| iPad | Safari | pending | pending | pending | pending | pending |
+| Android, mid-range (2–3 years old) | Chrome | pending | pending | pending | pending | pending |
+| Android, low-end (≤ 3 GB RAM) | Chrome | pending | pending | pending | pending | pending |
+| Laptop, integrated GPU | Chrome | pending | n/a | pending | pending | pending |
+| Laptop, integrated GPU | Firefox | pending | n/a | pending | pending | pending |
+| Mac | Safari | pending | n/a (trackpad) | pending | pending | pending |
+| Desktop, discrete GPU, high-DPI | Chrome | pending | n/a | pending | pending | pending |
+
+Pass criteria are in the script (fps ≥ 50 world/district on high-end, ≥ 30 on low-end phones; hall ≥ 30 fps at 1k+ racks; scene recovers after context loss; text readable; audio unlocks on first tap and mute works).
+
+### #160 Accessibility
+
+- **Selection list** (`src/hud/selection/`): a toggle button "Selection list" (shortcut `L`) opens a focusable listbox of whatever the current scene lets you pick: regions (world), datacenters + "Build a datacenter here" (district), every rack slot row-major (hall).
+  Arrow keys / Home / End / PageUp / PageDown move a cursor (shown in 3D as hover), Enter or Space selects through the same `routePick` the pointer uses (so placement opens the rack picker, a rack opens the inspector, a region/DC navigates), Escape backs out one level.
+  An `aria-live` region announces what happened; selection made with the pointer is reflected in the list.
+- **Keyboard-only build loop** is tested twice: jsdom (`SelectionList.test.tsx`) and headless Chromium (`e2e/a11y/keyboard.spec.ts`: start screen → regions → build lot → build DC → hall → place racks → inspect → contracts → accept).
+- **`prefers-reduced-motion`** (`engine/motionPrefs.ts`): camera moves snap (no easing), scene transitions become a 160 ms fade with no dolly, the cosmetic clock freezes (LED blink, traffic, workers, steam), new racks appear without the drop-in, tilt-shift is off and the sun stays put (look epic), CSS animations/transitions collapse. Unit-tested in each module.
+- Needs real-device verification: screen readers (VoiceOver, TalkBack) with the selection list.
+
+### #161 Deploy at `/3d/` on the same origin
+
+- Production URL space: 2D at `https://dctycoon.arnav.tech/`, 3D at `/3d/` (same GitHub Pages site, so one `localStorage`). Vite `base` for web-3d is `/3d/` for `build` and `preview`, `/` for dev (`WEB3D_BASE` overrides). 3D routing is hash-based, so no SPA fallback is needed.
+- `scripts/assemble-pages.sh` (used by `deploy-web.yml` and the PR `test` job): builds game-logic, web, web-3d, copies `web-3d/dist` → `web/dist/3d`, runs `check-pages-layout.mjs` (static server, no rewrites: both index pages, every referenced asset, css `url()` fonts, `world.glb`, KTX2 transcoder js+wasm under `/3d/assets`, same API origin in both bundles, link targets).
+- GitHub Pages cannot set headers: every JS/CSS/font/image filename is content-hashed; `index.html` is the only unhashed entry and Pages serves it with a short cache.
+- **Same API.** Both builds resolve the API base URL through the same module (`packages/web/src/online/config.ts`: `VITE_API_BASE_URL`, else dev localhost, else the `BACKEND_API_URL` constant) and the deploy builds both with the same environment, so both talk to server-go. The check script asserts both bundles embed the same API origin.
+- **Same identity and saves.** The 3D app uses `useAppSession` and the persistence modules from `@datacenter-tycoon/web`, so the keys are identical (`datacenter-tycoon:save-v1:<gameId>`, `datacenter-tycoon:save-index`, `datacenter-tycoon:player-identity-v1`, `datacenter-tycoon:tutorial-v1`; verified-run state is stored inside the save). 3D-only prefs use `dctycoon.web3d.*`. `src/session/saveCompat.test.tsx` covers 2D → 3D and 3D → 2D, and guards the e2e seeding helper against drift.
+- **CORS:** no change. The browser `Origin` is the scheme + host only (`https://dctycoon.arnav.tech`), identical for `/` and `/3d/`, so the existing server-go `CORS_ALLOWED_ORIGINS` entry already covers it. (Local dev still needs `http://localhost:5174` in the list.)
+- Links: "Play in 3D" on the 2D start screen (`StartScreen` takes an optional `alternateClient` prop; the 3D app passes "2D version" to the same component) and "2D view" in the 3D display settings. `platform/clientLinks.ts` resolves them from `BASE_URL` (dev servers link to each other).
+- `.railway/railway.ts` has no 3D service (it was retired in `388d132`), so nothing to remove.
+- Known quirk (not changed here): in `useHashPanels` (`hud/hudPanels.ts`) jumping from a freshly loaded `#/world` straight to `#/dc/<id>` is reverted to `#/world`; navigating world → district → hall works. Specs go through the district.
+
+### #162 Docs
+
+`packages/web-3d/AGENTS.md` (architecture, scenes, asset pipeline and licences, perf budgets, accessibility, tests, how to add a procedural prop), `packages/web-3d/README.md`, root `README.md` and `AGENTS.md`, `packages/web/AGENTS.md` (exports note).
+
 ## Open items needing real devices
 
 - #87 phone fps (mid-range Android + iPhone) — **needs real-device verification**.
-- #159 real-device matrix — **needs real-device verification**.
+- #159 real-device matrix — **needs real-device verification** (table in Phase 10, script in `packages/web-3d/e2e/README.md`).
+- #160 screen readers (VoiceOver / TalkBack) with the selection list — **needs real-device verification**.
 - #90 iOS context-loss recovery, #93 touch gesture feel (twist threshold ~50°), #96 transition smoothness on phones — **need real-device verification**.
 
 ## Spike results (#87)

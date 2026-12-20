@@ -1,14 +1,63 @@
-# Headless-Chrome end-to-end scripts (manual)
+# End-to-end checks for the 3D client
 
-Not part of `npm test`: they need a browser with WebGL (SwiftShader is fine) and `playwright-core`.
+Everything here needs a browser with WebGL. CI and local runs use headless Chromium with SwiftShader (software GL), so
+the numbers it produces say nothing about real GPUs: see "Real-device test script" below for what a person has to check.
+
+## Automated (Playwright, `@playwright/test`)
+
+| What | Command | Where |
+|---|---|---|
+| Visual regression: one screenshot per scene (world, district, hall) and per hall overlay | `npm run test:visual -w @datacenter-tycoon/web-3d` | `visual/scenes.spec.ts`, baselines in `visual/__screenshots__/` |
+| Same, in the official Playwright Docker image (the baseline platform; use this to create/update baselines) | `npm run test:visual:docker -w @datacenter-tycoon/web-3d [-- --update-snapshots]` | `scripts/visual-docker.sh` |
+| Keyboard-only full build loop (start screen → build DC → place racks → inspect → accept contract) | `npx playwright test a11y` (from `packages/web-3d`) | `a11y/keyboard.spec.ts` |
+| Perf budgets (draw calls, triangles, leak check) per scene and quality tier at 1k / 5k racks | `npm run perf:budgets -w @datacenter-tycoon/web-3d` | `scripts/perf-budgets.ts` |
+| Download budgets | `npm run bundle:budgets -w @datacenter-tycoon/web-3d` (after a build) | `scripts/bundle-budgets.mjs` |
+| Assembled Pages site (`/` + `/3d/`) | `bash scripts/assemble-pages.sh` (repo root) | `scripts/check-pages-layout.mjs` |
+
+Build first (`npm run build:logic && npm run build:web3d`): the specs run against `vite preview` on port 4174, under the
+production base `/3d/`. Baselines are only valid when generated in Docker (fonts and rasteriser differ per platform); a
+local non-Docker run is fine for debugging but will not match them. Updating a baseline is a deliberate act: say why in the
+commit message. The world shot uses the scene's default camera, so a deliberate change to world framing needs a new world baseline.
+
+`support/` holds the shared plumbing: `fixtures.ts` (1k/5k rack games), `showcase.ts` (the fixed-seed game for screenshots),
+`saves.ts` (seeds `localStorage` exactly as `persist.ts` writes it), `browser.ts` (launch, open a saved game, wait for a settled scene).
+Specs read `window.__web3d` / `window.__web3dInteraction` / `window.__web3dProbe`, which exist only with `?debug=1`.
+
+## Legacy manual scripts
+
+`build-loop.e2e.mjs`, `move-and-labels.e2e.mjs` and `phone.e2e.mjs` are older standalone Playwright-core scripts (not part of CI):
 
 ```bash
 npm run build -w @datacenter-tycoon/web-3d && npx vite preview --port 4173 &
-PLAYWRIGHT_PKG=/path/to/a/package.json-that-has-playwright-core CHROME_PATH=/path/to/chrome \
+PLAYWRIGHT_PKG=/path/to/package.json-with-playwright-core CHROME_PATH=/path/to/chrome \
   E2E_OUT=/tmp/shots node e2e/build-loop.e2e.mjs        # new game → build DC → hall → place racks → accept a contract
 node e2e/move-and-labels.e2e.mjs                         # two DCs, labels vs HUD, "Move on map" → MoveRackModal
 node e2e/phone.e2e.mjs                                   # 390×844 touch: bottom sheets, tap-to-place, inspector
 ```
 
-They read `window.__web3d` / `window.__web3dInteraction`, which exist only with `?debug=1`.
-Screenshots land in `$E2E_OUT/web3d-*`.
+## Real-device test script (manual, ~15 minutes per device)
+
+The matrix of devices and the results live in the plan: `.agents/plans/055-3d-isometric-client.md` → "Real-device test
+matrix (#159)". Record results there (status, date, tester, notes, fps numbers), one row per device.
+
+Setup: open `https://dctycoon.arnav.tech/3d/` (or a LAN preview: `npm run build:web3d && npx vite preview --host`, open
+`http://<lan-ip>:4174/3d/`). Start a game and build one datacenter with ~20 racks, or load a save with a big fleet.
+Append `?stats=1` to see fps / frame time; `?quality=low|medium|high` pins a tier (otherwise auto).
+
+1. **fps** — Open the world, the district and the hall in turn. Orbit (drag / Q-E) and zoom for 20 s in each. Note the fps
+   readout and the tier auto settled on (Display settings, gear, bottom-left). Pass: world and district ≥ 50 fps on high-end
+   and ≥ 30 fps on low-end phones, hall ≥ 30 fps with 1,000+ racks (a save with that many can be generated with the perf fixture).
+2. **touch** — (phones/tablets) one-finger pan, pinch zoom, two-finger twist (should snap 90°), tap a region / lot / rack to
+   select, tap an empty slot to open the rack picker and place a rack, open the inspector and move a rack. No page scroll or
+   browser zoom while gesturing; bottom sheets do not hide the primary action.
+3. **context loss** — On mobile, switch to another app for ~30 s and back (and lock/unlock the screen). The scene must come
+   back (it may flash); if not, the game must offer a Reload prompt and the save must still load. On desktop, run
+   `window.__web3d.gl.getContext().getExtension("WEBGL_lose_context").loseContext()` in the console with `?debug=1`.
+4. **contrast** — In daylight/outdoors on a phone and on a laptop at 50 % brightness: read HUD text, in-world labels, overlay
+   legends and the settings panel; day and night (`?tod=0.9`). Everything readable without squinting; note anything that is not.
+5. **audio** — First tap unlocks audio; build and failure chimes play, the datacenter hum rises as you zoom in, mute
+   (TopBar speaker) silences everything, and nothing plays before the first interaction.
+6. **accessibility spot checks** — Keyboard: `L` opens the selection list, arrows move, Enter selects/places. Turn on the OS
+   "reduce motion" setting: camera moves snap, racks appear without the drop-in, the sun stops, no tilt-shift.
+
+File a GitHub issue per failure and link it from the matrix row.

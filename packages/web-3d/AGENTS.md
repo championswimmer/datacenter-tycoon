@@ -37,8 +37,9 @@ management dialogs from `@datacenter-tycoon/web` through that package's `exports
   config handles the source (including CSS modules) like its own.
 - The dependency direction is `web-3d → web → game-logic` (and `web-3d → game-logic`). `web` must never import
   `web-3d`. No circular deps.
-- The 2D ↔ 3D entry point (default vs. start-screen choice, shared saves) is decided late in #161; saves stay
-  compatible in both directions because both clients use the same persistence module.
+- The 2D ↔ 3D entry point was decided in #161: 3D ships on the **same origin under `/3d/`**, 2D stays at `/`, each links to the
+  other (see "Deploy"). Saves and identity stay compatible in both directions because both clients use the same
+  persistence modules and `useAppSession`.
 - Both clients are React 19 (R3F v9 / drei v10 require it).
 
 ## Rules
@@ -83,6 +84,13 @@ npm run build:web3d      # tsc --noEmit && vite build → packages/web-3d/dist
 npm run test:web3d       # vitest run
 npm run typecheck -w @datacenter-tycoon/web-3d
 npm run bench:tick -w @datacenter-tycoon/web-3d   # sim + RenderModel + SceneSync cost at 1k/5k/10k racks (needs build:logic)
+
+# release checks (need `npm run build:logic` and `npm run build:web3d` first; Chromium via `npx playwright install chromium`)
+npm run perf:budgets -w @datacenter-tycoon/web-3d      # draw calls / triangles / leak check, all scenes and tiers (~100 s)
+npm run bundle:budgets -w @datacenter-tycoon/web-3d    # download budgets from dist/
+npm run test:visual:docker -w @datacenter-tycoon/web-3d [-- --update-snapshots]   # screenshot regression in the Playwright image
+npx playwright test a11y                                # keyboard-only build loop (from packages/web-3d)
+bash scripts/assemble-pages.sh                          # (repo root) build 2D + 3D, assemble web/dist/3d, verify the layout
 ```
 
 The local API server only allows `http://localhost:5173` by default. To use online features from the 3D dev server, run it
@@ -97,7 +105,8 @@ packages/web-3d/src/
 ├── engine/                # rendering core (#88): plain TypeScript, tested without a GPU
 │   ├── engine.ts          #   composition root: controller + camera rig + input + prefs + transition
 │   ├── sceneController.ts, sceneModule.ts, disposal.ts   # scene modules + disposal lifecycle (#89)
-│   ├── scenes/            #   placeholder world/district/hall modules (replaced by later epics), `?bench=1` scene
+│   ├── scenes/            #   placeholder scene modules + `?bench=1` scene (the real scenes live in src/scenes/*)
+│   ├── motionPrefs.ts     #   `prefers-reduced-motion` in one place (#160)
 │   ├── rendererFactory.ts, contextLoss.ts, adaptiveDpr.ts # the only WebGLRenderer construction (#90)
 │   ├── cameraMath.ts, cameraRig.ts                         # damped near-isometric camera, bounds, 90° yaw (#91)
 │   ├── desktopControls.ts, touchGestures.ts, touchControls.ts, cameraInput.ts, inputEvents.ts  # input (#92, #93)
@@ -105,6 +114,7 @@ packages/web-3d/src/
 │   ├── assetLoader.ts     #   GLTF + Meshopt + KTX2, cache, byte progress, per-scene disposal (#95)
 │   ├── routes.ts, transition.ts                            # hash routes, dolly + fade (#96)
 │   └── SceneHost.tsx, LoadingOverlay.tsx                   # the thin React layer
+├── scenes/world/          # world map scene (#123): `world.glb` land, region dioramas, pins, overlays, `worldUiStore`
 ├── scenes/district/       # city district scene (#129): generator, campus lots, links, traffic + steam; HUD panel in hud/district/
 ├── scenes/hall/           # datacenter hall scene (#134): layout, floor, racks, cutaway, staff, overlays
 ├── hud/                   # overlay HUD: pointer-events none container, `auto` panels (shared TopBar, dialogs, scene nav, HUD menu, `HudDialog` panels for the shared 2D pages, rack inspector, placement/move hosts, 3D tutorial steps, hall overlay switcher in `hud/hall/`)
@@ -116,7 +126,10 @@ packages/web-3d/src/
 ├── sync/                  # SceneSync: InstancedMeshSync / RackSceneSync, ResourceTracker, AnimationClock + cosmetic motion
 ├── testing/               # test-only state builders over public game-logic commands
 ├── look/                  # the look (#148): lighting rig, day/night, quality tiers, post chain, LUT, shadow-flag helper
-├── hud/settings/          # display settings (gear): quality, projection, day/night
+├── hud/settings/          # display settings (gear): quality, projection, day/night, link to the 2D client
+├── hud/selection/         # keyboard "Selection list" (#160): focusable listbox over whatever the scene lets you pick
+├── hud/world/             # world HUD: region panel, data-overlay switcher with legend, contract hints
+├── session/               # tests that pin the shared-storage contract with the 2D client (`saveCompat.test.tsx`)
 ├── theme/                 # 3D client base styles + `sunny.css` token overrides (#154)
 └── test-setup.ts
 ```
@@ -245,3 +258,98 @@ import { TopBar } from "@datacenter-tycoon/web/ui/topbar/TopBar";
 
 The full list of exports is the `exports` map in `packages/web/package.json`. Add to it (not a relative import) when the 3D
 client needs another shared module.
+
+## Scenes at a glance
+
+| Route | Scene | Module | What is in it |
+|---|---|---|---|
+| `#/world` | World map | `scenes/world/worldScene.ts` | Low-poly land from `public/models/world.glb`, one diorama per catalog region, pins and datacenter markers, data overlays (power cost, wages, tax, remaining pools), selection rings, region labels |
+| `#/region/<id>` | City district | `scenes/district/districtScene.ts` | Seeded city + campus lots per region, owned datacenters as shells with attachments, infrastructure links, traffic, steam |
+| `#/dc/<id>` | Datacenter hall | `scenes/hall/hallScene.ts` | Cut-away hall, racks as instanced meshes (SceneSync), staff, equipment, health/power/thermal/network overlays |
+
+All scenes are `SceneModule`s registered in `engine/scenes/defaultScenes.ts`. They read **only** the `RenderModel`
+(`model/`, a pure projection of `GameState`) and canonical query helpers; interaction (hover, selection, placement, move) goes through
+`interaction/` (`pick()` → `routePick`), and the HUD talks to scenes through stores (`interactionStore`, `worldUiStore`, `hallOverlayStore`).
+
+## Assets and licences
+
+- Meshes are code-generated (`src/render`) with one shared palette material; the only shipped binary assets are `public/models/world.glb`
+  (generated from public-domain Natural Earth data, drift-tested, < 300 kB) and fonts (Fredoka, Nunito: SIL OFL, `@fontsource-variable`).
+- The pipeline for any additional hand-made or third-party model, the 8 MiB asset guard (`npm run assets:check`) and the credits
+  workflow (`assets/credits.json` → `assets/LICENSES.md`) are in [`scripts/assets/README.md`](./scripts/assets/README.md). Only CC0 / public-domain
+  / permissively licensed (MIT, Apache-2.0, BSD, ISC, OFL fonts) assets and dependencies; nothing is fetched from third-party hosts at runtime.
+- Devtools used for testing (Playwright, Apache-2.0) are dev dependencies only.
+
+## Performance and release budgets (#155)
+
+| Check | Command | Budget | Enforced in |
+|---|---|---|---|
+| Render cost per scene and tier at 1k and 5k racks | `perf:budgets` | desktop (high/medium) ≤ 300 draw calls and ≤ 2 M triangles; low tier ≤ 150 calls and ≤ 400 k triangles; no `renderer.info` growth over scene round trips | CI job `web3d-perf` |
+| Download | `bundle:budgets` | initial ≤ 8 MB hard; regression budgets (measured + 15 %): initial 940 kB, initial JS 175 kB gzip, everything 2.075 MB, largest lazy chunk 335 kB; initial chunks must not contain `WebGLRenderer` | CI job `test` |
+| Looks | `test:visual:docker` | `maxDiffPixelRatio` 0.015 per screenshot | CI job `web3d-visual` (Playwright Docker image) |
+| Unit-level guards | `npm test` | `entryGraph.test.ts` (entry import graph is three-free), `assets:check`, shadow/tier tests | CI job `test` |
+
+How the pieces fit:
+
+- **Keep three.js out of the first download.** Anything the start screen, HUD or `GameScreen` imports statically must not import `three`,
+  R3F, drei or postprocessing, even transitively (a type-only import is fine). When a HUD component needs a constant that lives next
+  to three code, split a three-free data module (`engine/dpr.ts`, `scenes/hall/hallOverlayLegend.ts`, `render/paletteData.ts` are examples) and re-export
+  from the old module. `entryGraph.test.ts` prints the offending chain. `vite.config.ts` `manualChunks` pins `vendor-react` / `vendor-three` / `vendor-postprocessing`.
+- **Perf fixtures** (`e2e/support/fixtures.ts`) build 199-rack halls (the biggest hall with free expansion slots) until the rack target is reached. The probe
+  (`?debug=1`, `window.__web3dProbe.measureFrame()`) measures one frame with `renderer.info.autoReset` off. When a scene goes over budget, fix the scene
+  (instancing, shadow flags, tier gating — see `applyTierShadows` in the district scene), do not raise the budget without saying why.
+- **Visual regression.** Baselines (`e2e/visual/__screenshots__/`) are made in the pinned Playwright image (`scripts/visual-docker.sh`). A change in looks (palette,
+  lighting, layout, camera framing, HUD) fails the diff on purpose: review the images (`playwright-report/` artifact in CI), then regenerate with
+  `npm run test:visual:docker -w @datacenter-tycoon/web-3d -- --update-snapshots` and commit the PNGs with an explanation. The game is paused and the
+  clock frozen so LEDs, traffic and workers never flake. Bump the image tag in `visual-docker.sh` and `pr-tests.yml` together with `@playwright/test`.
+- **Real devices** cannot be automated; the matrix and manual script are in the plan (#159) and `e2e/README.md`.
+
+## Accessibility (#160)
+
+- **Selection list** (`src/hud/selection`): every pointer interaction has a keyboard path. `selectionItems.ts` builds the list for the current route
+  (world: regions; district: datacenters + "Build a datacenter here"; hall: every slot row-major); `SelectionList.tsx` renders it as a listbox
+  (`aria-activedescendant`, arrows / Home / End / PageUp / PageDown, Enter or Space to pick, Escape to back out, `L` to open) and picks through
+  `routePick`, so it can never drift from what a click does. A live region announces the result. New pickable thing in a scene → add an item kind there.
+- **Reduced motion:** use `prefersReducedMotion()` from `engine/motionPrefs.ts` (cached, test override `setReducedMotionOverride`) rather than reading the media query
+  yourself. Anything that eases, bobs, blinks or animates cosmetically must check it (camera rig, transitions, `AnimationClock`, rack drop-in, sun and tilt-shift already do).
+- Tests: `SelectionList.test.tsx` (jsdom build loop), `e2e/a11y/keyboard.spec.ts` (headless Chromium, no pointer).
+
+## Deploy (#161)
+
+- Production: 2D at `/`, 3D at `/3d/` of the same GitHub Pages site. `vite.config.ts` uses base `/3d/` for `build` and `preview`, `/` for `dev`
+  (override with `WEB3D_BASE`). Use `import.meta.env.BASE_URL` for any URL to a file in `public/` (the world mesh does); never a bare `/models/...`.
+- `scripts/assemble-pages.sh` (repo root) is what `deploy-web.yml` runs: build both, copy `packages/web-3d/dist` into `packages/web/dist/3d`, verify with
+  `scripts/check-pages-layout.mjs` (static server without rewrites; assets, fonts, `world.glb`, the KTX2 transcoder, same API origin, links).
+- Same origin = same `localStorage` and no CORS change (the `Origin` header has no path). Save, identity and tutorial keys belong to the shared `@datacenter-tycoon/web`
+  modules; 3D-only prefs use the `dctycoon.web3d.` prefix. Do not add a 3D-only copy of a shared key.
+- GitHub Pages cannot set headers, so every asset is content-hashed by Vite; do not reference built assets by a fixed name.
+- API URL: resolved by `packages/web/src/online/config.ts` for both clients; the deploy builds both with the same environment.
+
+## Known quirks
+
+- **Hash bridge revert:** setting `#/dc/<id>` (or `#/region/<id>`) right after a fresh load while the route is still `#/world` can be rewritten back to `#/world` by
+  `useHashPanels` (`hud/hudPanels.ts`: a bare `#/dc/<id>` is the 2D "close DC panel" action and re-syncs to the last scene route). Navigating world → district → hall, or
+  using `engine.navigate`, works; the e2e specs go through the district. Fixing it needs a decision on the 2D hash grammar, so it is only documented here.
+- `frameloop="demand"` idles look like low fps to `PerformanceMonitor`; verdicts are ignored when frames are not continuous.
+- The shared `StartScreen` is dark-themed; the 3D app wraps it in `.web3d-dark`.
+- `renderer.info` counters in headless Chromium (SwiftShader) are exact, but frame times are not representative of GPUs.
+
+## How to add a procedural prop (step by step)
+
+Example: a "water tower" for the district.
+
+1. **Write the builder** `src/render/waterTower.ts` (builders in `src/render` use camelCase file names, e.g. `solar.ts`, `powerLines.ts`; export `buildWaterTower(params)`). Build from `geo.ts` helpers (`box`, `cylinder`, `cone`, `part`,
+   `mergeParts`, `groupOf`) and colour every part with a palette swatch name (`box(w, h, d, "metal", { y })`, `part(geometry, "metalDark")`). 1 unit = 1 m, +Y up, ground at y = 0, front faces +Z. If you need a new
+   colour, **append** a swatch to `PALETTE` in `render/paletteData.ts` (never reorder: the index is the atlas cell).
+2. **Parameters, not state.** Take the effective values as plain params (size, seed). If the prop depends on game data, the caller passes values from a canonical query view.
+   Never read `dc.spec.*` infrastructure fields; no `Math.random()` (use `hash01(seed, …)` from `random.ts`).
+3. **Test it** in `src/render/waterTower.test.ts` next to the builder: vertex budget, bounding box matches the requested size, deterministic for the same seed,
+   `usesOnlyRegisteredMaterials` from `materials.ts` (`sizeOf` / `boxOf` / `fingerprint` live in `testUtils.ts`; copy a case from `props.test.ts`).
+4. **Export** it from `src/render/index.ts` and add it to `gallery.ts` (`buildGallery()` lays every builder out in labelled rows; its test checks the gallery renders).
+5. **Use it in a scene** (e.g. `scenes/district/landmarks.ts` or the campus builder): add the mesh to the scene's group, use `InstancedMesh` via `instancesFrom` if there will be many.
+   Meshes get shadow flags automatically; use `userData.look = { cast: false }` for things that should not cast (see "The look").
+6. **Mind the budgets.** Run `npm run perf:budgets -w @datacenter-tycoon/web-3d -- --fixtures=1000` and, if the look of a scene changed on purpose, regenerate the
+   visual baselines in Docker and look at the diff images before committing them.
+7. **Assets:** if the prop must be a hand-made model instead, follow [`scripts/assets/README.md`](./scripts/assets/README.md) (CC0 or permissive licence, credits entry, size guard).
+8. Update this file if you introduced a new convention.
+

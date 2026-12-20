@@ -3,6 +3,8 @@
 [![Play Game ->](https://img.shields.io/badge/Play%20Game%20-%3E-2ea44f?style=for-the-badge)](https://dctycoon.arnav.tech)
 [![Codecov](https://img.shields.io/codecov/c/github/championswimmer/datacenter-tycoon?logo=codecov)](https://codecov.io/gh/championswimmer/datacenter-tycoon)
 
+[![Play in 3D ->](https://img.shields.io/badge/Play%20in%203D%20-%3E-ffb347?style=for-the-badge)](https://dctycoon.arnav.tech/3d/)
+
 ![](./assets/images/game-banner-001.jpg)
 
 Welcome to **Datacenter Tycoon**, an idle/tycoon management game where you design, build, and operate your very own global data center empire! 
@@ -25,6 +27,13 @@ In Datacenter Tycoon, you act as the CEO and lead architect of a burgeoning infr
 4. **Fulfill Contracts:** Accept client contracts that demand specific resource capacities over time. Fulfilling these contracts earns you revenue, but failing to meet their demands will incur financial penalties.
 
 Keep an eye on your cash flow, optimize your rack configurations, and expand your empire to become the ultimate Datacenter Tycoon!
+
+## Two clients, one game
+
+- **2D** (classic dashboard UI): <https://dctycoon.arnav.tech/>
+- **3D** (cozy low-poly isometric world, district and datacenter hall; three.js): <https://dctycoon.arnav.tech/3d/>
+
+Both are served from the same site, so they share your saves, player profile and leaderboard identity: start a game in one, continue it in the other. Each has a link to the other on its start screen (and in the 3D display settings). The 3D client lives in [`packages/web-3d`](./packages/web-3d).
 
 ## Developer Information
 
