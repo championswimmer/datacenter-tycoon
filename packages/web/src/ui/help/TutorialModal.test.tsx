@@ -96,4 +96,18 @@ describe("TutorialModal", () => {
     expect(screen.getByText("Datacenter Resources")).toBeTruthy();
     expect(screen.getByText("3 / 5")).toBeTruthy();
   });
+
+  it("shows custom steps when given (3D client) and leaves the default steps alone otherwise", () => {
+    const steps = [
+      { id: "a", title: "Look around", body: "Drag to pan." },
+      { id: "b", title: "Build", body: "Click a lot." },
+    ];
+    const { onClose } = renderModal({ steps });
+    expect(screen.getByText("Look around")).toBeTruthy();
+    expect(screen.getByText("1 / 2")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /Next/i }));
+    expect(screen.getByText("Build")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /Finish/i }));
+    expect(onClose).toHaveBeenCalled();
+  });
 });

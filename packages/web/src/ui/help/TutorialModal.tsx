@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { markTutorialSeen } from "../../store/tutorialPersist.js";
-import { TUTORIAL_STEPS } from "./tutorialContent.js";
+import { TUTORIAL_STEPS, type TutorialStep } from "./tutorialContent.js";
 import { TutorialStepPanel } from "./TutorialStepPanel.js";
 import { useDialogFocus } from "../dialogFocus.js";
 import styles from "./TutorialModal.module.css";
@@ -8,15 +8,17 @@ import styles from "./TutorialModal.module.css";
 interface TutorialModalProps {
   onClose: () => void;
   initialStep?: number;
+  /** Replaces the default (2D) steps; the 3D client passes steps that describe its camera, scenes and build loop. */
+  steps?: readonly TutorialStep[];
 }
 
-export function TutorialModal({ onClose, initialStep = 0 }: TutorialModalProps) {
+export function TutorialModal({ onClose, initialStep = 0, steps = TUTORIAL_STEPS }: TutorialModalProps) {
   const [stepIndex, setStepIndex] = useState(initialStep);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   useDialogFocus(closeButtonRef);
 
-  const totalSteps = TUTORIAL_STEPS.length;
-  const currentStep = TUTORIAL_STEPS[stepIndex]!;
+  const totalSteps = steps.length;
+  const currentStep = steps[Math.min(stepIndex, totalSteps - 1)]!;
   const isFirst = stepIndex === 0;
   const isLast = stepIndex === totalSteps - 1;
 
