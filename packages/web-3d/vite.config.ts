@@ -40,7 +40,24 @@ export default defineConfig(({ command, isPreview }) => ({
   build: {
     // three.js is large by nature; the real budgets are enforced by scripts/bundle-budgets.mjs (#157)
     // and scripts/perf-budgets.ts (#156), not by Vite's warning.
-    chunkSizeWarningLimit: 1500,
+    chunkSizeWarningLimit: 1000,
+    rollupOptions: {
+      output: {
+        // Stable vendor chunks (#157): the big libraries keep their hash across app-only deploys (GitHub Pages cannot
+        // set cache headers, so a stable file name is what lets browsers reuse them), and downloads run in parallel.
+        // All of them are reachable only through the lazy `SceneCanvas` import, never from the entry chunk.
+        manualChunks(id: string) {
+          // Vite's dynamic-import helper is shared by the entry and the lazy chunks; keep it out of the 3D vendor chunk.
+          if (id.includes("vite/preload-helper")) return "vendor-react";
+          if (!id.includes("node_modules")) return undefined;
+          // React must be pinned to its own (initial) chunk, or Rollup folds it into the lazy 3D chunk it is shared with.
+          if (/node_modules\/(react|react-dom|scheduler)\//.test(id)) return "vendor-react";
+          if (/node_modules\/(postprocessing|n8ao|@react-three\/postprocessing)\//.test(id)) return "vendor-postprocessing";
+          if (/node_modules\/(three|three-stdlib|three-mesh-bvh|meshline|camera-controls|maath|@react-three|@use-gesture|zustand|suspend-react|its-fine|react-reconciler)\//.test(id)) return "vendor-three";
+          return undefined;
+        },
+      },
+    },
   },
   test: {
     environment: "jsdom",

@@ -6,7 +6,7 @@ import {
   selectDatacenterRackPowerSummary,
   selectDatacenterResourceUsage,
 } from "@datacenter-tycoon/web/store/selectors";
-import { HALL_OVERLAY_MODES, overlayLegend, type HallOverlayMode } from "../../scenes/hall/hallOverlay.js";
+import { HALL_OVERLAY_MODES, overlayLegend, type HallOverlayMode } from "../../scenes/hall/hallOverlayLegend.js";
 import { getHallOverlayMode, setHallOverlayMode, subscribeHallOverlayMode } from "../../scenes/hall/hallOverlayStore.js";
 import { hallOverlaySummary } from "./hallOverlaySummary.js";
 import styles from "./HallOverlaySwitcher.module.css";
