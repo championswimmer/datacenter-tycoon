@@ -1,8 +1,10 @@
+/* `--embed-*` are set by a host that owns the one scroll area (the 3D client's dialog body): the page then flows at its
+   natural height instead of pinning its header and scrolling an inner area. Unset (2D): unchanged. */
 .page {
   display: flex;
   flex-direction: column;
-  height: 100%;
-  overflow: hidden;
+  height: var(--embed-height, 100%);
+  overflow: var(--embed-overflow, hidden);
 }
 
 .header {
@@ -229,8 +231,8 @@
 }
 
 .content {
-  flex: 1;
-  overflow-y: auto;
+  flex: var(--embed-flex, 1);
+  overflow-y: var(--embed-overflow, auto);
   padding: var(--space-5) var(--space-6);
 }
 
@@ -252,6 +254,7 @@
 
   .tabBar {
     overflow-x: auto;
+    overflow-y: hidden;
     padding: 0 var(--mobile-shell-gutter);
   }
 
@@ -268,6 +271,7 @@
   .sortRow,
   .filterRow {
     overflow-x: auto;
+    overflow-y: hidden;
     flex-wrap: nowrap;
     padding-bottom: 1px;
   }

@@ -1,8 +1,8 @@
 .view {
   display: flex;
   flex-direction: column;
-  height: 100%;
-  overflow: hidden;
+  height: var(--embed-height, 100%);
+  overflow: var(--embed-overflow, hidden);
 }
 
 /* ── DC header ────────────────────────────────────────────── */
@@ -218,6 +218,8 @@
   flex-shrink: 0;
   padding: 0 var(--space-6);
   overflow-x: auto;
+  /* A horizontal-only scroller: without this a 1 px overflow adds a vertical scrollbar. */
+  overflow-y: hidden;
   scrollbar-gutter: stable both-edges;
 }
 
@@ -252,8 +254,8 @@
 /* ── Tab content ──────────────────────────────────────────── */
 
 .tabContent {
-  flex: 1;
-  overflow: auto;
+  flex: var(--embed-flex, 1);
+  overflow: var(--embed-overflow, auto);
 }
 
 /* ── Not found ────────────────────────────────────────────── */

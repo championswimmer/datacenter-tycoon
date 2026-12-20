@@ -210,6 +210,11 @@
   color: var(--fg-2);
 }
 
+.fabricHint.opexProfile {
+  /* Sits directly in the panel (not inside a padded section): without this its text touched the panel's left edge. */
+  padding: var(--space-3) var(--space-5) 0;
+}
+
 .fabricWarning {
   color: var(--neon-amber);
   text-shadow: 0 0 6px rgba(255, 177, 60, 0.22);
