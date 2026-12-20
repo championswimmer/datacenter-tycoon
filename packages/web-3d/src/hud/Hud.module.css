@@ -21,3 +21,8 @@
   left: max(8px, var(--safe-area-left, 0px));
   bottom: max(8px, var(--safe-area-bottom, 0px));
 }
+
+/* Scene breadcrumb + camera projection, under the top bar and left aligned. */
+.navPanel {
+  align-self: flex-start;
+}

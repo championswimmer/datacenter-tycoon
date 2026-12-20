@@ -119,6 +119,13 @@ export class SceneController<TModel = unknown> {
     return this.animating;
   }
 
+  /** Unloads a scene that was preloaded but never became active (navigation retargeted). No-op for active/kept scenes. */
+  discard(id: SceneId): void {
+    const module = this.modules.get(id);
+    if (!module || module === this.active || this.keepAlive.has(id)) return;
+    this.unload(id, module);
+  }
+
   /** Unmounts, disposes and releases everything. Idempotent. */
   dispose(): void {
     if (this.disposed) return;

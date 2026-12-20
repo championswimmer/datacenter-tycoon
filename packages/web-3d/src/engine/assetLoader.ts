@@ -2,7 +2,7 @@
  * Asset loader service (#95): one place that loads, caches, tracks and disposes every glTF asset.
  *
  * - **Backend** (`AssetBackend`) does the I/O: fetch bytes with progress, then parse. The default backend wires
- *   `GLTFLoader` + `MeshoptDecoder` + `KTX2Loader` (Basis transcoder served from our own origin, see `vite.config.ts`).
+ *   `GLTFLoader` + `MeshoptDecoder` + `KTX2Loader` (Basis transcoder emitted by Vite as a same-origin asset, see `GltfBackendOptions.transcoderPath`).
  *   Tests inject a mock backend.
  * - **Cache** by URL: concurrent and repeated requests share one fetch/parse; a failed load is evicted so it can retry.
  * - **Scene ownership**: `preload(sceneId, urls)` / `load(url, sceneId)` register the scene as an owner of the asset;
@@ -268,7 +268,11 @@ export async function fetchWithProgress(
 }
 
 export interface GltfBackendOptions {
-  /** URL prefix the Basis transcoder is served from (our own origin). Default `${BASE_URL}basis/`. */
+  /**
+   * URL prefix to serve the Basis transcoder from. Default: unset, which makes three's `KTX2Loader` resolve
+   * `basis_transcoder.{js,wasm}` through `new URL(..., import.meta.url)`; Vite then emits them as hashed assets of
+   * our own build (same origin, long-cacheable, no copy step, always the pinned three version).
+   */
   transcoderPath?: string;
   /** Supplies the renderer for KTX2 format detection once it exists. */
   getRenderer?: () => WebGLRenderer | null;
@@ -277,7 +281,6 @@ export interface GltfBackendOptions {
 
 /** Default backend: GLTFLoader + MeshoptDecoder + KTX2Loader, imported lazily so they only cost bytes when needed. */
 export function createGltfBackend(options: GltfBackendOptions = {}): AssetBackend<import("three/examples/jsm/loaders/GLTFLoader.js").GLTF> {
-  const transcoderPath = options.transcoderPath ?? `${import.meta.env.BASE_URL ?? "/"}basis/`;
   type Loaders = {
     gltf: import("three/examples/jsm/loaders/GLTFLoader.js").GLTFLoader;
     ktx2: import("three/examples/jsm/loaders/KTX2Loader.js").KTX2Loader;
@@ -292,7 +295,8 @@ export function createGltfBackend(options: GltfBackendOptions = {}): AssetBacken
         import("three/examples/jsm/loaders/KTX2Loader.js"),
         import("three/examples/jsm/libs/meshopt_decoder.module.js"),
       ]);
-      const ktx2 = new KTX2Loader().setTranscoderPath(transcoderPath);
+      const ktx2 = new KTX2Loader();
+      if (options.transcoderPath) ktx2.setTranscoderPath(options.transcoderPath);
       const gltf = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).setKTX2Loader(ktx2);
       return { gltf, ktx2 };
     })();

@@ -7,11 +7,11 @@
  *
  * ## Decisions
  * - **Colour**: linear working space, `SRGBColorSpace` output (three default with `ColorManagement` enabled).
- * - **Tone mapping: AgX.** The cover art is flat, saturated, cheerful colour. ACES Filmic desaturates and shifts
- *   hues toward orange/white at the highlights (the sunny greens and sky blues go muddy); AgX keeps hue and
- *   saturation closer to the source and rolls off highlights without clipping the warm sun. Revisit with the look
- *   epic (#150): once the post-processing chain owns tone mapping (last pass), the renderer switches to
- *   `NoToneMapping` via `setToneMappingOwner("postprocessing")`.
+ * - **Tone mapping: AgX.** ACES Filmic skews hues (blues go purple, bright oranges go yellow/white) and clips saturated
+ *   brights — bad for the flat, saturated, sunny palette of the cover art. AgX keeps hues stable and rolls highlights off
+ *   smoothly. The trade-off is lower contrast/saturation out of the box (the placeholder scenes look a little muted),
+ *   which the look epic compensates for with its colour-grading LUT (#150). Revisit there: once the post-processing chain
+ *   owns tone mapping (last pass), call `setToneMappingOwner("postprocessing")` so it is applied exactly once.
  * - **Shadows**: `PCFShadowMap`. `PCFSoftShadowMap` was removed in the three version we pin (it warns and falls back);
  *   `PCFShadowMap` is now the soft-filtered one.
  * - **DPR**: capped at 2 on desktop, 1.5 on coarse-pointer (mobile) devices; an adaptive hook steps it down when the

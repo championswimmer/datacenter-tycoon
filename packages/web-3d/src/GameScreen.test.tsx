@@ -1,13 +1,19 @@
 import { newGame } from "@datacenter-tycoon/game-logic";
 import { createGameStore } from "@datacenter-tycoon/web/store/gameStore";
 import { StoreProvider } from "@datacenter-tycoon/web/store/storeContext";
-import { render, screen, waitFor } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { GameScreen } from "./GameScreen.js";
 
 vi.mock("./scene/SceneCanvas.js", () => ({
-  default: (props: { bench: boolean; showFps: boolean }) => (
-    <div data-testid="scene-canvas" data-bench={String(props.bench)} />
+  default: (props: { bench: boolean; showFps: boolean; route: { scene: string }; projection: string }) => (
+    <div
+      data-testid="scene-canvas"
+      data-bench={String(props.bench)}
+      data-scene={props.route.scene}
+      data-route={JSON.stringify(props.route)}
+      data-projection={props.projection}
+    />
   ),
 }));
 
@@ -20,7 +26,14 @@ function renderGame() {
   );
 }
 
+const routeOf = () => JSON.parse(screen.getByTestId("scene-canvas").getAttribute("data-route")!);
+
 describe("GameScreen", () => {
+  beforeEach(() => {
+    window.location.hash = "";
+    window.localStorage?.clear?.();
+  });
+
   it("overlays the shared TopBar on the lazily loaded canvas", async () => {
     renderGame();
     await waitFor(() => expect(screen.getByTestId("scene-canvas")).toBeTruthy());
@@ -38,5 +51,60 @@ describe("GameScreen", () => {
     expect(canvasIndex).toBeGreaterThanOrEqual(0);
     expect(hudIndex).toBeGreaterThan(canvasIndex);
     expect(screen.getByTestId("hud").contains(screen.getByTestId("hud-panel-top"))).toBe(true);
+  });
+
+  it("opens the world by default and normalises the URL to #/world without a history entry", async () => {
+    renderGame();
+    await waitFor(() => expect(screen.getByTestId("scene-canvas")).toBeTruthy());
+    expect(routeOf()).toEqual({ scene: "world" });
+    expect(window.location.hash).toBe("#/world");
+  });
+
+  it("deep links open the right scene when the region exists", async () => {
+    window.location.hash = "#/region/eu_west";
+    renderGame();
+    await waitFor(() => expect(screen.getByTestId("scene-canvas")).toBeTruthy());
+    expect(routeOf()).toEqual({ scene: "district", regionId: "eu_west" });
+    expect(screen.getByTestId("scene-title").textContent).toBe("Region eu_west");
+  });
+
+  it("falls back to the world for unknown regions and datacenters", async () => {
+    window.location.hash = "#/region/atlantis";
+    const { unmount } = renderGame();
+    await waitFor(() => expect(screen.getByTestId("scene-canvas")).toBeTruthy());
+    expect(routeOf()).toEqual({ scene: "world" });
+    expect(window.location.hash).toBe("#/world");
+    unmount();
+
+    window.location.hash = "#/dc/not-a-dc";
+    renderGame();
+    await waitFor(() => expect(screen.getByTestId("scene-canvas")).toBeTruthy());
+    expect(routeOf()).toEqual({ scene: "world" });
+  });
+
+  it("follows hash changes (back/forward) between scenes", async () => {
+    renderGame();
+    await waitFor(() => expect(screen.getByTestId("scene-canvas")).toBeTruthy());
+    act(() => {
+      window.location.hash = "#/region/us_west";
+      window.dispatchEvent(new HashChangeEvent("hashchange"));
+    });
+    expect(routeOf()).toEqual({ scene: "district", regionId: "us_west" });
+    act(() => {
+      window.location.hash = "#/world";
+      window.dispatchEvent(new HashChangeEvent("hashchange"));
+    });
+    expect(routeOf()).toEqual({ scene: "world" });
+  });
+
+  it("the HUD offers a way back to the world and a projection toggle that reaches the canvas", async () => {
+    window.location.hash = "#/region/us_east";
+    renderGame();
+    await waitFor(() => expect(screen.getByTestId("scene-canvas")).toBeTruthy());
+    expect(screen.getByTestId("scene-canvas").getAttribute("data-projection")).toBe("perspective");
+    fireEvent.click(screen.getByRole("button", { name: "Perspective" }));
+    expect(screen.getByTestId("scene-canvas").getAttribute("data-projection")).toBe("orthographic");
+    fireEvent.click(screen.getByRole("button", { name: "← World" }));
+    expect(window.location.hash).toBe("#/world");
   });
 });

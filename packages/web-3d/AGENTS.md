@@ -92,15 +92,54 @@ with `CORS_ALLOWED_ORIGINS=http://localhost:5173,http://localhost:5174`.
 ```
 packages/web-3d/src/
 ├── main.tsx, App.tsx      # entry; start screen + session via the shared useAppSession
-├── GameScreen.tsx         # lazy canvas + HUD overlay (three.js/R3F live in the lazy SceneCanvas chunk)
-├── hud/                   # overlay HUD: pointer-events none container, `auto` panels (shared TopBar, dialogs)
-├── scene/                 # R3F <Canvas> mount, camera rig, placeholder scene (imperative three.js lives here)
+├── GameScreen.tsx         # route (hash) + projection state; lazy canvas + HUD overlay
+├── engine/                # rendering core (#88): plain TypeScript, tested without a GPU
+│   ├── engine.ts          #   composition root: controller + camera rig + input + prefs + transition
+│   ├── sceneController.ts, sceneModule.ts, disposal.ts   # scene modules + disposal lifecycle (#89)
+│   ├── scenes/            #   placeholder world/district/hall modules (replaced by later epics), `?bench=1` scene
+│   ├── rendererFactory.ts, contextLoss.ts, adaptiveDpr.ts # the only WebGLRenderer construction (#90)
+│   ├── cameraMath.ts, cameraRig.ts                         # damped near-isometric camera, bounds, 90° yaw (#91)
+│   ├── desktopControls.ts, touchGestures.ts, touchControls.ts, cameraInput.ts, inputEvents.ts  # input (#92, #93)
+│   ├── cameraPrefs.ts     #   persisted projection + per-scene yaw/zoom, `dctycoon.web3d.camera.v1` (#94)
+│   ├── assetLoader.ts     #   GLTF + Meshopt + KTX2, cache, byte progress, per-scene disposal (#95)
+│   ├── routes.ts, transition.ts                            # hash routes, dolly + fade (#96)
+│   └── SceneHost.tsx, LoadingOverlay.tsx                   # the thin React layer
+├── hud/                   # overlay HUD: pointer-events none container, `auto` panels (shared TopBar, dialogs, scene nav, controls help)
+├── scene/                 # R3F <Canvas> mount (SceneCanvas), bench layout helpers
 ├── theme/                 # 3D client base styles (sunny theme tokens land in #154)
 └── test-setup.ts
 ```
 
-URL flags on the game screen (for device measurement, #87): `?stats=1` shows an fps/frame-time readout, `?bench=1`
-renders every frame while orbiting (worst case, implies `stats`).
+## Rendering core (engine/)
+
+- **One `Engine` per canvas**, created by `SceneHost` in an effect and disposed on unmount. React props (route, projection,
+  model) are forwarded; re-renders never recreate three.js objects. Frames are requested only on state change, camera move or
+  active animation (`Engine.frame()` returns whether to render again; `frameloop="demand"`).
+- **Scene modules** (`SceneModule`: `id`, `root`, `bounds`, `mount`, `update(model, dt)`, `unmount`, `dispose`, `preload?`) are
+  registered in `engine/scenes/defaultScenes.ts`. Later epics replace the placeholder factories there. Resources shared
+  between scenes (the palette material library) must be tagged with `markShared()` so scene disposal skips them; scenes
+  unload (geometries/materials/textures disposed, assets released) when left, except the world, which stays loaded.
+- **Renderer decisions** (`engine/rendererFactory.ts`): sRGB output; **AgX** tone mapping (ACES skews hues; the trade-off is a
+  slightly muted look that the look epic's LUT (#150) compensates for; once post-processing owns tone mapping call
+  `setToneMappingOwner("postprocessing")`); `PCFShadowMap` (`PCFSoftShadowMap` was removed in three 0.187); DPR cap 2 desktop /
+  1.5 coarse-pointer with `useAdaptiveDpr` stepping down from drei's `PerformanceMonitor`. R3F re-applies ACES after a custom
+  `gl` factory, so `applyRendererSettings` is called again from `onCreated`.
+- **Context loss**: `ContextLossGuard` cancels the loss event, waits, nudges `restoreContext()`, and if the browser never
+  restores it the canvas is remounted with a fresh renderer (no page reload; at most 3 per minute, then a Reload prompt).
+- **Camera**: ~30° FOV, 45° pitch, yaw = 45° + k·90° (index 0..3), damped; target and distance are clamped to per-scene
+  `SceneBounds`; orthographic keeps the perspective framing. Input: right/middle-drag pan, wheel zoom toward the cursor, Q/E
+  rotate, WASD/arrows pan (ignored in inputs/dialogs); touch: one-finger pan, pinch, two-finger twist snaps 90°, tap selects.
+  Click/tap emit `Engine.select` (`ScreenSelectEvent` with NDC) for picking (#141).
+- **Routes**: `#/world`, `#/region/<regionId>`, `#/dc/<datacenterId>` (the 2D `#/dc/<id>/<tab>` form is accepted). Unknown
+  regions/datacenters fall back to the world. Transitions are 700 ms (dolly + fade, swap at the midpoint, next scene preloaded
+  meanwhile, holds if preload is slow, capped at 3 s).
+- **Assets**: `AssetLoader` (cache by URL; `preload(sceneId, urls)`; `releaseScene(sceneId)` disposes assets nobody else owns).
+  The Basis transcoder is emitted by Vite as a hashed same-origin asset (three's `KTX2Loader` resolves it via
+  `new URL(..., import.meta.url)`), no copy step. There are no GLB assets yet; the loader is tested with mocks.
+
+URL flags on the game screen: `?stats=1` shows an fps/frame-time readout, `?bench=1` swaps the world for the 5k-instanced-box
+performance scene and renders every frame while orbiting (worst case, implies `stats`), `?debug=1` exposes
+`window.__web3d = { engine, gl, assets }` for headless smoke tests (`gl.info.memory`, scene state).
 
 ## Importing shared web modules
 
