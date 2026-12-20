@@ -16,6 +16,7 @@ import { InsufficientFunds } from "../onboarding/InsufficientFunds.js";
 import { playSound } from "../../audio/AudioEngine.js";
 import { useDialogFocus } from "../dialogFocus.js";
 import styles from "./RackPicker.module.css";
+import { formatMoney } from "../../store/formatMoney.js";
 
 export interface RackPickerProps {
   datacenter: Datacenter;
@@ -55,12 +56,6 @@ const FAILURE_MESSAGES: Record<PlacementFailureReason, string> = {
   insufficient_bandwidth: "DC bandwidth cap exceeded",
   cooling_type_mismatch: "Tier 3 requires liquid cooling",
 };
-
-function formatMoney(n: number): string {
-  if (n >= 1_000_000) return `$${(n / 1_000_000).toFixed(2)}M`;
-  if (n >= 1_000)     return `$${(n / 1_000).toFixed(1)}K`;
-  return `$${n.toLocaleString()}`;
-}
 
 function rowLabel(row: number): string {
   return String.fromCharCode(65 + row); // A, B, C...

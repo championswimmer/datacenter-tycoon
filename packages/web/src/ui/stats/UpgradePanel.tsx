@@ -8,6 +8,7 @@ import { useGameDispatch, useSelector } from "../../store/storeContext.js";
 import { selectCash, selectDatacenterInfrastructureSummary, selectDatacenterUpgradeSummary } from "../../store/selectors.js";
 import { UpgradeConfirmationModal } from "./UpgradeConfirmationModal.js";
 import styles from "./UpgradePanel.module.css";
+import { formatMoneyExact as formatMoney } from "../../store/formatMoney.js";
 
 const LADDER_STATUS_LABEL: Record<DatacenterUpgradeTrackLadderNodeView["status"], string> = {
   completed: "Complete",
@@ -15,10 +16,6 @@ const LADDER_STATUS_LABEL: Record<DatacenterUpgradeTrackLadderNodeView["status"]
   available: "Ready next",
   locked: "Locked",
 };
-
-function formatMoney(value: number): string {
-  return `$${value.toLocaleString()}`;
-}
 
 function ladderNodeClassName(status: DatacenterUpgradeTrackLadderNodeView["status"]): string {
   return [

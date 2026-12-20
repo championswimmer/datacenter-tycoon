@@ -16,6 +16,7 @@ import {
 } from "../../store/selectors.js";
 import { useDialogFocus } from "../dialogFocus.js";
 import styles from "./MoveRackModal.module.css";
+import { formatMoney } from "../../store/formatMoney.js";
 
 interface MoveRackModalProps {
   sourceDcId: DatacenterId;
@@ -23,12 +24,6 @@ interface MoveRackModalProps {
   onClose: () => void;
   /** Pre-selects this destination when it can take the rack (used by the 3D client after picking a lot on the map). */
   initialTargetDcId?: DatacenterId;
-}
-
-function formatMoney(n: number): string {
-  if (n >= 1_000_000) return `$${(n / 1_000_000).toFixed(2)}M`;
-  if (n >= 1_000) return `$${(n / 1_000).toFixed(1)}K`;
-  return `$${n.toLocaleString()}`;
 }
 
 interface CandidateInfo {

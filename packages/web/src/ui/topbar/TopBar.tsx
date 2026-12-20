@@ -23,15 +23,8 @@ import { ResetGameModal } from "./ResetGameModal.js";
 import { AudioSettingsModal } from "../settings/AudioSettingsModal.js";
 import { tickToGameDate, formatGameDate } from "../../store/gameTime.js";
 import { useTickFraction } from "../../store/tickFractionStore.js";
+import { formatMoney } from "../../store/formatMoney.js";
 import styles from "./TopBar.module.css";
-
-function formatMoney(n: number, showSign = false): string {
-  const sign = showSign ? (n >= 0 ? "+" : "") : "";
-  const abs = Math.abs(n);
-  if (abs >= 1_000_000) return `${sign}$${(n / 1_000_000).toFixed(2)}M`;
-  if (abs >= 1_000) return `${sign}$${(n / 1_000).toFixed(1)}K`;
-  return `${sign}$${n.toLocaleString()}`;
-}
 
 interface TopBarProps {
   speed: Speed;
@@ -116,7 +109,7 @@ export function TopBar({ speed, onSpeedChange, onOpenTutorial, alternateClient }
           <div className={styles.hudBlock}>
             <span className={styles.hudLabel}>REV/mo</span>
             <span className={[styles.hudValue, styles.revenue].join(" ")}>
-              {formatMoney(pnl.revenue, true)}
+              {formatMoney(pnl.revenue, { showSign: true })}
             </span>
           </div>
 
@@ -133,7 +126,7 @@ export function TopBar({ speed, onSpeedChange, onOpenTutorial, alternateClient }
               styles.hudValue,
               pnl.net >= 0 ? styles.netPositive : styles.netNegative,
             ].join(" ")}>
-              {formatMoney(pnl.net, true)}
+              {formatMoney(pnl.net, { showSign: true })}
             </span>
           </div>
 

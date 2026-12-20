@@ -11,12 +11,7 @@ import { interactionStore } from "../../interaction/interactionStore.js";
 import { useInteraction } from "../../interaction/useInteraction.js";
 import type { HudPanel } from "../hudPanels.js";
 import styles from "./RackInspector.module.css";
-
-function money(n: number): string {
-  if (n >= 1_000_000) return `$${(n / 1_000_000).toFixed(2)}M`;
-  if (n >= 1_000) return `$${(n / 1_000).toFixed(1)}K`;
-  return `$${n.toLocaleString()}`;
-}
+import { formatMoney as money } from "@datacenter-tycoon/web/store/formatMoney";
 
 function slotLabel(row: number, position: number): string {
   return `Row ${String.fromCharCode(65 + row)}, slot ${position + 1}`;
