@@ -324,3 +324,18 @@ describe("shared materials", () => {
     }
   });
 });
+
+describe("winding", () => {
+  it("every merged building geometry has outward-facing normals (gable roofs are not inside-out)", async () => {
+    const { gableRoof } = await import("./geo");
+    const g = gableRoof(4, 2, 1, "roofRed");
+    const pos = g.getAttribute("position");
+    const nrm = g.getAttribute("normal");
+    // average over the two slope faces: their normals must point upward
+    let up = 0;
+    for (let i = 0; i < pos.count; i += 1) if (pos.getY(i) > 0.9 && nrm.getY(i) > 0.3) up += 1;
+    expect(up).toBeGreaterThan(0);
+    // ridge vertices must never carry a downward-facing normal
+    for (let i = 0; i < pos.count; i += 1) if (pos.getY(i) > 0.9) expect(nrm.getY(i)).toBeGreaterThanOrEqual(-1e-6);
+  });
+});

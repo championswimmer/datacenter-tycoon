@@ -137,7 +137,7 @@ function buildGarage(rows: number, positionsPerRow: number): Shell {
   const hall = buildHall(
     {
       interior,
-      height: 3.2,
+      height: 3.8,
       wall: { swatch: "wood", plankSwatch: "woodDark", plankHeight: 0.4 },
       cornerSwatch: "woodDark",
       floorSwatch: "concrete",
@@ -152,7 +152,7 @@ function buildGarage(rows: number, positionsPerRow: number): Shell {
           ? [
               // rolled-up door drum above the opening + sign
               cylinder(0.14, 0.14, doorW - 0.1, "metal", { y: 2.55, z: -0.02, rz: Math.PI / 2, x: (doorW - 0.1) / 2 }, 8),
-              buildSignGeometry({ text: "GARAGE", pixel: 0.07, board: "woodLight", ink: "woodDark" }).translate(0, 2.78, T / 2 + 0.06),
+              buildSignGeometry({ text: "GARAGE", pixel: 0.07, board: "woodLight", ink: "woodDark" }).translate(0, 2.95, T / 2 + 0.06),
             ]
           : [],
       roof: () => groupOf("roof", meshOf(buildGableRoofGeometry(W + 1.4, D + 1.4, 1.9, "roofGrey"), getMaterials().palette, "roof-gable")),

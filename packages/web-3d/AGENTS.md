@@ -145,6 +145,26 @@ URL flags on the game screen: `?stats=1` shows an fps/frame-time readout, `?benc
 performance scene and renders every frame while orbiting (worst case, implies `stats`), `?debug=1` exposes
 `window.__web3d = { engine, gl, assets }` for headless smoke tests (`gl.info.memory`, scene state).
 
+## Procedural geometry (`src/render`, #103)
+
+Every mesh is a **pure builder** in `src/render/` returning a `BufferGeometry` (merged with `mergeParts`) or a small `Group`;
+the barrel `src/render/index.ts` exports them. Rules:
+
+- Use the shared materials only (`getMaterials()` — palette Lambert, double-sided, unlit emissive, placeholder glass — plus the
+  registered `rack` / `worker` shader materials). No per-model textures, no cloned materials. Colour comes from palette
+  swatches (`palette.ts`: add a name at the END of `PALETTE`, never reorder) via the helpers in `geo.ts` (`box`, `cylinder`,
+  `cone`, `floorPlane`, `gableRoof`, `part`, `mergeParts`, `instancesFrom`, `bakeGroup`).
+- 1 unit = 1 m, +Y up, ground at y = 0, fronts face +Z. Repeated things are `InstancedMesh`es (one draw call per kind).
+- Builders take the **effective** value as a plain param (`coolingType`, `onsiteGenerationKw`, `gridImportKw`, `networkType`,
+  `rows × positionsPerRow`) — callers feed them from canonical infrastructure/upgrade views; never read `dc.spec.*` here.
+- Deterministic: no `Math.random()`; cosmetic variety comes from `random.ts` `hash01(seed, …)`.
+- Rack height lives in `rackFormFactor.ts` only (renderer-side; a test fails if a `RACK_CATALOG` spec has no entry).
+- Racks: `createRackInstancedMesh(heightClass, capacity)` + `setRackInstance` / `setRackOverlay` / `setRackTime` (the SceneSync
+  contract: instance attributes only, `mesh.count` is the caller's). Workers: `createWorkerCrowd`, `setWorkerTime`.
+- To add a prop: write `src/render/<prop>.ts` + `<prop>.test.ts` (vertex budget, bounding box vs requested size, determinism,
+  `usesOnlyRegisteredMaterials`), export it from `index.ts`, add it to `gallery.ts`. Assets other than code (GLB) follow
+  `scripts/assets/README.md`; credits live in `assets/credits.json` (→ `assets/LICENSES.md`).
+
 ## Importing shared web modules
 
 `packages/web/package.json` exposes **source** subpath exports. `web-3d` compiles them as if they were its own files
