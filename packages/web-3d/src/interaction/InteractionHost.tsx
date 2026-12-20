@@ -3,6 +3,7 @@ import { useEffect, useRef } from "react";
 import type { RenderModel } from "../model/types";
 import { navigateToScene } from "../engine/routes";
 import { requestBuildDatacenter } from "../scenes/district/districtEvents";
+import { setWorldUi } from "../scenes/world/worldUiStore";
 import { subscribeActiveEngine } from "./engineRegistry";
 import { InteractionController } from "./interactionController";
 import { interactionStore } from "./interactionStore";
@@ -33,7 +34,11 @@ export function InteractionHost({ model }: { model: RenderModel | undefined }) {
         domElement: gl.domElement,
         scene,
         store: interactionStore,
-        actions: { navigate: (route) => navigateToScene(route), requestBuild: requestBuildDatacenter },
+        actions: {
+          navigate: (route) => navigateToScene(route),
+          requestBuild: requestBuildDatacenter,
+          selectRegion: (regionId) => setWorldUi({ selectedRegionId: regionId }),
+        },
         invalidate,
       });
       controller.setModel(modelRef.current);

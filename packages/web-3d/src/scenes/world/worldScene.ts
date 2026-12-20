@@ -426,7 +426,7 @@ export function createWorldScene(options: WorldSceneOptions = {}): WorldSceneMod
     },
     getRegionAnchor(regionId) {
       const site = sites.get(regionId);
-      return site ? { x: site.x, y: site.baseY + site.height + site.landmarkHeight + LABEL_LIFT, z: site.z } : null;
+      return site ? { x: site.x, y: site.baseY + site.targetHeight + site.landmarkHeight + LABEL_LIFT, z: site.z } : null;
     },
     unmount() {
       unsubscribeUi?.();

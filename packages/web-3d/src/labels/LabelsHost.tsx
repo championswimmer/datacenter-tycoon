@@ -8,6 +8,9 @@ import type { HallSceneModule } from "../scenes/hall/hallScene.js";
 import { sceneRouteKey } from "../engine/types.js";
 import { LabelLayer, type LabelSpec, type ScreenRect } from "./labelLayer.js";
 import { districtLabels, hallLabels } from "./labelSources.js";
+import { getWorldUi } from "../scenes/world/worldUiStore.js";
+import { worldRegionLabelSpecs } from "../scenes/world/worldLabelSpecs.js";
+import type { WorldSceneModule } from "../scenes/world/worldScene.js";
 import styles from "./Labels.module.css";
 
 /** Elements the labels must stay clear of: every HUD panel and open dialog. */
@@ -84,12 +87,14 @@ export function LabelsHost({ model }: { model: RenderModel | undefined }) {
         }
         const layout = module.id === "district" ? (module as unknown as DistrictSceneModule).getLayout() : null;
         const hallDc = module.id === "hall" ? (module as unknown as HallSceneModule).getDatacenter() : null;
-        const data = [model, breachedRef.current, sceneRouteKey(route), layout, hallDc];
+        const worldUi = module.id === "world" ? getWorldUi() : null;
+        const data = [model, breachedRef.current, sceneRouteKey(route), layout, hallDc, worldUi];
         if (data.some((value, i) => value !== lastData[i])) {
           lastData = data;
           const breached = new Set(breachedRef.current ? breachedRef.current.split(",") : []);
           let specs: LabelSpec[] = [];
           if (layout) specs = districtLabels(layout, model, breached);
+          else if (worldUi) specs = worldRegionLabelSpecs(model, (id) => (module as unknown as WorldSceneModule).getRegionAnchor(id), worldUi);
           else if (hallDc) specs = hallLabels(hallDc, model.racksByDatacenter.get(hallDc.id) ?? [], breached.has(String(hallDc.id)));
           layer.setLabels(specs);
         }

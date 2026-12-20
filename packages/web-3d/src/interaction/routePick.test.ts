@@ -1,10 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 import { createInteractionStore } from "./interactionStore";
-import { NO_SLOT_NOTICE, routePick } from "./routePick";
+import { NO_SLOT_NOTICE, routePick, type PickActions } from "./routePick";
 
 function setup() {
   const store = createInteractionStore();
-  const actions = { navigate: vi.fn(), requestBuild: vi.fn() };
+  const actions: PickActions = { navigate: vi.fn(), requestBuild: vi.fn() };
   const route = (pick: Parameters<typeof routePick>[0], scene: Parameters<typeof routePick>[1]) => routePick(pick, scene, store.get(), store, actions);
   return { store, actions, route };
 }
@@ -52,5 +52,15 @@ describe("routePick (#141): one place for click / tap routing", () => {
     const { actions, route } = setup();
     route({ kind: "region", regionId: "us-west" }, "world");
     expect(actions.navigate).toHaveBeenCalledWith({ scene: "district", regionId: "us-west" });
+  });
+
+  it("world with a region selector: a marker selects the region, the open ocean clears it", () => {
+    const { actions, route } = setup();
+    const selectRegion = vi.fn();
+    actions.selectRegion = selectRegion;
+    route({ kind: "region", regionId: "us-west" }, "world");
+    route(null, "world");
+    expect(selectRegion.mock.calls).toEqual([["us-west"], [null]]);
+    expect(actions.navigate).not.toHaveBeenCalled();
   });
 });
