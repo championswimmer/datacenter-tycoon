@@ -149,7 +149,7 @@ describe("ambient life (#133)", () => {
     const district = scene.getDistrict()!;
     expect(district).toBeTruthy();
     const { traffic, steam } = scene.getAmbient();
-    expect(traffic?.count).toBeGreaterThan(10);
+    expect(traffic?.count).toBeGreaterThanOrEqual(40);
     expect(steam?.count).toBeGreaterThan(0);
     lookDownAt(camera, 0, 0, 200);
     expect(scene.frame!(0.016)).toBe(true);
