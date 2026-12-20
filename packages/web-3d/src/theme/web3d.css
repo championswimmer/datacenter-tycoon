@@ -1,5 +1,5 @@
-/* 3D client base styles. The shared dialogs keep using the web design tokens (tokens.css) for now;
-   the sunny theme that replaces them in this client only lands in #154. */
+/* 3D client base styles. The shared dialogs read the web design tokens (tokens.css); `sunny.css` re-declares those
+   tokens under `.web3d-theme` for this client only (#154). */
 html,
 body,
 #root {

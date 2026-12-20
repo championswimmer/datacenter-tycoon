@@ -8,10 +8,11 @@
   gap: 10px;
   width: min(calc(100% - (2 * var(--space-4))), 720px);
   padding: var(--space-3) var(--space-4);
-  border: 1px solid rgba(255, 196, 82, 0.4);
-  border-radius: 14px;
-  background: rgba(53, 34, 5, 0.92);
-  color: #ffe3a6;
+  border: var(--border-panel, 1px solid rgba(255, 196, 82, 0.4));
+  border-color: var(--neon-amber, #ffb13c);
+  border-radius: var(--radius-lg, 14px);
+  background: var(--bg-2, rgba(53, 34, 5, 0.92));
+  color: var(--fg-0, #ffe3a6);
   box-shadow: var(--shadow-float);
   transform: translateX(-50%);
 }
