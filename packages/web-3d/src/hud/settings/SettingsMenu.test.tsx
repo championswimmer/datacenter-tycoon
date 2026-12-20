@@ -75,3 +75,12 @@ describe("SettingsMenu", () => {
     expect(onProjectionChange).toHaveBeenCalledWith("orthographic");
   });
 });
+
+describe("2D view link (#161)", () => {
+  it("is in the settings panel and points at the 2D client", () => {
+    render(<SettingsMenu projection="perspective" onProjectionChange={() => undefined} />);
+    fireEvent.click(screen.getByRole("button", { name: "Display settings" }));
+    const link = screen.getByRole("link", { name: /2d view/i });
+    expect(link.getAttribute("href")).toMatch(/^(\/|http:\/\/localhost:5173\/)$/);
+  });
+});

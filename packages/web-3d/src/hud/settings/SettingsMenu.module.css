@@ -134,3 +134,17 @@
   margin: 10px 0 0;
   accent-color: var(--neon-cyan, #35e0ff);
 }
+
+.link {
+  display: block;
+  padding: 10px 4px 2px;
+  color: var(--neon-cyan);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.link:focus-visible {
+  outline: 3px solid currentColor;
+  outline-offset: 2px;
+}

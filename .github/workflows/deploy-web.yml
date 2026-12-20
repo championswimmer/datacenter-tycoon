@@ -9,6 +9,7 @@ on:
       - 'package.json'
       - 'package-lock.json'
       - 'tsconfig*'
+      - 'scripts/assemble-pages.sh'
       - '.github/workflows/deploy-web.yml'
       # Exclude: docs, README, .agents, *.md
 
@@ -35,8 +36,12 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Build web package
-        run: npm run build -w @datacenter-tycoon/web
+      # One site, one origin: the 2D client at `/`, the 3D client under `/3d/` (#161). Same origin means the same
+      # localStorage (saves, player identity, run state) and no CORS change on the API. Both builds run with the same
+      # environment, so they use the same API base URL (VITE_API_BASE_URL unset => packages/web/src/online/backend.ts).
+      # GitHub Pages cannot set response headers: every asset filename is content-hashed instead, so caches never go stale.
+      - name: Build 2D + 3D and assemble the site (web/dist, 3D copied to web/dist/3d), then verify the layout
+        run: bash scripts/assemble-pages.sh
 
       - name: Deploy to GitHub Pages
         uses: peaceiris/actions-gh-pages@v4

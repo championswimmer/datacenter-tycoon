@@ -20,4 +20,9 @@ describe("App", () => {
     expect(screen.queryByTestId("hud")).toBeNull();
     expect(screen.getByRole("button", { name: /play|new game/i })).toBeTruthy();
   });
+
+  it("links back to the 2D client from the start screen (#161)", () => {
+    render(<App />);
+    expect(screen.getByRole("link", { name: /2d version/i }).getAttribute("href")).toMatch(/^(\/|http:\/\/localhost:5173\/)$/);
+  });
 });

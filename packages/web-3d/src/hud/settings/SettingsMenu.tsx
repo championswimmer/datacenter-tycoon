@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react";
+import { view2dUrl } from "@datacenter-tycoon/web/platform/clientLinks";
 import type { Projection } from "../../engine/types.js";
 import {
   effectiveTier,
@@ -97,6 +98,11 @@ export function SettingsPanel({ settings, projection, reducedMotion, onQuality, 
           </span>
         </span>
       </label>
+
+      <a className={styles.link} href={view2dUrl()} data-testid="view-2d-link">
+        2D view <span aria-hidden="true">→</span>
+        <span className={styles.hint}> The same saves and player profile open in the 2D client.</span>
+      </a>
     </div>
   );
 }

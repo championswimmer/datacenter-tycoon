@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useAppSession } from "@datacenter-tycoon/web/session/useAppSession";
 import { StoreProvider } from "@datacenter-tycoon/web/store/storeContext";
 import { StartScreen } from "@datacenter-tycoon/web/ui/start/StartScreen";
+import { view2dUrl } from "@datacenter-tycoon/web/platform/clientLinks";
 import { GameScreen } from "./GameScreen.js";
 import styles from "./App.module.css";
 
@@ -47,6 +48,7 @@ export default function App() {
           onSelectLeaderboardMetric={app.selectLeaderboardMetric}
           onSelectLeaderboardVisibility={app.selectLeaderboardVisibility}
           onRetryLeaderboard={app.retryLeaderboard}
+          alternateClient={{ label: "2D version", href: view2dUrl(), testId: "view-2d-link" }}
         />
       </div>
     );
