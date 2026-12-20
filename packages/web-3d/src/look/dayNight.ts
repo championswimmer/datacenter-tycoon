@@ -58,7 +58,7 @@ export function hexToRgb(hex: string): Rgb {
 }
 
 const C = {
-  sunNoon: hexToRgb("#fff6e4"),
+  sunNoon: hexToRgb("#fff8ec"),
   sunLow: hexToRgb("#ffb878"),
   moon: hexToRgb("#9fb4ff"),
   skyDay: hexToRgb("#a5d8ff"),

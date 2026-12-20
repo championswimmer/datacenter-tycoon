@@ -5,7 +5,6 @@ import type { WebGLRenderer } from "three";
 import { AssetLoader, createGltfBackend } from "../engine/assetLoader.js";
 import type { Engine } from "../engine/engine.js";
 import { LoadingOverlay } from "../engine/LoadingOverlay.js";
-import { useAdaptiveDpr } from "../engine/adaptiveDpr.js";
 import { SceneHost } from "../engine/SceneHost.js";
 import { useRenderModel } from "../model/useRenderModel.js";
 import { setActiveEngine } from "../interaction/engineRegistry.js";
@@ -19,6 +18,10 @@ import {
   getContextLossGuard,
 } from "../engine/rendererFactory.js";
 import { createDefaultSceneFactories } from "../engine/scenes/defaultScenes.js";
+import { LookRig } from "../look/LookRig.js";
+import type { SimClock } from "../look/lookController.js";
+import { withShadowFlagsFactories } from "../look/shadows.js";
+import { useQuality } from "../look/useQuality.js";
 import type { Projection, SceneRoute } from "../engine/types.js";
 import styles from "./SceneCanvas.module.css";
 
@@ -50,7 +53,10 @@ const BENCH_ORBIT_DEG_PER_SEC = 8;
 export default function SceneCanvas({ route, projection, bench = false, showFps = false, debug = false }: SceneCanvasProps) {
   const model = useRenderModel();
   const webgl2 = useMemo(() => detectWebGL2(), []);
-  const { dpr, onPerformanceChange } = useAdaptiveDpr();
+  const quality = useQuality();
+  const { dpr, onPerformanceChange, onFrame, settings: qualitySettings, look, reducedMotion } = quality;
+  const sim = useRef<SimClock>({ tick: 0, subtick: 0, running: false });
+  sim.current = { tick: model.tick, subtick: model.subtick, running: !model.game.paused && model.game.speed > 0 };
   const [fps, setFps] = useState<string>("idle (on-demand)");
   const [assets, setAssets] = useState<AssetLoader | null>(null);
   const [canvasKey, setCanvasKey] = useState(0);
@@ -59,7 +65,8 @@ export default function SceneCanvas({ route, projection, bench = false, showFps 
   const fadeRef = useRef<HTMLDivElement>(null);
   const unsubscribeGuard = useRef<(() => void) | null>(null);
   const remounts = useRef<number[]>([]);
-  const factories = useMemo(() => createDefaultSceneFactories({ bench }), [bench]);
+  // Every scene gets sensible castShadow/receiveShadow flags (look/shadows.ts) without knowing about the look epic.
+  const factories = useMemo(() => withShadowFlagsFactories(createDefaultSceneFactories({ bench })), [bench]);
 
   // The loader is created in an effect (not during render) so React StrictMode's mount/unmount/mount cycle is safe.
   useEffect(() => {
@@ -141,9 +148,7 @@ export default function SceneCanvas({ route, projection, bench = false, showFps 
           onCreated={handleCreated}
         >
           <PerformanceMonitor onChange={onPerformanceChange} />
-          <color attach="background" args={["#bfe3ff"]} />
-          <hemisphereLight args={["#e6f4ff", "#7fae6a", 1.1]} />
-          <directionalLight color="#fff1d0" intensity={2.2} position={[120, 200, 80]} />
+          <FrameTicker onFrame={onFrame} />
           <SceneHost
             route={route}
             model={model}
@@ -156,6 +161,7 @@ export default function SceneCanvas({ route, projection, bench = false, showFps 
             onError={(error) => console.warn("[web-3d] scene error", error)}
           />
           <InteractionHost model={model} />
+          <LookRig settings={qualitySettings} dayNight={look.dayNight} reducedMotion={reducedMotion} sim={sim} />
           {showFps && <FpsProbe onSample={setFps} />}
         </Canvas>
       )}
@@ -196,5 +202,11 @@ function FpsProbe({ onSample }: { onSample: (text: string) => void }) {
       last.current = now;
     }
   });
+  return null;
+}
+
+/** Feeds frame timestamps to the quality governor so on-demand idle gaps are not mistaken for slow frames. */
+function FrameTicker({ onFrame }: { onFrame: (nowMs: number) => void }) {
+  useFrame(() => onFrame(performance.now()));
   return null;
 }

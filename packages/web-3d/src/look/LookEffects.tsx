@@ -1,0 +1,63 @@
+import { Bloom, EffectComposer, LUT, N8AO, SMAA, TiltShift, ToneMapping } from "@react-three/postprocessing";
+import { BlendFunction, KernelSize, ToneMappingMode } from "postprocessing";
+import { HalfFloatType } from "three";
+import type { ReactNode } from "react";
+import { getGradeLut } from "./lut";
+import type { QualitySettings } from "./quality";
+
+/**
+ * The post-processing chain (#150), mounted only when the quality tier asks for it. Order:
+ *
+ * 1. **N8AO** — ambient occlusion, a modest world-space radius (racks sit 0.3–1 m apart). Perspective cameras only: it is
+ *    known to misbehave with orthographic projections, so it is switched off (`enabled={false}`, no re-mount) there.
+ * 2. One merged effect pass: **Bloom** (luminance threshold above anything a lit surface reaches, so only the unlit /
+ *    HDR-boosted LEDs, windows and signs glow) → subtle **TiltShift** miniature blur → **ToneMapping** → **colour-grading
+ *    LUT** (display-referred, so it must follow tone mapping; this is how the neutral tone mapper's muted look is lifted
+ *    back to the saturated cover-art palette).
+ * 3. **SMAA** — a separate pass (it needs the finished image), instead of the composer's MSAA.
+ *
+ * `children` are extra effects injected before tone mapping (the selection `Outline` from the interaction epic, #141).
+ */
+export interface LookEffectsProps {
+  settings: QualitySettings;
+  /** The camera is orthographic: N8AO is disabled. */
+  orthographic: boolean;
+  children?: ReactNode;
+}
+
+/** Bloom only picks up luminance above this (linear HDR): lit palette surfaces stay below ~1.0, LEDs are boosted above. */
+export const BLOOM_THRESHOLD = 1.05;
+
+export function LookEffects({ settings, orthographic, children }: LookEffectsProps) {
+  return (
+    <EffectComposer multisampling={0} frameBufferType={HalfFloatType} depthBuffer>
+      <N8AO
+        enabled={settings.ao && !orthographic}
+        aoRadius={1.6}
+        distanceFalloff={1.2}
+        intensity={2.1}
+        quality={settings.aoQuality}
+        halfRes={settings.aoHalfRes}
+        color="#1d2c5e"
+      />
+      {settings.bloom ? (
+        <Bloom
+          mipmapBlur
+          luminanceThreshold={BLOOM_THRESHOLD}
+          luminanceSmoothing={0.12}
+          intensity={0.9}
+          radius={0.55}
+          levels={5}
+          resolutionScale={settings.bloomResolutionScale}
+        />
+      ) : (
+        <></>
+      )}
+      {settings.tiltShift ? <TiltShift blendFunction={BlendFunction.NORMAL} focusArea={0.6} feather={0.35} offset={0.02} kernelSize={KernelSize.SMALL} resolutionScale={0.5} /> : <></>}
+      {children}
+      <ToneMapping mode={ToneMappingMode.NEUTRAL} />
+      {settings.lut ? <LUT lut={getGradeLut()} tetrahedralInterpolation /> : <></>}
+      {settings.smaa ? <SMAA /> : <></>}
+    </EffectComposer>
+  );
+}

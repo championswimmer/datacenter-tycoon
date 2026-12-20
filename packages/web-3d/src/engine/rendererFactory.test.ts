@@ -1,4 +1,4 @@
-import { AgXToneMapping, NoToneMapping, PCFShadowMap, SRGBColorSpace, type WebGLRenderer } from "three";
+import { NeutralToneMapping, NoToneMapping, PCFShadowMap, SRGBColorSpace, type WebGLRenderer } from "three";
 import { describe, expect, it, vi } from "vitest";
 import {
   applyRendererSettings,
@@ -43,13 +43,13 @@ describe("applyRendererSettings", () => {
   const fakeRenderer = () =>
     ({ shadowMap: { enabled: false, type: 0 }, toneMapping: 0, outputColorSpace: "", toneMappingExposure: 0 }) as unknown as WebGLRenderer;
 
-  it("sets sRGB output, AgX tone mapping and PCF shadows (idempotent, so it can be re-applied after R3F's defaults)", () => {
+  it("sets sRGB output, Neutral tone mapping and PCF shadows (idempotent, so it can be re-applied after R3F's defaults)", () => {
     const renderer = fakeRenderer();
     renderer.toneMapping = 4; // R3F's ACES default
     applyRendererSettings(renderer);
     applyRendererSettings(renderer);
     expect(renderer.outputColorSpace).toBe(SRGBColorSpace);
-    expect(renderer.toneMapping).toBe(AgXToneMapping);
+    expect(renderer.toneMapping).toBe(NeutralToneMapping);
     expect(renderer.shadowMap.enabled).toBe(true);
     expect(renderer.shadowMap.type).toBe(PCFShadowMap);
   });
@@ -61,7 +61,7 @@ describe("applyRendererSettings", () => {
     expect(renderer.toneMapping).toBe(NoToneMapping);
     setToneMappingOwner("renderer");
     applyRendererSettings(renderer);
-    expect(renderer.toneMapping).toBe(AgXToneMapping);
+    expect(renderer.toneMapping).toBe(NeutralToneMapping);
   });
 });
 
