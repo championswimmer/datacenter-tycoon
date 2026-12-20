@@ -4,7 +4,7 @@ import type { GameStore } from "./gameStore.js";
 
 /**
  * Returns a snapshot of the full GameState, re-rendering every time
- * the store is updated. Powered by React 18's `useSyncExternalStore`.
+ * the store is updated. Powered by React's `useSyncExternalStore`.
  *
  * Prefer `useGameSelector` (via storeContext) for derived data — it avoids
  * re-rendering when only unrelated parts of the state change.

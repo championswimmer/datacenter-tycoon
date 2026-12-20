@@ -1,7 +1,7 @@
 {
   "name": "@datacenter-tycoon/web",
   "version": "0.1.0",
-  "description": "Web frontend for Datacenter Tycoon — React 18 + Vite, neon control center theme.",
+  "description": "Web frontend for Datacenter Tycoon — React 19 + Vite, neon control center theme.",
   "type": "module",
   "private": true,
   "scripts": {
@@ -19,14 +19,14 @@
   },
   "dependencies": {
     "@datacenter-tycoon/game-logic": "*",
-    "react": "^18.3.1",
-    "react-dom": "^18.3.1"
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
   },
   "devDependencies": {
-    "@testing-library/react": "^16.3.0",
+    "@testing-library/react": "^16.3.3",
     "@testing-library/user-event": "^14.6.1",
-    "@types/react": "^18.3.23",
-    "@types/react-dom": "^18.3.7",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^4.5.1",
     "@vitest/coverage-v8": "^3.2.4",
     "jsdom": "^26.1.0",

@@ -6,7 +6,8 @@ const DIST_ASSETS_DIR = path.resolve("dist/assets");
 const STRICT_MODE = process.argv.includes("--strict");
 
 const BUDGETS = {
-  jsGzipBytes: 150 * 1024,
+  // Raised from 150 KB when the workspace moved to React 19 (react-dom 19 is ~24 KB gzip larger; #83).
+  jsGzipBytes: 175 * 1024,
   cssGzipBytes: 30 * 1024,
   imageBytes: 1100 * 1024,
 };
