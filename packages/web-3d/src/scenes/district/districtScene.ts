@@ -12,13 +12,13 @@
 import { Box3, Frustum, Group, Matrix4, Raycaster, Vector2, type Camera } from "three";
 import { disposeObject3D } from "../../engine/disposal";
 import type { SceneModule } from "../../engine/sceneModule";
+import type { ScenePick } from "../../engine/scenePick";
 import type { SceneBounds, SceneRoute } from "../../engine/types";
 import type { RenderBuilding, RenderModel } from "../../model/types";
 import { AnimationClock } from "../../sync/animationClock";
 import { buildAvailableMarker, buildCampus, buildFreeSlots, buildOverflowGround } from "./campus";
 import { districtWorldRect, generateDistrict, type District } from "./districtGenerator";
 import { districtQuality, type DistrictQuality } from "./quality";
-import { requestBuildDatacenter } from "./districtEvents";
 import { layoutDistrict, pickDistrict, type DatacenterLotInput, type DistrictLayout, type DistrictPick } from "./districtLayout";
 import { linksSignature, planInfrastructureLinks, powerNetworkPolylines, type LinkBuilding } from "./infrastructureLinks";
 import { buildFiberLinks, buildPowerNetwork } from "./linkMeshes";
@@ -37,6 +37,8 @@ export interface DistrictSceneModule extends SceneModule<RenderModel> {
   getLayout(): DistrictLayout | null;
   /** Resolve a screen point (NDC) to what is there; the same path a click takes. */
   pickAt(ndcX: number, ndcY: number, camera: Camera): DistrictPick | null;
+  /** Same as `SceneModule.pick`, non-optional: the datacenter campus / "build here" lot under a screen point. */
+  pick(ndcX: number, ndcY: number, camera: Camera): ScenePick | null;
   /** Ambient objects, for tests and debugging. */
   getAmbient(): { traffic: Traffic | null; steam: Steam | null; running: boolean };
 }
@@ -239,10 +241,18 @@ export function createDistrictScene(options: DistrictSceneOptions = {}): Distric
     return pickDistrict(raycaster.ray, layout);
   };
 
+  const pick = (ndcX: number, ndcY: number, camera: Camera): ScenePick | null => {
+    const hit = pickAt(ndcX, ndcY, camera);
+    if (hit?.kind === "datacenter") return { kind: "datacenter", datacenterId: hit.datacenterId };
+    if (hit?.kind === "available" && regionId) return { kind: "buildLot", regionId };
+    return null;
+  };
+
   return {
     id: "district",
     root,
     bounds,
+    pick,
     getDistrict: () => district,
     getLayout: () => layout,
     pickAt,
@@ -256,17 +266,8 @@ export function createDistrictScene(options: DistrictSceneOptions = {}): Distric
       }
       regionId = route.regionId;
       active = true;
-      unsubscribers = [
-        districtQuality.subscribe(applyQuality),
-        context.select?.subscribe((event) => {
-          const camera = context.getCamera?.();
-          const id = regionId;
-          if (!camera || !id) return;
-          const pick = pickAt(event.ndcX, event.ndcY, camera);
-          if (pick?.kind === "datacenter") context.navigate?.({ scene: "hall", datacenterId: pick.datacenterId });
-          else if (pick?.kind === "available") requestBuildDatacenter(id);
-        }) ?? (() => undefined),
-      ];
+      // Clicks / taps are routed by the interaction layer (`src/interaction`), which calls `pick`.
+      unsubscribers = [districtQuality.subscribe(applyQuality)];
       context.invalidate();
     },
     unmount() {

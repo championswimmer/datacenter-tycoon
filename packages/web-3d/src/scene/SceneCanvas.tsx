@@ -8,6 +8,8 @@ import { LoadingOverlay } from "../engine/LoadingOverlay.js";
 import { useAdaptiveDpr } from "../engine/adaptiveDpr.js";
 import { SceneHost } from "../engine/SceneHost.js";
 import { useRenderModel } from "../model/useRenderModel.js";
+import { setActiveEngine } from "../interaction/engineRegistry.js";
+import { InteractionHost } from "../interaction/InteractionHost.js";
 import {
   applyRendererSettings,
   createRenderer,
@@ -83,6 +85,7 @@ export default function SceneCanvas({ route, projection, bench = false, showFps 
 
   const onEngine = useCallback(
     (engine: Engine | null) => {
+      setActiveEngine(engine); // the interaction layer and HUD read the live engine from the registry (#141)
       if (!debug) return;
       const win = window as unknown as { __web3d?: unknown };
       win.__web3d = engine ? { engine, gl: rendererRef.current, assets } : undefined;
@@ -150,6 +153,7 @@ export default function SceneCanvas({ route, projection, bench = false, showFps 
             onEngine={onEngine}
             onError={(error) => console.warn("[web-3d] scene error", error)}
           />
+          <InteractionHost model={model} />
           {showFps && <FpsProbe onSample={setFps} />}
         </Canvas>
       )}
