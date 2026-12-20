@@ -8,6 +8,7 @@ import { navigateToDc } from "../../router/hashRouter.js";
 import { InsufficientFunds } from "./InsufficientFunds.js";
 import { useDialogFocus } from "../dialogFocus.js";
 import styles from "./NewDatacenterModal.module.css";
+import { formatMoney } from "../../store/formatMoney.js";
 
 interface NewDatacenterModalProps {
   onClose: () => void;
@@ -25,12 +26,6 @@ function tierLabel(spec: DatacenterSpec): string {
   if (spec.capexCost < 500_000)   return "STARTER";
   if (spec.capexCost < 5_000_000) return "PROFESSIONAL";
   return "ENTERPRISE";
-}
-
-function formatMoney(n: number): string {
-  if (n >= 1_000_000) return `$${(n / 1_000_000).toFixed(2)}M`;
-  if (n >= 1_000)     return `$${(n / 1_000).toFixed(1)}K`;
-  return `$${n.toLocaleString()}`;
 }
 
 function formatBtu(n: number): string {

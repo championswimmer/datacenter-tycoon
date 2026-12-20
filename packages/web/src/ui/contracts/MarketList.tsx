@@ -17,12 +17,7 @@ import {
 import { useTickFraction } from "../../store/tickFractionStore.js";
 import { monthsAndDaysBetween, formatRemaining } from "../../store/gameTime.js";
 import styles from "./MarketList.module.css";
-
-function fmt(n: number): string {
-  if (n >= 1_000_000) return `$${(n / 1_000_000).toFixed(2)}M`;
-  if (n >= 1_000) return `$${(n / 1_000).toFixed(1)}K`;
-  return `$${n.toLocaleString()}`;
-}
+import { formatMoney as fmt } from "../../store/formatMoney.js";
 
 const ZERO_CAPACITY: Capacity = { vCpu: 0, ramGb: 0, storageTb: 0, gpuFlops: 0 };
 type FitDisplayStatus = "fits" | "partial" | "none" | "wrong-region";

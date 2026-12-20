@@ -3,17 +3,13 @@ import { selectLedger } from "../../store/selectors.js";
 import type { LedgerEntry, LedgerEntryType } from "@datacenter-tycoon/game-logic";
 import { tickToGameDate, formatGameDateShort } from "../../store/gameTime.js";
 import styles from "./LogFeed.module.css";
+import { formatMoney } from "../../store/formatMoney.js";
 
 const LOG_LIMIT = 50;
 const GITHUB_REPO_URL = "https://github.com/championswimmer/datacenter-tycoon";
 
 function formatAmount(entry: LedgerEntry): string {
-  const n = entry.amount;
-  const abs = Math.abs(n);
-  const sign = n >= 0 ? "+" : "-";
-  if (abs >= 1_000_000) return `${sign}$${(abs / 1_000_000).toFixed(2)}M`;
-  if (abs >= 1_000)     return `${sign}$${(abs / 1_000).toFixed(1)}K`;
-  return `${sign}$${abs.toLocaleString()}`;
+  return formatMoney(entry.amount, { showSign: true });
 }
 
 const TYPE_LABEL: Record<LedgerEntryType, string> = {

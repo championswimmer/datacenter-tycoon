@@ -230,4 +230,16 @@ describe("TopBar", () => {
     expect(link.getAttribute("href")).toBe("/3d/");
     expect(link.textContent).toBe("3D");
   });
+
+  it("writes a negative cash balance with the sign before the currency symbol", () => {
+    const base = newGame(42, { playerName: "Acme Corp" });
+    const broke = { ...base, player: { ...base.player, cash: -9888.79 } } as GameState;
+    const { container } = render(
+      <Wrapper state={broke}>
+        <TopBar speed={1} onSpeedChange={() => {}} />
+      </Wrapper>,
+    );
+    expect(container.textContent).toContain("-$9.9K");
+    expect(container.textContent).not.toContain("$-");
+  });
 });

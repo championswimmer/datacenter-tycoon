@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import type { DatacenterUpgradeTrackView, Money } from "@datacenter-tycoon/game-logic";
 import { useDialogFocus } from "../dialogFocus.js";
 import styles from "./UpgradeConfirmationModal.module.css";
+import { formatMoneyExact as formatMoney } from "../../store/formatMoney.js";
 
 interface UpgradeConfirmationModalProps {
   track: DatacenterUpgradeTrackView;
@@ -9,10 +10,6 @@ interface UpgradeConfirmationModalProps {
   canAfford: boolean;
   onClose: () => void;
   onConfirm: () => void;
-}
-
-function formatMoney(value: number): string {
-  return `$${value.toLocaleString()}`;
 }
 
 function formatDeltaMoney(value: number): string {

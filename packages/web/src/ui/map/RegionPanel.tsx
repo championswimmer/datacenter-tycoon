@@ -6,6 +6,7 @@ import { selectCash, selectRegionFabricSummary } from "../../store/selectors.js"
 import { ProgressBar } from "../../theme/primitives/index.js";
 import { navigateToDc } from "../../router/hashRouter.js";
 import styles from "./RegionPanel.module.css";
+import { formatMoneyExact } from "../../store/formatMoney.js";
 
 interface RegionPanelProps {
   region: Region;
@@ -66,7 +67,7 @@ export function RegionPanel({ region, datacenters, onClose, onBuild }: RegionPan
     && !canAffordFabricJoin
     && fabricSummary.datacenters.some((datacenter) => datacenter.linkMode !== null && !datacenter.fabricConnected);
   const fabricAffordabilityWarning = fabricSummary
-    ? `Need $${fabricSummary.joinCost.toLocaleString()} cash to create or extend the regional fabric. Current cash: $${cash.toLocaleString()}.`
+    ? `Need ${formatMoneyExact(fabricSummary.joinCost)} cash to create or extend the regional fabric. Current cash: ${formatMoneyExact(cash)}.`
     : null;
 
   const handleFabricLink = useCallback((sourceDcId: Datacenter["id"], targetDcId: Datacenter["id"]) => {
