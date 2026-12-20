@@ -84,7 +84,7 @@ export function Hud({ route = { scene: "world" }, projection = "perspective", on
 
   return (
     <div className={styles.hud} data-testid="hud" ref={hudRef}>
-      <div className={styles.panel} data-testid="hud-panel-top" ref={topRef}>
+      <div className={`${styles.panel} ${styles.topPanel}`} data-testid="hud-panel-top" ref={topRef}>
         <TopBar speed={speed} onSpeedChange={setSpeed} onOpenTutorial={() => setShowTutorial(true)} />
       </div>
       {/* One flow column for the scene nav and the management menu: they stack, so one can never sit behind the other. */}
@@ -120,7 +120,7 @@ export function Hud({ route = { scene: "world" }, projection = "perspective", on
       <HudPanelHost panel={panel} route={route} onOpen={setPanel} onClose={closePanel} />
       {onProjectionChange && (
         <div className={`${styles.panel} ${styles.settingsPanel}`} data-testid="hud-panel-settings">
-          <SettingsMenu projection={projection} onProjectionChange={onProjectionChange} />
+          <SettingsMenu projection={projection} onProjectionChange={onProjectionChange} onOpenCredits={() => setPanel({ kind: "credits" })} />
         </div>
       )}
       {showTutorial && (
