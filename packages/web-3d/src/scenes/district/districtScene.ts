@@ -61,8 +61,25 @@ export function districtFocus(layout: DistrictLayout): { x: number; z: number } 
     minZ = Math.min(minZ, lot.rect.minZ);
     maxZ = Math.max(maxZ, lot.rect.maxZ);
   }
-  return { x: (minX + maxX) / 2, z: (minZ + maxZ) / 2 };
+  const centre = { x: (minX + maxX) / 2, z: (minZ + maxZ) / 2 };
+  if (maxX - minX <= FOCUS_MAX_SPAN && maxZ - minZ <= FOCUS_MAX_SPAN) return centre;
+  // Campuses too far apart for one default view: the middle of them is empty land, so start on the lot nearest to it.
+  let best = layout.lots[0]!.rect;
+  let bestDistance = Infinity;
+  for (const lot of layout.lots) {
+    const x = (lot.rect.minX + lot.rect.maxX) / 2;
+    const z = (lot.rect.minZ + lot.rect.maxZ) / 2;
+    const distance = Math.hypot(x - centre.x, z - centre.z);
+    if (distance < bestDistance) {
+      bestDistance = distance;
+      best = lot.rect;
+    }
+  }
+  return { x: (best.minX + best.maxX) / 2, z: (best.minZ + best.maxZ) / 2 };
 }
+
+/** Widest spread of lots (world units) that the default district view still shows together. */
+const FOCUS_MAX_SPAN = 110;
 
 const DEFAULT_BOUNDS: SceneBounds = {
   minX: -220,
