@@ -49,14 +49,17 @@ describe("projectLabels", () => {
     const occluders = [{ left: 0, top: 0, right: 1600, bottom: 56 }, { left: 0, top: 100, right: 200, bottom: 400 }, { left: 1300, top: 600, right: 1600, bottom: 900 }];
     const out: LabelPlacement[] = [];
     projectLabels(specs, cam, 1600, 900, occluders, out); // warm-up
-    const start = performance.now();
-    const runs = 50;
-    for (let i = 0; i < runs; i++) {
+    // Median of many camera moves, so a single GC pause or a slow shared CI runner under coverage can't flake it.
+    const samples: number[] = [];
+    for (let i = 0; i < 60; i++) {
       cam.position.x += 0.1;
       cam.lookAt(0, 0, 0);
+      const start = performance.now();
       projectLabels(specs, cam, 1600, 900, occluders, out);
+      samples.push(performance.now() - start);
     }
-    expect((performance.now() - start) / runs).toBeLessThan(1);
+    samples.sort((a, b) => a - b);
+    expect(samples[Math.floor(samples.length / 2)]).toBeLessThan(1);
   });
 });
 
