@@ -241,8 +241,10 @@ the barrel `src/render/index.ts` exports them. Rules:
   fraction; the season comes from `tickToGameDate`. `nightGlow` (0..1) drives window emissive, rack LED intensity and the glass.
   Night is a bright blue hour on purpose; anything that should light up at night multiplies by `nightGlow.value`.
 - **Theme:** `theme/sunny.css` overrides the shared `--bg-*`, `--fg-*`, `--neon-*`, radius and font tokens under
-  `.web3d-theme` (class on `<html>`; the 2D client never loads it). Wrap UI that still uses hard-coded dark scrims in
-  `.web3d-dark` to restore the neon tokens. `theme/sunny.test.ts` audits AA contrast.
+  `.web3d-theme` (class on `<html>`; the 2D client never loads it). Shared surfaces that paint their own dark glass (start screen,
+  leaderboard, upgrade review, log footer, alert toast) expose `--start-*`, `--lb-*`, `--modal-*`, `--log-*`, `--alert-*` custom
+  properties whose inline fallbacks are the night values (so 2D is unchanged); `sunny.css` sets them, and `theme/sunny.test.ts`
+  fails if a shared module reads one that the theme does not set. `theme/sunny.test.ts` audits AA contrast.
 - **Contact shadows** (drei) were not added: N8AO covers contact darkening on medium/high.
 
 ## Importing shared web modules
@@ -331,7 +333,8 @@ How the pieces fit:
   `useHashPanels` (`hud/hudPanels.ts`: a bare `#/dc/<id>` is the 2D "close DC panel" action and re-syncs to the last scene route). Navigating world → district → hall, or
   using `engine.navigate`, works; the e2e specs go through the district. Fixing it needs a decision on the 2D hash grammar, so it is only documented here.
 - `frameloop="demand"` idles look like low fps to `PerformanceMonitor`; verdicts are ignored when frames are not continuous.
-- The shared `StartScreen` is dark-themed; the 3D app wraps it in `.web3d-dark`.
+- The TopBar's alert toast is an in-flow strip under the bar in 3D (`--alert-position: relative` in `sunny.css`): the HUD measures the bar's
+  height into `--hud-top`, so sheets, drawers, the overlay switcher and the tutorial card all start below it and can never be covered.
 - `renderer.info` counters in headless Chromium (SwiftShader) are exact, but frame times are not representative of GPUs.
 
 ## How to add a procedural prop (step by step)
