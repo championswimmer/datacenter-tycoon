@@ -15,11 +15,21 @@
   pointer-events: auto;
 }
 
-/* Management buttons (datacenters, contracts, finances, log, resources): left edge under the scene nav. */
+/*
+ * Left column under the top bar: the scene nav (breadcrumb + projection) with the management buttons (datacenters,
+ * contracts, finances, log, resources) stacked below it in normal flow. They used to be positioned independently
+ * (nav in flow, menu absolute at a guessed offset), which let the menu's first button cover the nav's second.
+ */
+.leftColumn {
+  align-self: flex-start;
+  display: flex;
+  flex-direction: column;
+  pointer-events: none;
+}
+
 .menuPanel {
-  position: absolute;
-  top: calc(var(--hud-top, 56px) + 56px);
-  left: max(8px, var(--safe-area-left, 0px));
+  align-self: flex-start; /* hug the buttons, not the (wider) nav row, so scene labels beside the column are not clipped */
+  margin-left: max(8px, var(--safe-area-left, 0px));
 }
 
 /* Phone: the menu is one row along the bottom edge; bottom-anchored panels sit above it. */
@@ -28,6 +38,8 @@
   /* The top bar's alert banner hangs below the bar on phones and would cover the scene nav. */
   .navPanel { margin-top: 56px; }
   .menuPanel {
+    position: absolute;
+    margin-left: 0;
     top: auto;
     left: max(8px, var(--safe-area-left, 0px));
     right: max(8px, var(--safe-area-right, 0px));

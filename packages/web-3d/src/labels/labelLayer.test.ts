@@ -115,3 +115,39 @@ describe("LabelLayer", () => {
     expect(container.children).toHaveLength(0);
   });
 });
+
+describe("LabelLayer collision avoidance", () => {
+  it("separates opted-in labels that would overlap and swaps in the compact text when needed; others are untouched", () => {
+    const cam = camera();
+    const layer = new LabelLayer(container, { capacity: 4 });
+    // Two nearly coincident region labels (opted in) and one datacenter label at the same spot (not opted in).
+    layer.setLabels([
+      { id: "a", kind: "region", text: "AAA · Alpha city", x: 0, y: 2, z: 0, priority: 9, avoidOverlap: true, compactText: "AAA" },
+      { id: "b", kind: "region", text: "BBB · Beta city", x: 0.2, y: 2, z: 0, priority: 5, avoidOverlap: true, compactText: "BBB" },
+      { id: "c", kind: "datacenter", text: "plain", x: 0, y: 2, z: 0 },
+    ]);
+    layer.update(cam, 1600, 900);
+    const [a, b, c] = layer.elements;
+    const transform = (el: HTMLElement) => el.style.transform;
+    expect(a!.textContent).toBe("AAA · Alpha city");
+    expect(b!.style.display).toBe("");
+    expect(transform(b!)).not.toBe(transform(a!)); // moved away from the higher-priority label...
+    expect(b!.textContent === "BBB" || b!.textContent === "BBB · Beta city").toBe(true);
+    expect(transform(c!)).toBe(transform(a!)); // ...while a label that did not opt in stays where it projects
+  });
+
+  it("restores the full text once nothing collides any more", () => {
+    const cam = camera();
+    const layer = new LabelLayer(container, { capacity: 2 });
+    const pair = (bx: number): LabelSpec[] => [
+      { id: "a", kind: "region", text: "AAA · Alpha city", x: 0, y: 2, z: 0, priority: 9, avoidOverlap: true, compactText: "AAA" },
+      { id: "b", kind: "region", text: "BBB · Beta city", x: bx, y: 2, z: 0, priority: 5, avoidOverlap: true, compactText: "BBB" },
+    ];
+    layer.setLabels(pair(1));
+    layer.update(cam, 1600, 900);
+    expect(layer.elements[1]!.textContent).toBe("BBB");
+    layer.setLabels(pair(30));
+    layer.update(cam, 1600, 900);
+    expect(layer.elements[1]!.textContent).toBe("BBB · Beta city");
+  });
+});

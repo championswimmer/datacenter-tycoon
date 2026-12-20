@@ -86,13 +86,16 @@ export function Hud({ route = { scene: "world" }, projection = "perspective", on
       <div className={styles.panel} data-testid="hud-panel-top" ref={topRef}>
         <TopBar speed={speed} onSpeedChange={setSpeed} onOpenTutorial={() => setShowTutorial(true)} />
       </div>
-      {onProjectionChange && (
-        <div className={`${styles.panel} ${styles.navPanel}`} data-testid="hud-panel-nav">
-          <SceneNav route={route} projection={projection} onProjectionChange={onProjectionChange} />
+      {/* One flow column for the scene nav and the management menu: they stack, so one can never sit behind the other. */}
+      <div className={styles.leftColumn} data-testid="hud-left-column">
+        {onProjectionChange && (
+          <div className={`${styles.panel} ${styles.navPanel}`} data-testid="hud-panel-nav">
+            <SceneNav route={route} projection={projection} onProjectionChange={onProjectionChange} />
+          </div>
+        )}
+        <div className={`${styles.panel} ${styles.menuPanel}`} data-testid="hud-panel-menu">
+          <HudMenu route={route} active={panel?.kind ?? null} onOpen={setPanel} onClose={closePanel} />
         </div>
-      )}
-      <div className={`${styles.panel} ${styles.menuPanel}`} data-testid="hud-panel-menu">
-        <HudMenu route={route} active={panel?.kind ?? null} onOpen={setPanel} onClose={closePanel} />
       </div>
       {route.scene === "world" && <WorldHud />}
       {route.scene === "district" && (
