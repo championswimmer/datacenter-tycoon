@@ -31,6 +31,12 @@ export function parseSceneRoute(hash: string): SceneRoute {
   return WORLD;
 }
 
+/** Hashes the shared 2D components write that open HUD panels in 3D (#144) rather than change the scene. */
+export function isPanelHash(hash: string): boolean {
+  const view = parseRoute(hash).view;
+  return view === "contracts" || view === "finances" || view === "log" || view === "map";
+}
+
 export function sceneRouteToHash(route: SceneRoute): string {
   switch (route.scene) {
     case "world":
@@ -78,6 +84,9 @@ function snapshot(): SceneRoute {
   const hash = window.location.hash;
   if (hash !== cachedHash) {
     cachedHash = hash;
+    // `#/contracts`, `#/finances`, `#/log`, `#/map` come from the shared 2D components and open HUD panels (#144): the
+    // scene must not move (the HUD rewrites the hash back to the scene route right after).
+    if (isPanelHash(hash)) return cachedRoute;
     const next = parseSceneRoute(hash);
     // Keep object identity stable when the route did not actually change (e.g. `#/dc/x/power` → `#/dc/x/floor`).
     if (sceneRouteKey(next) !== sceneRouteKey(cachedRoute)) cachedRoute = next;
