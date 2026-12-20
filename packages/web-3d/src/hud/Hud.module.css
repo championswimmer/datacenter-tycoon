@@ -14,3 +14,10 @@
 .panel {
   pointer-events: auto;
 }
+
+/* Camera controls cheat-sheet: bottom-left, clear of the safe areas. */
+.helpPanel {
+  position: absolute;
+  left: max(8px, var(--safe-area-left, 0px));
+  bottom: max(8px, var(--safe-area-bottom, 0px));
+}
