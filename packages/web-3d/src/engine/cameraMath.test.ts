@@ -3,12 +3,18 @@ import {
   CAMERA_BASE_YAW_DEG,
   CAMERA_FOV_DEG,
   CAMERA_PITCH_DEG,
+  NORTH_UP_YAW_DEG,
+  baseYawOf,
   clampDistance,
+  clampTargetForView,
+  resolveBounds,
+  yawStepsForDeg,
   clampTarget,
   computeCameraPose,
   damp,
   distanceForZoom,
   distanceToFit,
+  groundBasis,
   panDeltaFromDirection,
   panDeltaFromPixels,
   rayGroundHit,
@@ -157,5 +163,98 @@ describe("rayGroundHit / zoom toward cursor", () => {
     const noCursor = zoomTowardCursor(goal, 0.001, null, 1, false, bounds);
     expect(noCursor.distance).toBe(200);
     expect(noCursor.target).toEqual([49, 29]);
+  });
+});
+
+describe("per-scene base yaw", () => {
+  it("defaults to the 45° diagonal and honours `baseYawDeg` (north-up = 0)", () => {
+    expect(baseYawOf(bounds)).toBe(CAMERA_BASE_YAW_DEG);
+    expect(baseYawOf({ baseYawDeg: NORTH_UP_YAW_DEG })).toBe(0);
+    expect(yawDegForSteps(0)).toBe(45);
+    expect(yawDegForSteps(1, 0)).toBe(90);
+    expect(yawDegForSteps(-1, 0)).toBe(-90);
+    expect(snapYawDeg(40, 0)).toBe(0);
+    expect(snapYawDeg(50, 0)).toBe(90);
+    expect(yawStepsForDeg(180, 0)).toBe(2);
+  });
+
+  it("north-up: the camera is south of the target, screen-up is north (−z) and screen-right is east (+x)", () => {
+    const pose = computeCameraPose({ target: [10, 20], yawDeg: NORTH_UP_YAW_DEG, distance: 100 });
+    expect(pose.position[0]).toBeCloseTo(10, 9);
+    expect(pose.position[2]).toBeGreaterThan(20);
+    const basis = groundBasis(NORTH_UP_YAW_DEG);
+    expect(basis.right[0]).toBeCloseTo(1, 9);
+    expect(basis.right[1]).toBeCloseTo(0, 9);
+    expect(basis.forward[0]).toBeCloseTo(0, 9);
+    expect(basis.forward[1]).toBeCloseTo(-1, 9);
+  });
+});
+
+describe("viewport framing", () => {
+  const framed: SceneBounds = {
+    minX: -120,
+    maxX: 120,
+    minZ: -60,
+    maxZ: 60,
+    minDistance: 45,
+    maxDistance: 480,
+    defaultDistance: 260,
+    baseYawDeg: 0,
+    yawLocked: true,
+    framing: { defaultHalfWidth: 100, maxHalfWidth: 120 },
+  };
+  const halfWidthAtTarget = (b: SceneBounds, aspect: number) => {
+    const hit = rayGroundHit({ target: [0, 0], yawDeg: 0, distance: b.defaultDistance, ndc: [1, 0], aspect, orthographic: false })!;
+    return hit[0];
+  };
+
+  it("leaves bounds without `framing` untouched", () => {
+    expect(resolveBounds(bounds, 0.5)).toBe(bounds);
+    expect(resolveBounds(framed, 0)).toBe(framed);
+  });
+
+  it("derives the distances from the aspect so the screen's centre line spans the framing width", () => {
+    for (const aspect of [390 / 844, 1280 / 800, 2.4]) {
+      const resolved = resolveBounds({ ...framed, minDistance: 1 }, aspect);
+      expect(halfWidthAtTarget(resolved, aspect)).toBeCloseTo(100, 6);
+      expect(resolved.maxDistance).toBeGreaterThanOrEqual(resolved.defaultDistance);
+    }
+    const narrow = resolveBounds(framed, 390 / 844);
+    const wide = resolveBounds(framed, 1280 / 800);
+    expect(narrow.defaultDistance).toBeGreaterThan(wide.defaultDistance);
+    expect(wide.maxDistance).toBeGreaterThan(wide.defaultDistance);
+  });
+
+  it("uses the wider landscape framing on wide screens and blends in from a square viewport", () => {
+    const withWide: SceneBounds = { ...framed, minDistance: 1, framing: { defaultHalfWidth: 100, wideDefaultHalfWidth: 130, maxHalfWidth: 140 } };
+    expect(halfWidthAtTarget(resolveBounds(withWide, 0.5), 0.5)).toBeCloseTo(100, 6);
+    expect(halfWidthAtTarget(resolveBounds(withWide, 1.6), 1.6)).toBeCloseTo(130, 6);
+    const mid = halfWidthAtTarget(resolveBounds(withWide, 1.2), 1.2);
+    expect(mid).toBeGreaterThan(100);
+    expect(mid).toBeLessThan(130);
+  });
+
+  it("clamps the target so the view's centre-line footprint stays inside the rectangle", () => {
+    const aspect = 1280 / 800;
+    const resolved = resolveBounds(framed, aspect);
+    const zoomedIn = resolved.defaultDistance / 2;
+    const view = { yawDeg: 0, distance: zoomedIn, aspect, orthographic: false };
+    const [x] = clampTargetForView([500, 0], resolved, view);
+    const edge = rayGroundHit({ target: [x, 0], yawDeg: 0, distance: zoomedIn, ndc: [1, 0], aspect, orthographic: false })![0];
+    expect(edge).toBeCloseTo(120, 6);
+    const [xl] = clampTargetForView([-500, 0], resolved, view);
+    const left = rayGroundHit({ target: [xl, 0], yawDeg: 0, distance: zoomedIn, ndc: [-1, 0], aspect, orthographic: false })![0];
+    expect(left).toBeCloseTo(-120, 6);
+    // A target already inside is left alone.
+    expect(clampTargetForView([3, 4], resolved, view)[0]).toBe(3);
+  });
+
+  it("centres the target on an axis where the view is larger than the rectangle", () => {
+    const aspect = 390 / 844;
+    const resolved = resolveBounds(framed, aspect);
+    const view = { yawDeg: 0, distance: resolved.defaultDistance, aspect, orthographic: false };
+    // The phone sees far more than 120 units of depth: z is pinned to the rectangle's centre whatever was asked.
+    expect(clampTargetForView([0, 50], resolved, view)[1]).toBe(0);
+    expect(clampTargetForView([0, -50], resolved, view)[1]).toBe(0);
   });
 });

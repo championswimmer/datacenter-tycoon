@@ -1,6 +1,6 @@
-import { PerspectiveCamera } from "three";
+import { PerspectiveCamera, Vector3 } from "three";
 import { describe, expect, it } from "vitest";
-import { CAMERA_BASE_YAW_DEG, yawDegForSteps } from "./cameraMath.js";
+import { CAMERA_BASE_YAW_DEG, NORTH_UP_YAW_DEG, yawDegForSteps } from "./cameraMath.js";
 import { CameraRig } from "./cameraRig.js";
 import type { SceneBounds } from "./types.js";
 
@@ -150,5 +150,141 @@ describe("CameraRig", () => {
     rig.normaliseYaw();
     expect(rig.goalYawSteps).toBe(1);
     expect(rig.yawDeg).toBe(yawDegForSteps(1));
+  });
+});
+
+const northUp: SceneBounds = {
+  minX: -120,
+  maxX: 120,
+  minZ: -60,
+  maxZ: 60,
+  minDistance: 45,
+  maxDistance: 480,
+  defaultDistance: 260,
+  baseYawDeg: NORTH_UP_YAW_DEG,
+  yawLocked: true,
+  framing: { defaultHalfWidth: 118, wideDefaultHalfWidth: 128, maxHalfWidth: 120 },
+};
+
+/** Screen position (NDC) of a ground point. */
+function ndcOf(rig: CameraRig, x: number, z: number): Vector3 {
+  rig.camera.updateMatrixWorld();
+  return new Vector3(x, 0, z).project(rig.camera);
+}
+
+describe("CameraRig per-scene base yaw", () => {
+  it("scenes without `baseYawDeg` keep the diagonal base and 90° steps (district / hall)", () => {
+    const rig = makeRig();
+    expect(rig.yawDeg).toBe(45);
+    expect(rig.yawLocked).toBe(false);
+    rig.rotateSteps(1);
+    settle(rig);
+    expect(rig.yawDeg).toBe(135);
+    rig.rotateSteps(2);
+    settle(rig);
+    expect(rig.yawDeg).toBe(315);
+    expect(rig.yawIndex).toBe(3);
+  });
+
+  it("honours a scene's `baseYawDeg`: index 0 sits on it and 90° steps are relative to it", () => {
+    const rig = new CameraRig({ ...bounds, baseYawDeg: 0 });
+    rig.setViewport(1200, 800);
+    expect(rig.yawDeg).toBe(0);
+    rig.rotateSteps(1);
+    settle(rig);
+    expect(rig.yawDeg).toBe(90);
+    expect(rig.yawIndex).toBe(1);
+    expect(rig.getView().yawIndex).toBe(1);
+    rig.rotateSteps(8);
+    settle(rig);
+    rig.normaliseYaw();
+    expect(rig.yawDeg).toBe(90);
+  });
+
+  it("world (north-up, locked): Q/E, twist and a stored yaw are all ignored", () => {
+    const rig = new CameraRig(northUp);
+    rig.setViewport(1280, 800);
+    rig.setBounds(northUp, { reset: true, snap: true });
+    expect(rig.yawLocked).toBe(true);
+    expect(rig.yawDeg).toBe(0);
+    rig.rotateSteps(1);
+    rig.rotateSteps(-3);
+    rig.setYawIndex(2);
+    expect(rig.update(1 / 60)).toBe(false);
+    expect(rig.yawDeg).toBe(0);
+    expect(rig.goalYawSteps).toBe(0);
+    rig.applyView({ yawIndex: 3, zoom: 1 }, { snap: true });
+    expect(rig.yawDeg).toBe(0);
+    expect(rig.getView().yawIndex).toBe(0);
+  });
+
+  it("north is at the top of the screen and west on the left in the world", () => {
+    const rig = new CameraRig(northUp);
+    rig.setViewport(1280, 800);
+    rig.update(0);
+    const north = ndcOf(rig, 0, -30);
+    const south = ndcOf(rig, 0, 30);
+    const west = ndcOf(rig, -30, 0);
+    const east = ndcOf(rig, 30, 0);
+    expect(north.y).toBeGreaterThan(south.y);
+    expect(west.x).toBeLessThan(east.x);
+    // Straight north-up: a vertical line on the map stays vertical on screen, not skewed like the 45° diagonal.
+    expect(north.x).toBeCloseTo(south.x, 9);
+    expect(west.y).toBeCloseTo(east.y, 9);
+    // And the pitch is still the 45° tilt (the world stays 3D).
+    expect(rig.perspective.position.y).toBeCloseTo(rig.getState().distance * Math.sin(Math.PI / 4), 6);
+  });
+
+  it("a locked scene that follows an unlocked one lands on its base yaw; the unlocked one is restored afterwards", () => {
+    const rig = makeRig();
+    rig.rotateSteps(1);
+    settle(rig);
+    rig.setBounds(northUp, { reset: true, snap: true });
+    expect(rig.yawDeg).toBe(0);
+    expect(rig.goalYawSteps).toBe(0);
+    rig.setBounds(bounds, { reset: true, snap: true });
+    rig.applyView({ yawIndex: 2, zoom: 1 }, { snap: true });
+    expect(rig.yawDeg).toBe(yawDegForSteps(2));
+  });
+});
+
+describe("CameraRig world framing", () => {
+  it("keeps the relative zoom through a viewport resize and re-derives the default distance", () => {
+    const rig = new CameraRig(northUp);
+    rig.setViewport(1280, 800);
+    rig.setBounds(northUp, { reset: true, snap: true });
+    const desktop = rig.distanceGoal;
+    rig.zoomBy(2);
+    expect(rig.zoom).toBeCloseTo(2, 6);
+    rig.setViewport(390, 844);
+    expect(rig.zoom).toBeCloseTo(2, 6);
+    expect(rig.resolvedBounds.defaultDistance).toBeGreaterThan(desktop);
+  });
+
+  it("never pans, zooms or restores outside the map", () => {
+    const rig = new CameraRig(northUp);
+    rig.setViewport(1280, 800);
+    rig.setBounds(northUp, { reset: true, snap: true });
+    rig.zoomBy(3);
+    rig.panByPixels(-1e6, 1e6);
+    rig.panByDirection(1, 1, 1e6);
+    settle(rig);
+    const edge = (ndcX: number) => {
+      rig.camera.updateMatrixWorld();
+      const [x, y] = [ndcX, 0];
+      const v = new Vector3(x, y, 0.5).unproject(rig.camera);
+      const dir = v.sub(rig.camera.position).normalize();
+      const t = -rig.camera.position.y / dir.y;
+      return rig.camera.position.x + dir.x * t;
+    };
+    expect(edge(1)).toBeLessThanOrEqual(120.001);
+    expect(edge(-1)).toBeGreaterThanOrEqual(-120.001);
+    rig.zoomBy(1e-6, [0.9, 0.9]);
+    settle(rig);
+    expect(rig.getState().distance).toBeCloseTo(rig.resolvedBounds.maxDistance, 6);
+    // Zoomed all the way out, the 240-unit-wide map fills the screen width: nothing left to pan.
+    rig.panByPixels(500, 0);
+    settle(rig);
+    expect(Math.abs(rig.getState().target[0])).toBeLessThan(1e-6);
   });
 });

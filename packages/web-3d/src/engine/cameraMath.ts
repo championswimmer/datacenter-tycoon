@@ -24,19 +24,27 @@ export function wrapYawIndex(index: number): number {
   return ((Math.round(index) % YAW_STEPS) + YAW_STEPS) % YAW_STEPS;
 }
 
+/** Yaw of the world map: camera south of the target looking north, so north is up and west is left. */
+export const NORTH_UP_YAW_DEG = 0;
+
+/** The base yaw (yaw index 0) of a scene: `bounds.baseYawDeg`, else the classic 45° diagonal. */
+export function baseYawOf(bounds: Pick<SceneBounds, "baseYawDeg">): number {
+  return bounds.baseYawDeg ?? CAMERA_BASE_YAW_DEG;
+}
+
 /** Yaw in degrees for an (unwrapped) yaw step count. Unwrapped so damping takes the short way round. */
-export function yawDegForSteps(steps: number): number {
-  return CAMERA_BASE_YAW_DEG + Math.round(steps) * YAW_STEP_DEG;
+export function yawDegForSteps(steps: number, baseYawDeg = CAMERA_BASE_YAW_DEG): number {
+  return baseYawDeg + Math.round(steps) * YAW_STEP_DEG;
 }
 
 /** Nearest yaw (degrees) that is on the 90° grid. */
-export function snapYawDeg(yawDeg: number): number {
-  return yawDegForSteps(Math.round((yawDeg - CAMERA_BASE_YAW_DEG) / YAW_STEP_DEG));
+export function snapYawDeg(yawDeg: number, baseYawDeg = CAMERA_BASE_YAW_DEG): number {
+  return yawDegForSteps(Math.round((yawDeg - baseYawDeg) / YAW_STEP_DEG), baseYawDeg);
 }
 
 /** Yaw step count (unwrapped) of a yaw already on the grid, or the nearest one. */
-export function yawStepsForDeg(yawDeg: number): number {
-  return Math.round((yawDeg - CAMERA_BASE_YAW_DEG) / YAW_STEP_DEG);
+export function yawStepsForDeg(yawDeg: number, baseYawDeg = CAMERA_BASE_YAW_DEG): number {
+  return Math.round((yawDeg - baseYawDeg) / YAW_STEP_DEG);
 }
 
 export function clamp(value: number, min: number, max: number): number {
@@ -50,6 +58,51 @@ export function clampTarget(target: Vec2, bounds: SceneBounds): [number, number]
 
 export function clampDistance(distance: number, bounds: SceneBounds): number {
   return clamp(distance, bounds.minDistance, bounds.maxDistance);
+}
+
+/**
+ * Bounds with the viewport-dependent distances resolved (`bounds.framing`): default / max distance are the distances
+ * at which the screen's centre line spans the framing half-widths for this aspect. Without `framing` returns `bounds`.
+ */
+export function resolveBounds(bounds: SceneBounds, aspect: number): SceneBounds {
+  const framing = bounds.framing;
+  if (!framing || !(aspect > 0)) return bounds;
+  const perHalfWidth = Math.tan((CAMERA_FOV_DEG * DEG) / 2) * aspect; // half-width at the target per unit distance
+  const wide = framing.wideDefaultHalfWidth ?? framing.defaultHalfWidth;
+  const halfWidth = framing.defaultHalfWidth + (wide - framing.defaultHalfWidth) * clamp((aspect - 1) / 0.4, 0, 1);
+  const defaultDistance = clamp(halfWidth / perHalfWidth, bounds.minDistance, Number.POSITIVE_INFINITY);
+  const maxDistance = Math.max(framing.maxHalfWidth / perHalfWidth, defaultDistance);
+  return { ...bounds, defaultDistance, maxDistance };
+}
+
+export interface ViewClampInput {
+  yawDeg: number;
+  distance: number;
+  aspect: number;
+  orthographic: boolean;
+}
+
+/**
+ * Clamps the target into the scene rectangle. With `bounds.framing` the whole view's centre-line footprint (left/right
+ * at mid-screen, top/bottom at mid-width) is kept inside the rectangle; on an axis where the view is larger than the
+ * rectangle the target is centred on the rectangle instead (so a portrait phone sees the full map width, never an arbitrary slice).
+ */
+export function clampTargetForView(target: Vec2, bounds: SceneBounds, view: ViewClampInput): [number, number] {
+  if (!bounds.framing) return clampTarget(target, bounds);
+  const at = (ndc: Vec2): [number, number] =>
+    rayGroundHit({ target: [0, 0], yawDeg: view.yawDeg, distance: view.distance, ndc, aspect: view.aspect, orthographic: view.orthographic }) ?? [0, 0];
+  const left = at([-1, 0]);
+  const right = at([1, 0]);
+  const top = at([0, 1]);
+  const bottom = at([0, -1]);
+  const offX = [left[0], right[0], top[0], bottom[0]];
+  const offZ = [left[1], right[1], top[1], bottom[1]];
+  const axis = (value: number, min: number, max: number, offsets: number[]): number => {
+    const lo = min - Math.min(...offsets);
+    const hi = max - Math.max(...offsets);
+    return lo > hi ? (min + max) / 2 : clamp(value, lo, hi);
+  };
+  return [axis(target[0], bounds.minX, bounds.maxX, offX), axis(target[1], bounds.minZ, bounds.maxZ, offZ)];
 }
 
 /** Zoom is expressed relative to the scene's default distance: `zoom = defaultDistance / distance`. */
@@ -229,8 +282,9 @@ export function zoomTowardCursor(
   aspect: number,
   orthographic: boolean,
   bounds: SceneBounds,
+  clampFor: (target: [number, number], distance: number) => [number, number] = (target) => clampTarget(target, bounds),
 ): CameraGoal {
-  const yawDeg = yawDegForSteps(goal.yawSteps);
+  const yawDeg = yawDegForSteps(goal.yawSteps, baseYawOf(bounds));
   const nextDistance = clampDistance(goal.distance / Math.max(factor, 1e-6), bounds);
   if (!ndc || nextDistance === goal.distance) {
     return { ...goal, distance: nextDistance };
@@ -239,10 +293,7 @@ export function zoomTowardCursor(
   const before = rayGroundHit({ ...ray, target: goal.target, distance: goal.distance });
   const after = rayGroundHit({ ...ray, target: goal.target, distance: nextDistance });
   if (!before || !after) return { ...goal, distance: nextDistance };
-  const target = clampTarget(
-    [goal.target[0] + before[0] - after[0], goal.target[1] + before[1] - after[1]],
-    bounds,
-  );
+  const target = clampFor([goal.target[0] + before[0] - after[0], goal.target[1] + before[1] - after[1]], nextDistance);
   return { target, yawSteps: goal.yawSteps, distance: nextDistance };
 }
 

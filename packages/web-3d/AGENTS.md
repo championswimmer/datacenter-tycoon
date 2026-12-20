@@ -136,10 +136,19 @@ packages/web-3d/src/
   `gl` factory, so `applyRendererSettings` is called again from `onCreated`.
 - **Context loss**: `ContextLossGuard` cancels the loss event, waits, nudges `restoreContext()`, and if the browser never
   restores it the canvas is remounted with a fresh renderer (no page reload; at most 3 per minute, then a Reload prompt).
-- **Camera**: ~30° FOV, 45° pitch, yaw = 45° + k·90° (index 0..3), damped; target and distance are clamped to per-scene
-  `SceneBounds`; orthographic keeps the perspective framing. Input: right/middle-drag pan, wheel zoom toward the cursor, Q/E
+- **Camera**: ~30° FOV, 45° pitch, yaw = `baseYawDeg` + k·90° (index 0..3, base 45° = the classic diagonal for district and
+  hall), damped; target and distance are clamped to per-scene `SceneBounds`; orthographic keeps the perspective framing.
+  **The world map is north-up**: its bounds set `baseYawDeg: 0` + `yawLocked` (north at the top, west on the left, same 45°
+  pitch), so Q/E, the touch twist and any persisted yaw are ignored there. Its `framing` derives the zoom-1 and max-zoom-out
+  distances from the viewport aspect (all eight regions fit 1280×800 and 390×844) and `clampTargetForView` keeps the view's
+  centre-line footprint inside the map rectangle. Persisted camera prefs are data-version 2: a version-1 world view (diagonal
+  yaw, zoom against the old default) is dropped on read and a stored world yaw is always read as 0. Do not rotate the world
+  geometry to fake a yaw: picking, labels and bounds all assume the ground plane is axis-aligned. Input: right/middle-drag pan, wheel zoom toward the cursor, Q/E
   rotate, WASD/arrows pan (ignored in inputs/dialogs); touch: one-finger pan, pinch, two-finger twist snaps 90°, tap selects.
   Click/tap emit `Engine.select` (`ScreenSelectEvent` with NDC) for picking (#141).
+- **Labels**: `LabelSpec.avoidOverlap` + `compactText` opt a label into `resolveLabelOverlaps` (labels/labelCollisions.ts, pure):
+  higher priority wins; a colliding label tries its compact text in place, one step up, below, two up/down, else hides. The
+  world region labels use it (e.g. phone: `DUB`, `FRA`, `DXB` lose their city name when the map is that dense).
 - **Routes**: `#/world`, `#/region/<regionId>`, `#/dc/<datacenterId>` (the 2D `#/dc/<id>/<tab>` form is accepted). Unknown
   regions/datacenters fall back to the world. Transitions are 700 ms (dolly + fade, swap at the midpoint, next scene preloaded
   meanwhile, holds if preload is slow, capped at 3 s).

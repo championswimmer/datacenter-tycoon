@@ -172,7 +172,7 @@ describe("Engine", () => {
     const storage = memoryStorage();
     storage.setItem(
       CAMERA_PREFS_KEY,
-      JSON.stringify({ version: 1, projection: "orthographic", scenes: { world: { yawIndex: 2, zoom: 1.5 } } }),
+      JSON.stringify({ version: 2, projection: "orthographic", scenes: { district: { yawIndex: 2, zoom: 1.5 } } }),
     );
     const prefs = new CameraPrefsStore(storage, 0, (fn) => (fn(), 0), () => undefined);
     const engine = new Engine({
@@ -181,14 +181,14 @@ describe("Engine", () => {
       invalidate: () => undefined,
       assets: new AssetLoader({ fetchBytes: async () => new ArrayBuffer(0), parse: async () => ({ scene: new Group() }) }),
       factories: {
-        world: () => ({ id: "world", root: new Group(), bounds: bounds(100), mount: () => undefined, update: () => false, dispose: () => undefined }),
-        district: () => { throw new Error("unused"); },
+        world: () => { throw new Error("unused"); },
+        district: () => ({ id: "district", root: new Group(), bounds: bounds(100), mount: () => undefined, update: () => false, dispose: () => undefined }),
         hall: () => { throw new Error("unused"); },
       },
       prefs,
     });
     expect(engine.projection).toBe("orthographic");
-    engine.navigate({ scene: "world" });
+    engine.navigate({ scene: "district", regionId: "r" });
     expect(engine.rig.getView()).toEqual({ yawIndex: 2, zoom: 1.5 });
     engine.dispose();
   });
