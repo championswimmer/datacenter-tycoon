@@ -72,14 +72,14 @@ owner: web-3d
   - [x] #137 Cutaway: roof fade, wall dithering and clipping as the camera nears
   - [x] #138 Maintenance staff in the hall
   - [x] #139 Info overlays: power, thermal, network, health
-- [ ] **Phase 8 — Interaction and HUD** ([#140](https://github.com/championswimmer/datacenter-tycoon/issues/140))
-  - [ ] #141 Picking: ground-plane ray → grid cell → entity
-  - [ ] #142 Place racks: ghost preview on legal slots
-  - [ ] #143 Move racks using `listRackMoveTargets`
-  - [ ] #144 HUD overlay: reuse the React dialogs over the canvas
-  - [ ] #145 In-world labels for regions, datacenters and alerts
-  - [ ] #146 Audio hooks for 3D events
-  - [ ] #147 Onboarding and tutorial adapted to the 3D scenes
+- [x] **Phase 8 — Interaction and HUD** ([#140](https://github.com/championswimmer/datacenter-tycoon/issues/140))
+  - [x] #141 Picking: ground-plane ray → grid cell → entity
+  - [x] #142 Place racks: ghost preview on legal slots
+  - [x] #143 Move racks using `listRackMoveTargets`
+  - [x] #144 HUD overlay: reuse the React dialogs over the canvas
+  - [x] #145 In-world labels for regions, datacenters and alerts
+  - [x] #146 Audio hooks for 3D events
+  - [x] #147 Onboarding and tutorial adapted to the 3D scenes
 - [ ] **Phase 9 — The look: lighting, post-processing, materials** ([#148](https://github.com/championswimmer/datacenter-tycoon/issues/148))
   - [ ] #149 Lighting: hemisphere + fitted directional sun + baked contact shadows
   - [ ] #150 Post-processing chain: N8AO, tilt-shift, bloom, LUT, SMAA
@@ -409,6 +409,47 @@ Verification: headless Chrome (SwiftShader) screenshots of the hall in all overl
 
 Steps are issues #141–#147. Acceptance: every 2D management action is reachable from 3D; placing a rack in 3D yields the same state as 2D.
 
+**Status (2026-12-20, branch `feat/web-3d-interaction`)**: #141–#147 implemented. Verified end to end in headless Chrome (SwiftShader): `packages/web-3d/e2e/*.e2e.mjs` (manual scripts, see its README) — new game → 3D tutorial → district → click the BUILD HERE lot → build → hall → hover/click empty slots → hover cards (green / red ghost) → place racks → inspector → accept a contract (Active 1) → two datacenters → labels vs HUD overlap → "Move on map" → only the legal campus highlighted, illegal click explains why → `MoveRackModal`; plus a 390×844 touch run (bottom sheets, tap-to-place).
+
+- **#141 Picking** (`src/interaction/hallPicking.ts`, `routePick.ts`, `interactionController.ts`): hall = sequential horizontal-plane intersections + `hallCellAt` (no per-rack work; 5k racks < 0.5 ms in a unit test), district = existing lot hitboxes. Scenes expose `SceneModule.pick(ndcX, ndcY, camera)`; routing is in `routePick`. Hover (rAF-throttled, desktop only) + selection are drawn as pooled thin frames and a translucent ghost (`highlights.ts`, plan in `highlightPlan.ts`). No pmndrs `Outline` (would fight the EffectComposer of #150): `planHighlights` marks `role: "selection"` frames so #150 can attach `Outline` to them. No ID-colour pass (documented in `hallPicking.ts`).
+- **#142 Place racks**: empty slot → `PlacementPanel` hosting the shared `RackPicker` (new optional `onPreviewSpec`); legality + reasons from `canPlaceRack` (`placement.ts`), ghost green/red; the click dispatches the same `PlaceRack` command as 2D (parity test `hud/build-loop.test.tsx`).
+- **#143 Move racks**: inspector → "Move…" (shared `MoveRackModal`) or "Move on map" (district highlights only `selectRackMoveTargets` results; illegal clicks say why). Same `MoveRack` command.
+- **#144 HUD**: `.hud` is `pointer-events: none`, panels opt in; camera input ignored while any `[aria-modal=true]` is open (`engine/inputBlock.ts`); shared `DatacenterList`, `ContractsPage`, `FinancesPage`, `LogFeed`, `DatacenterView` shown in `HudDialog` (desktop modal/drawer, phone bottom sheet; follows the real top-bar height via `--hud-top`). `#/contracts|finances|log` open panels (`hudPanels.ts`).
+- **#145 Labels** (`src/labels`): pooled DOM (cap 48), re-projected on `engine.frameDone`, rebuilt only when model/route/layout change, clipped around HUD occluders; 2000 labels < 1 ms in a unit test, ~0 ms measured per frame in Chrome. `regionLabels` is ready for the world scene.
+- **#146 Audio** (`src/audio`): shared `attachAudioEvents` already covers music/money/contract sounds; added build/failure/repair chimes and an ambient hum scaled by scene, zoom and rack count, honouring the master/sfx/ambient toggles.
+- **#147 Tutorial**: `TutorialModal` takes optional `steps`; `hud/tutorial3d.ts` has camera, world, district, hall, first-contract steps and reuses the racks/money steps; the Controls help (`ControlsHelp`) is folded into step 1 and removed. 2D unchanged.
+
+### 2D management action → 3D entry point (audit)
+
+| 2D action | 3D entry point |
+|---|---|
+| Top bar: cash / revenue / reliability / date | shared `TopBar` (same component) |
+| Speed / pause | `TopBar` speed buttons |
+| Audio settings, reset game, tutorial `?` | `TopBar` buttons (tutorial opens the 3D steps) |
+| Contract-expiry / breach banner | `TopBar` banner → `#/contracts` → Contracts panel |
+| Datacenter list | HUD menu 🏢 → `DatacenterList` drawer (clicking a row flies to its hall; also click the campus in the district) |
+| Contracts (market / active / history, filters, accept + choose DC) | HUD menu 📋 → `ContractsPage` |
+| Finances | HUD menu 💹 → `FinancesPage` |
+| Event log | HUD menu 📜 → `LogFeed` drawer |
+| Region map / region select | "← World" breadcrumb, `#/map`; world region click → district (world scene by another agent) |
+| New datacenter | district panel "+ Build datacenter here" or click the BUILD HERE lot → `NewDatacenterModal` |
+| Datacenter resources, staffing, upgrades, fabric, power, cooling | hall HUD menu ⚡ Resources (and inspector "Details") → `DatacenterView` |
+| Datacenter contracts tab | same dialog, contracts tab |
+| Floor view (rack grid, overlays) | the 3D hall + overlay switcher (Normal / Power / Thermal / Network / Health) |
+| Place rack | click an empty slot → `RackPicker` (ghost preview) |
+| Rack details | click a rack → `RackInspector` |
+| Move rack (same or other DC) | inspector → Move… / Move on map |
+| Remove rack | inspector → Decommission (confirm) |
+| Phone drawers | `HudDialog` bottom sheet + bottom menu row |
+
+### Needs real-device verification
+
+- Touch tap-to-select, tap-to-place and tap on a district lot on a real phone (headless run used Playwright touch emulation only).
+- Phone layouts (bottom sheets, bottom menu row, top-bar height) on iOS Safari and Android Chrome; the shared TopBar alert banner can briefly overlap a sheet header on phones.
+- Audio: build/failure chimes, hum scaling with zoom, autoplay unlock.
+- Label overlap/legibility at real DPR, and label + hover cost on mid-range hardware (SwiftShader timings are not representative).
+- Hover latency with a real mouse on a 5k-rack hall (unit test only measures the pick).
+
 ## Phase 9 — The look
 
 **Goal**: match the cover art — flat bright colours, warm sun, soft cool shadows, glowing LEDs, slight miniature blur — with tiers for phones.
@@ -460,3 +501,4 @@ above the initial 2D budget, which is why 3D is a separate workspace (ADR) and w
 - 2026-12-20 — created; Phase 1 (foundations) implemented on `feat/web-3d`.
 - 2026-12-20 — Phase 2 (rendering core, #89–#96) implemented on `feat/web-3d-render-core`.
 - 2026-12-20 — Phase 4 (procedural geometry and asset pipeline, #104–#122) implemented on `feat/web-3d-geometry`.
+- 2026-12-20 — Phase 8 (interaction and HUD, #141–#147) implemented on `feat/web-3d-interaction`.
