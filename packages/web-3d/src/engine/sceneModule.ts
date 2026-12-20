@@ -6,6 +6,7 @@
 import type { Camera, Group } from "three";
 import type { AssetLoader } from "./assetLoader.js";
 import type { Emitter, ScreenSelectEvent } from "./inputEvents.js";
+import type { ScenePick } from "./scenePick.js";
 import type { SceneBounds, SceneId, SceneRoute } from "./types.js";
 
 export interface SceneContext {
@@ -49,6 +50,11 @@ export interface SceneModule<TModel = unknown> {
    * animation visibility checks, etc. Return `true` to keep rendering.
    */
   frame?(dt: number): boolean | void;
+  /**
+   * Resolves a screen point (NDC) to what is there (#141): ground-plane ray → grid cell → entity, no BVH. Used by the
+   * interaction layer for hover, selection and placement. Must be O(1) in the number of racks.
+   */
+  pick?(ndcX: number, ndcY: number, camera: Camera): ScenePick | null;
   /** Called when the scene stops being active (root is detached by the controller). */
   unmount?(): void;
   /** Free GPU resources. The controller also runs `disposeObject3D(root)` afterwards as a safety net. */

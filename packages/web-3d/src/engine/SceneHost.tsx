@@ -2,6 +2,7 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useRef } from "react";
 import type { AssetLoader } from "./assetLoader.js";
 import { Engine } from "./engine.js";
+import { isModalDialogOpen } from "./inputBlock.js";
 import { getContextLossGuard } from "./rendererFactory.js";
 import type { SceneModuleFactories } from "./sceneModule.js";
 import { sceneRouteKey, type Projection, type SceneRoute } from "./types.js";
@@ -56,6 +57,7 @@ export function SceneHost({
       assets,
       factories,
       orbitDegPerSec,
+      isInputBlocked: isModalDialogOpen,
       onCameraChange: (camera) => {
         set({ camera });
         invalidate();

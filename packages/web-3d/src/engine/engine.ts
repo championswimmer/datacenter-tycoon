@@ -42,6 +42,11 @@ export interface EngineOptions<TModel> {
   onError?: (error: unknown) => void;
   /** How scenes navigate (default: write the hash route). */
   navigate?: (route: SceneRoute) => void;
+  /**
+   * While this returns `true` (a modal dialog is open) the canvas ignores camera and selection input, so a click on a
+   * dialog never also pans or picks the scene underneath (#144). Default: never blocked.
+   */
+  isInputBlocked?: () => boolean;
 }
 
 const DEFAULT_VIEW = { yawIndex: 0, zoom: 1 } as const;
@@ -78,7 +83,7 @@ export class Engine<TModel = unknown> {
       navigate: options.navigate ?? ((route) => navigateToScene(route)),
     });
     this.input = new CameraInput(options.domElement, this.rig, {
-      isEnabled: () => !this.transition.isActive && !this.disposed,
+      isEnabled: () => !this.transition.isActive && !this.disposed && !options.isInputBlocked?.(),
       onActivity: () => {
         this.viewDirty = true;
         options.invalidate();

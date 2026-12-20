@@ -97,28 +97,21 @@ describe("district scene", () => {
     scene.dispose();
   });
 
-  it("navigates to the hall when a datacenter is clicked and asks to build when the free lot is clicked", () => {
-    const { scene, select, camera, navigate } = mounted(model, regionId);
+  it("resolves a screen point to the datacenter campus or the free build lot (clicks are routed by src/interaction)", () => {
+    const { scene, camera } = mounted(model, regionId);
     const layout = scene.getLayout()!;
     const lot = layout.lots[2]!;
     lookDownAt(camera, lot.origin.x, lot.origin.z);
-    select.emit({ clientX: 0, clientY: 0, ndcX: 0, ndcY: 0, pointerType: "mouse" });
-    expect(navigate).toHaveBeenCalledWith({ scene: "hall", datacenterId: "dc-3" });
+    expect(scene.pick(0, 0, camera)).toEqual({ kind: "datacenter", datacenterId: "dc-3" });
 
-    const requested = vi.fn();
-    const off = onBuildDatacenterRequest(requested);
     lookDownAt(camera, layout.available.center.x, layout.available.center.z);
-    select.emit({ clientX: 0, clientY: 0, ndcX: 0, ndcY: 0, pointerType: "touch" });
-    expect(requested).toHaveBeenCalledWith(regionId);
-    expect(navigate).toHaveBeenCalledTimes(1);
-    off();
+    expect(scene.pick(0, 0, camera)).toEqual({ kind: "buildLot", regionId });
     scene.dispose();
   });
 
-  it("unsubscribes from selection on unmount", () => {
+  it("does not handle selection itself any more: the scene never navigates on a select event", () => {
     const { scene, select, camera, navigate } = mounted(model, regionId);
     const lot = scene.getLayout()!.lots[0]!;
-    scene.unmount?.();
     lookDownAt(camera, lot.origin.x, lot.origin.z);
     select.emit({ clientX: 0, clientY: 0, ndcX: 0, ndcY: 0, pointerType: "mouse" });
     expect(navigate).not.toHaveBeenCalled();

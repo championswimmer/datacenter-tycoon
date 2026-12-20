@@ -10,11 +10,13 @@
  * The structure is rebuilt only when the grid / shell style / effective infrastructure of the datacenter changes; racks
  * and overlays are incremental. Animation (LED blink, walking) follows the sim clock and stops while the game is paused.
  */
-import { Group, type Mesh } from "three";
+import { Group, Raycaster, Vector2, type Camera, type Mesh } from "three";
 import type { DatacenterId } from "@datacenter-tycoon/game-logic";
 import type { SceneContext, SceneModule } from "../../engine/sceneModule";
+import type { ScenePick } from "../../engine/scenePick";
+import { pickHall, type HallPickContext } from "../../interaction/hallPicking";
 import type { SceneBounds, SceneRoute } from "../../engine/types";
-import type { RenderDatacenter, RenderModel } from "../../model/types";
+import type { RenderDatacenter, RenderModel, RenderRack } from "../../model/types";
 import { box, mergeParts, meshOf } from "../../render/geo";
 import { getMaterials } from "../../render/materials";
 import { buildShell, shellStyleForSpec, type Shell } from "../../render/shells";
@@ -51,6 +53,12 @@ export interface HallSceneState {
 
 export interface HallSceneModule extends SceneModule<RenderModel> {
   readonly state: HallSceneState;
+  /** Rack in grid slot (`row`, `position`) of the shown datacenter: O(1), from the last model. */
+  getRackAt(row: number, position: number): RenderRack | undefined;
+  /** The datacenter the hall currently shows (from the last model). */
+  getDatacenter(): RenderDatacenter | null;
+  /** Same as `SceneModule.pick`, non-optional. */
+  pick(ndcX: number, ndcY: number, camera: Camera): ScenePick | null;
 }
 
 function structureKey(dc: RenderDatacenter): string {
@@ -91,6 +99,11 @@ export function createHallScene(options: HallSceneOptions = {}): HallSceneModule
   let animating = false;
   let unsubscribeTick: (() => void) | null = null;
   let unsubscribeMode: (() => void) | null = null;
+  let shownDatacenter: RenderDatacenter | null = null;
+  let pickedRacks: readonly RenderRack[] | undefined;
+  let rackBySlot = new Map<number, RenderRack>();
+  const raycaster = new Raycaster();
+  const ndc = new Vector2();
 
   const state: HallSceneState = {
     get datacenterId() { return datacenterId; },
@@ -162,6 +175,29 @@ export function createHallScene(options: HallSceneOptions = {}): HallSceneModule
     currentEquipmentKey = equipmentKey(dc);
   }
 
+  /** Slot → rack index for picking; rebuilt only when the datacenter's rack array changes. */
+  function indexRacks(dc: RenderDatacenter, rackList: readonly RenderRack[]): void {
+    shownDatacenter = dc;
+    if (rackList === pickedRacks) return;
+    pickedRacks = rackList;
+    rackBySlot = new Map(rackList.map((rack) => [rack.slot.index, rack]));
+  }
+
+  function getRackAt(row: number, position: number): RenderRack | undefined {
+    const dc = shownDatacenter;
+    return dc ? rackBySlot.get(row * dc.grid.positionsPerRow + position) : undefined;
+  }
+
+  function pick(ndcX: number, ndcY: number, camera: Camera): ScenePick | null {
+    const dc = shownDatacenter;
+    if (!dc) return null;
+    ndc.set(ndcX, ndcY);
+    camera.updateMatrixWorld();
+    raycaster.setFromCamera(ndc, camera);
+    const context: HallPickContext = { datacenterId: String(dc.id), grid: dc.grid, rackAt: getRackAt };
+    return pickHall(raycaster.ray, context);
+  }
+
   function syncDatacenter(dc: RenderDatacenter, model: RenderModel): void {
     if (structureKey(dc) !== currentStructureKey || !structure) {
       buildStructure(dc);
@@ -179,6 +215,7 @@ export function createHallScene(options: HallSceneOptions = {}): HallSceneModule
 
     const mode = getHallOverlayMode();
     const rackList = model.racksByDatacenter.get(dc.id) ?? [];
+    indexRacks(dc, rackList);
     const overlaysChanged = rackList !== lastRacksArray || model.overlays.racks !== lastOverlays;
     if (mode !== appliedMode || overlaysChanged) {
       racks.setOverlayMode(mode, model);
@@ -208,6 +245,9 @@ export function createHallScene(options: HallSceneOptions = {}): HallSceneModule
   }
 
   function unmount(): void {
+    shownDatacenter = null;
+    pickedRacks = undefined;
+    rackBySlot = new Map();
     unsubscribeTick?.();
     unsubscribeMode?.();
     unsubscribeTick = null;
@@ -238,6 +278,9 @@ export function createHallScene(options: HallSceneOptions = {}): HallSceneModule
     root,
     bounds,
     state,
+    getRackAt,
+    getDatacenter: () => shownDatacenter,
+    pick,
     mount,
     update,
     unmount,
