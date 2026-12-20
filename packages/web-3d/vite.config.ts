@@ -44,6 +44,7 @@ export default defineConfig({
       // The sim → scene bridge is pure TS and must stay well covered (#98).
       thresholds: {
         "src/model/**": { statements: 90, branches: 90, functions: 90, lines: 90 },
+        "src/sync/**": { statements: 90, branches: 90, functions: 90, lines: 90 },
       },
     },
   },
