@@ -17,6 +17,15 @@
 
 /* The top bar's alert strip is in flow (sunny.css `--alert-*`): only the bar and the strip itself take input, not the empty
    band beside the strip, so the canvas stays clickable up to the bar. */
+/* The shared tutorial modal centres itself over the whole viewport, so on a short screen its top edge ran under the top bar.
+   Start it below the bar and cap the card to what is left. */
+.hud .tutorialHost > * {
+  padding-top: calc(var(--hud-top, 56px) + 4px);
+}
+.hud .tutorialHost > * > * {
+  max-height: 100%;
+}
+
 .topPanel {
   pointer-events: none;
 }
