@@ -174,7 +174,7 @@ describe("placeholder scenes", () => {
     const district = factories.district();
     const hall = factories.hall();
     expect(world.id).toBe("world");
-    expect(world.bounds.maxX).toBeGreaterThan(district.bounds.maxX);
+    // The real district is sized from its generated layout, so it is no longer smaller than the placeholder world.
     expect(district.bounds.maxX).toBeGreaterThan(hall.bounds.maxX);
     expect(world.root.children.length).toBeGreaterThanOrEqual(7);
   });
