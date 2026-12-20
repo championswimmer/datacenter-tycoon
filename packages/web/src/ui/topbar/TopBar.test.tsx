@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach } from "vitest";
-import { render, screen, act } from "@testing-library/react";
+import { render, screen, act, fireEvent } from "@testing-library/react";
 import { newGame } from "@datacenter-tycoon/game-logic";
 import type { Contract, GameState } from "@datacenter-tycoon/game-logic";
 import { createGameStore } from "../../store/gameStore.js";
@@ -241,5 +241,62 @@ describe("TopBar", () => {
     );
     expect(container.textContent).toContain("-$9.9K");
     expect(container.textContent).not.toContain("$-");
+  });
+
+  describe("compact (phone, 3D client)", () => {
+    it("shows only the essentials: cash, net/mo, date and the speed controls", () => {
+      render(
+        <Wrapper>
+          <TopBar speed={1} onSpeedChange={() => {}} onOpenTutorial={() => {}} compact />
+        </Wrapper>,
+      );
+      expect(screen.getByText("CASH")).toBeTruthy();
+      expect(screen.getByText("NET/mo")).toBeTruthy();
+      expect(screen.getByText("DATE")).toBeTruthy();
+      expect(screen.getByTitle("Pause")).toBeTruthy();
+      expect(screen.getByTitle("3× speed")).toBeTruthy();
+      for (const secondary of ["TOTAL REV", "REV/mo", "OPEX/mo", "RELIABILITY"]) expect(screen.queryByText(secondary)).toBeNull();
+      expect(screen.queryByText("Acme Corp")).toBeNull();
+    });
+
+    it("moves the secondary stats behind a tap-to-expand toggle", () => {
+      render(
+        <Wrapper>
+          <TopBar speed={1} onSpeedChange={() => {}} compact />
+        </Wrapper>,
+      );
+      const toggle = screen.getByRole("button", { name: "Show more stats" });
+      expect(toggle.getAttribute("aria-expanded")).toBe("false");
+      fireEvent.click(toggle);
+      const hide = screen.getByRole("button", { name: "Hide more stats" });
+      expect(hide.getAttribute("aria-expanded")).toBe("true");
+      for (const secondary of ["TOTAL REV", "REV/mo", "OPEX/mo", "RELIABILITY", "Acme Corp"]) expect(screen.getByText(secondary)).toBeTruthy();
+      fireEvent.click(hide);
+      expect(screen.queryByText("TOTAL REV")).toBeNull();
+    });
+
+    it("keeps the default layout when not compact (no toggle, every stat visible)", () => {
+      render(
+        <Wrapper>
+          <TopBar speed={1} onSpeedChange={() => {}} />
+        </Wrapper>,
+      );
+      expect(screen.queryByRole("button", { name: /more stats/i })).toBeNull();
+      for (const label of ["CASH", "TOTAL REV", "REV/mo", "OPEX/mo", "NET/mo", "RELIABILITY", "DATE"]) expect(screen.getByText(label)).toBeTruthy();
+    });
+
+    it("still drives the speed and help buttons", () => {
+      const speeds: number[] = [];
+      let helpOpened = 0;
+      render(
+        <Wrapper>
+          <TopBar speed={1} onSpeedChange={(value) => speeds.push(value as number)} onOpenTutorial={() => (helpOpened += 1)} compact />
+        </Wrapper>,
+      );
+      fireEvent.click(screen.getByTitle("2× speed"));
+      fireEvent.click(screen.getByRole("button", { name: "How to Play" }));
+      expect(speeds).toEqual([2]);
+      expect(helpOpened).toBe(1);
+    });
   });
 });

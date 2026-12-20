@@ -32,11 +32,17 @@ interface TopBarProps {
   onOpenTutorial?: () => void;
   /** Small pill link to the other client (2D ⇄ 3D share one origin and one save store). Omitted: no link (the 3D client has its own). */
   alternateClient?: { label: string; href: string; title: string; testId?: string };
+  /**
+   * Phone layout of the 3D client: two short rows (cash, net/mo, date, then the speed controls) with the secondary stats
+   * (company, total revenue, revenue / opex per month, reliability) behind a "more" toggle that opens a dropdown over the
+   * scene, so the bar stays ≤ ~110 px tall. Off (default): the layout both clients always had.
+   */
+  compact?: boolean;
 }
 
 const SPEED_LABELS: Record<Speed, string> = { 0: "⏸", 1: "▶", 2: "▶▶", 3: "▶▶▶" };
 
-export function TopBar({ speed, onSpeedChange, onOpenTutorial, alternateClient }: TopBarProps) {
+export function TopBar({ speed, onSpeedChange, onOpenTutorial, alternateClient, compact = false }: TopBarProps) {
   const fraction = useTickFraction();
   const dispatch = useGameDispatch();
   const playerName = useSelector(selectPlayerName);
@@ -63,6 +69,7 @@ export function TopBar({ speed, onSpeedChange, onOpenTutorial, alternateClient }
 
   const [showResetModal, setShowResetModal] = useState(false);
   const [showAudioModal, setShowAudioModal] = useState(false);
+  const [statsOpen, setStatsOpen] = useState(false);
   const openContracts = () => navigate({ view: "contracts" });
   const reliabilityBandLabel = reliability.band.toUpperCase();
   const reliabilityTrendLabel = reliability.lastDelta > 0
@@ -79,6 +86,175 @@ export function TopBar({ speed, onSpeedChange, onOpenTutorial, alternateClient }
         ? { tone: "info", label: `${expiringOffers} market offer${expiringOffers > 1 ? "s" : ""} expiring within 1 month` }
         : null;
 
+  const cashBlock = (
+    <div className={styles.hudBlock}>
+      <span className={styles.hudLabel}>CASH</span>
+      <span className={[styles.hudValue, cashLow ? styles.cashLow : styles.cashOk].join(" ")}>{formatMoney(cash)}</span>
+    </div>
+  );
+  const totalRevBlock = (
+    <div className={styles.hudBlock}>
+      <span className={styles.hudLabel}>TOTAL REV</span>
+      <span className={[styles.hudValue, styles.revenue].join(" ")}>{formatMoney(cumulativeRevenue)}</span>
+    </div>
+  );
+  const revBlock = (
+    <div className={styles.hudBlock}>
+      <span className={styles.hudLabel}>REV/mo</span>
+      <span className={[styles.hudValue, styles.revenue].join(" ")}>{formatMoney(pnl.revenue, { showSign: true })}</span>
+    </div>
+  );
+  const opexBlock = (
+    <div className={styles.hudBlock}>
+      <span className={styles.hudLabel}>OPEX/mo</span>
+      <span className={[styles.hudValue, styles.opex].join(" ")}>-{formatMoney(pnl.opex)}</span>
+    </div>
+  );
+  const netBlock = (
+    <div className={styles.hudBlock}>
+      <span className={styles.hudLabel}>NET/mo</span>
+      <span className={[styles.hudValue, pnl.net >= 0 ? styles.netPositive : styles.netNegative].join(" ")}>
+        {formatMoney(pnl.net, { showSign: true })}
+      </span>
+    </div>
+  );
+  const reliabilityBlock = (
+    <div className={styles.hudBlock} title={reliabilityFx.summary}>
+      <span className={styles.hudLabel}>RELIABILITY</span>
+      <span
+        className={[
+          styles.hudValue,
+          reliability.band === "platinum" || reliability.band === "diamond"
+            ? styles.reliabilityTrusted
+            : reliability.band === "silver" || reliability.band === "bronze"
+              ? styles.reliabilityAtRisk
+              : styles.reliabilityBaseline,
+        ].join(" ")}
+      >
+        {reliability.score} · {reliabilityBandLabel}
+      </span>
+      <span className={styles.hudMeta}>
+        {reliabilityTrendLabel} · {reliabilityFx.offerCount} offers
+      </span>
+    </div>
+  );
+  const dateBlock = (
+    <div className={styles.hudBlock}>
+      <span className={styles.hudLabel}>DATE</span>
+      <span className={styles.hudValue}>{formatGameDate(gameDate)}</span>
+    </div>
+  );
+  const controls = (
+    <>
+      {alternateClient && (
+        <a
+          className={styles.clientLink}
+          href={alternateClient.href}
+          title={alternateClient.title}
+          aria-label={alternateClient.title}
+          data-testid={alternateClient.testId ?? "alternate-client-link"}
+        >
+          {alternateClient.label}
+        </a>
+      )}
+
+      <button className={styles.helpBtn} onClick={() => setShowAudioModal(true)} title="Audio Settings" aria-label="Audio Settings">
+        {audioSettings.master ? "🔊" : "🔇"}
+      </button>
+
+      <button className={styles.helpBtn} onClick={() => setShowResetModal(true)} title="Reset Game" aria-label="Reset Game">
+        ⟲
+      </button>
+
+      {onOpenTutorial && (
+        <button className={styles.helpBtn} onClick={onOpenTutorial} title="How to Play" aria-label="How to Play">
+          ?
+        </button>
+      )}
+
+      <LedSegment color={speed === 0 ? "amber" : "lime"} blink={speed > 0} size={8} />
+
+      <div className={styles.speeds}>
+        {([0, 1, 2, 3] as Speed[]).map((entry) => (
+          <button
+            key={entry}
+            className={[styles.speedBtn, speed === entry ? styles.speedActive : ""].join(" ")}
+            onClick={() => onSpeedChange(entry)}
+            title={entry === 0 ? "Pause" : `${entry}× speed`}
+            aria-pressed={speed === entry}
+          >
+            {SPEED_LABELS[entry]}
+          </button>
+        ))}
+      </div>
+    </>
+  );
+  const alertStrip = banner && (
+    <button
+      key={`${banner.tone}:${banner.label}`}
+      type="button"
+      className={[
+        styles.alertBadge,
+        banner.tone === "danger" ? styles.alertDanger : banner.tone === "warn" ? styles.alertWarn : styles.alertInfo,
+      ].join(" ")}
+      title="Open contracts"
+      onClick={openContracts}
+    >
+      {banner.label}
+    </button>
+  );
+  const modals = (
+    <>
+      {showResetModal && <ResetGameModal onClose={() => setShowResetModal(false)} />}
+      {showAudioModal && <AudioSettingsModal onClose={() => setShowAudioModal(false)} />}
+    </>
+  );
+
+  if (compact) {
+    return (
+      <div className={[styles.container, styles.compact].join(" ")} data-testid="topbar-compact">
+        <header className={styles.bar}>
+          <div className={styles.compactRow}>
+            <span className={styles.logo}>DCT</span>
+            {cashBlock}
+            {netBlock}
+            {dateBlock}
+            <button
+              type="button"
+              className={styles.statsToggle}
+              aria-expanded={statsOpen}
+              aria-controls="topbar-more-stats"
+              aria-label={statsOpen ? "Hide more stats" : "Show more stats"}
+              title={statsOpen ? "Hide more stats" : "More stats"}
+              onClick={() => setStatsOpen((open) => !open)}
+            >
+              <span aria-hidden="true">{statsOpen ? "▴" : "▾"}</span>
+            </button>
+          </div>
+          <div className={[styles.compactRow, styles.compactControls].join(" ")}>{controls}</div>
+        </header>
+
+        {statsOpen && (
+          <div className={styles.moreStats} id="topbar-more-stats" role="group" aria-label="More stats">
+            <div className={styles.moreIdentity}>
+              <span className={styles.company}>{playerName}</span>
+              <span className={styles.difficultyBadge}>{difficulty.toUpperCase()}</span>
+            </div>
+            <div className={styles.moreGrid}>
+              {totalRevBlock}
+              {revBlock}
+              {opexBlock}
+              {reliabilityBlock}
+            </div>
+          </div>
+        )}
+
+        {alertStrip}
+        {modals}
+      </div>
+    );
+  }
+
   return (
     <div className={styles.container}>
       <header className={styles.bar}>
@@ -90,146 +266,29 @@ export function TopBar({ speed, onSpeedChange, onOpenTutorial, alternateClient }
         </div>
 
         <div className={styles.center}>
-          <div className={styles.hudBlock}>
-            <span className={styles.hudLabel}>CASH</span>
-            <span className={[styles.hudValue, cashLow ? styles.cashLow : styles.cashOk].join(" ")}>
-              {formatMoney(cash)}
-            </span>
-          </div>
-
-          <div className={styles.hudBlock}>
-            <span className={styles.hudLabel}>TOTAL REV</span>
-            <span className={[styles.hudValue, styles.revenue].join(" ")}>
-              {formatMoney(cumulativeRevenue)}
-            </span>
-          </div>
+          {cashBlock}
+          {totalRevBlock}
 
           <div className={styles.divider} />
 
-          <div className={styles.hudBlock}>
-            <span className={styles.hudLabel}>REV/mo</span>
-            <span className={[styles.hudValue, styles.revenue].join(" ")}>
-              {formatMoney(pnl.revenue, { showSign: true })}
-            </span>
-          </div>
-
-          <div className={styles.hudBlock}>
-            <span className={styles.hudLabel}>OPEX/mo</span>
-            <span className={[styles.hudValue, styles.opex].join(" ")}>
-              -{formatMoney(pnl.opex)}
-            </span>
-          </div>
-
-          <div className={styles.hudBlock}>
-            <span className={styles.hudLabel}>NET/mo</span>
-            <span className={[
-              styles.hudValue,
-              pnl.net >= 0 ? styles.netPositive : styles.netNegative,
-            ].join(" ")}>
-              {formatMoney(pnl.net, { showSign: true })}
-            </span>
-          </div>
+          {revBlock}
+          {opexBlock}
+          {netBlock}
 
           <div className={styles.divider} />
 
-          <div className={styles.hudBlock} title={reliabilityFx.summary}>
-            <span className={styles.hudLabel}>RELIABILITY</span>
-            <span className={[
-              styles.hudValue,
-              (reliability.band === "platinum" || reliability.band === "diamond")
-                ? styles.reliabilityTrusted
-                : (reliability.band === "silver" || reliability.band === "bronze")
-                  ? styles.reliabilityAtRisk
-                  : styles.reliabilityBaseline,
-            ].join(" ")}>{reliability.score} · {reliabilityBandLabel}</span>
-            <span className={styles.hudMeta}>{reliabilityTrendLabel} · {reliabilityFx.offerCount} offers</span>
-          </div>
+          {reliabilityBlock}
 
           <div className={styles.divider} />
 
-          <div className={styles.hudBlock}>
-            <span className={styles.hudLabel}>DATE</span>
-            <span className={styles.hudValue}>{formatGameDate(gameDate)}</span>
-          </div>
+          {dateBlock}
         </div>
 
-        <div className={styles.right}>
-          {alternateClient && (
-            <a
-              className={styles.clientLink}
-              href={alternateClient.href}
-              title={alternateClient.title}
-              aria-label={alternateClient.title}
-              data-testid={alternateClient.testId ?? "alternate-client-link"}
-            >
-              {alternateClient.label}
-            </a>
-          )}
-
-          <button
-            className={styles.helpBtn}
-            onClick={() => setShowAudioModal(true)}
-            title="Audio Settings"
-            aria-label="Audio Settings"
-          >
-            {audioSettings.master ? "🔊" : "🔇"}
-          </button>
-
-          <button
-            className={styles.helpBtn}
-            onClick={() => setShowResetModal(true)}
-            title="Reset Game"
-            aria-label="Reset Game"
-          >
-            ⟲
-          </button>
-
-          {onOpenTutorial && (
-            <button
-              className={styles.helpBtn}
-              onClick={onOpenTutorial}
-              title="How to Play"
-              aria-label="How to Play"
-            >
-              ?
-            </button>
-          )}
-
-          <LedSegment color={speed === 0 ? "amber" : "lime"} blink={speed > 0} size={8} />
-
-          <div className={styles.speeds}>
-            {([0, 1, 2, 3] as Speed[]).map((entry) => (
-              <button
-                key={entry}
-                className={[styles.speedBtn, speed === entry ? styles.speedActive : ""].join(" ")}
-                onClick={() => onSpeedChange(entry)}
-                title={entry === 0 ? "Pause" : `${entry}× speed`}
-                aria-pressed={speed === entry}
-              >
-                {SPEED_LABELS[entry]}
-              </button>
-            ))}
-          </div>
-        </div>
+        <div className={styles.right}>{controls}</div>
       </header>
 
-      {banner && (
-        <button
-          key={`${banner.tone}:${banner.label}`}
-          type="button"
-          className={[
-            styles.alertBadge,
-            banner.tone === "danger" ? styles.alertDanger : banner.tone === "warn" ? styles.alertWarn : styles.alertInfo,
-          ].join(" ")}
-          title="Open contracts"
-          onClick={openContracts}
-        >
-          {banner.label}
-        </button>
-      )}
-
-      {showResetModal && <ResetGameModal onClose={() => setShowResetModal(false)} />}
-      {showAudioModal && <AudioSettingsModal onClose={() => setShowAudioModal(false)} />}
+      {alertStrip}
+      {modals}
     </div>
   );
 }
