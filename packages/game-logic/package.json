@@ -9,6 +9,10 @@
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
+    },
+    "./perf/fixtures": {
+      "types": "./dist/perf/fixtures.d.ts",
+      "import": "./dist/perf/fixtures.js"
     }
   },
   "files": ["dist", "src"],

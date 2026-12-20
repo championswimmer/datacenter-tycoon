@@ -5,6 +5,9 @@ import { fileURLToPath } from "node:url";
 const gameLogicPath = fileURLToPath(
   new URL("../game-logic/src/index.ts", import.meta.url),
 );
+const gameLogicPerfFixturesPath = fileURLToPath(
+  new URL("../game-logic/src/perf/fixtures.ts", import.meta.url),
+);
 const assetsPath = fileURLToPath(new URL("../../assets", import.meta.url));
 
 /** Dev/preview port. `packages/web` owns Vite's default 5173. */
@@ -18,6 +21,8 @@ export default defineConfig({
   resolve: {
     alias: {
       // Same aliases as packages/web so shared source modules resolve identically.
+      // Must precede the bare package alias (aliases match by prefix, in order).
+      "@datacenter-tycoon/game-logic/perf/fixtures": gameLogicPerfFixturesPath,
       "@datacenter-tycoon/game-logic": gameLogicPath,
       "@assets": assetsPath,
     },
@@ -36,6 +41,10 @@ export default defineConfig({
       provider: "v8",
       reporter: ["lcov", "text"],
       reportsDirectory: "./coverage",
+      // The sim → scene bridge is pure TS and must stay well covered (#98).
+      thresholds: {
+        "src/model/**": { statements: 90, branches: 90, functions: 90, lines: 90 },
+      },
     },
   },
 });
