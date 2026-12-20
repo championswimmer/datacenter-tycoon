@@ -208,6 +208,18 @@ describe("viewport framing", () => {
     return hit[0];
   };
 
+  it("portraitFit: on portrait screens the default shows ~70 % of the half-width and the furthest zoom-out all of it; landscape is untouched", () => {
+    const fitted: SceneBounds = { ...bounds, minDistance: 7, maxDistance: 47, defaultDistance: 28, portraitFit: { halfWidth: 9 } };
+    expect(resolveBounds(fitted, 1.6)).toBe(fitted);
+    const phone = resolveBounds(fitted, 0.46);
+    const halfWidthAt = (distance: number, aspect: number) =>
+      rayGroundHit({ target: [0, 0], yawDeg: 0, distance, ndc: [1, 0], aspect, orthographic: false })![0];
+    expect(halfWidthAt(phone.defaultDistance, 0.46)).toBeCloseTo(9 * 0.7, 1);
+    expect(halfWidthAt(phone.maxDistance, 0.46)).toBeGreaterThanOrEqual(9 * 1.09);
+    // A desktop-sized default is never shrunk.
+    expect(resolveBounds({ ...fitted, defaultDistance: 400, maxDistance: 600 }, 0.46).defaultDistance).toBe(400);
+  });
+
   it("leaves bounds without `framing` untouched", () => {
     expect(resolveBounds(bounds, 0.5)).toBe(bounds);
     expect(resolveBounds(framed, 0)).toBe(framed);

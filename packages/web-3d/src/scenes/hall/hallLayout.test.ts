@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { resolveBounds } from "../../engine/cameraMath";
 import { SLOT_PITCH_X, SLOT_PITCH_Z, hallInterior } from "../../render/dimensions";
 import {
   HALL_RACK_BASE_Y,
@@ -98,5 +99,17 @@ describe("hall slot positions (#135)", () => {
     }
     expect(big.maxX).toBeGreaterThan(hallInterior(8, 25).width / 2);
     expect(hallBounds(null).defaultDistance).toBeGreaterThan(0);
+  });
+
+  it("on a phone held upright the whole floor is reachable by zooming out (it used to stop at a 7 m wide slice)", () => {
+    const warehouse = { grid: { rows: 4, positionsPerRow: 10 } };
+    const bounds = hallBounds(warehouse);
+    const phone = resolveBounds(bounds, 390 / 844);
+    const halfWidth = (distance: number) => distance * Math.tan((30 * Math.PI) / 360) * (390 / 844);
+    const { width, depth } = hallDimensions(warehouse);
+    const floorHalfWidthOnScreen = (width + depth) / Math.SQRT2 / 2; // a w×d floor seen at 45° yaw
+    expect(halfWidth(phone.maxDistance)).toBeGreaterThanOrEqual(floorHalfWidthOnScreen);
+    expect(phone.defaultDistance).toBeGreaterThan(bounds.defaultDistance);
+    expect(resolveBounds(bounds, 1.6)).toBe(bounds); // landscape unchanged
   });
 });

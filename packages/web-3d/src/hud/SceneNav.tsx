@@ -57,7 +57,7 @@ export function SceneNav({ route, projection, onProjectionChange }: SceneNavProp
       </span>
       <button
         type="button"
-        className={styles.button}
+        className={`${styles.button} ${styles.projectionButton}`}
         aria-pressed={projection === "orthographic"}
         onClick={() => onProjectionChange(projection === "orthographic" ? "perspective" : "orthographic")}
       >

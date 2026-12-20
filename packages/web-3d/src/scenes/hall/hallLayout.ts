@@ -131,5 +131,7 @@ export function hallBounds(dc: HallGridSource | null): SceneBounds {
     minDistance: MIN_DISTANCE,
     maxDistance: Math.max(defaultDistance * 1.7, defaultDistance + 12),
     defaultDistance,
+    // On a phone held upright the width is the tight axis: keep the whole floor reachable when zooming out.
+    portraitFit: { halfWidth: reach * 1.05 },
   };
 }

@@ -33,3 +33,22 @@
 .button[aria-pressed="true"] {
   border-color: var(--neon-cyan, #35e0ff);
 }
+
+/* Phone: the hall's overlay switcher is a column at the right edge, so the nav must end before it. The projection toggle
+   is hidden here (it is in the settings panel) and a long datacenter name is cut with an ellipsis instead of wrapping. */
+@media (max-width: 767px) {
+  .nav {
+    max-width: calc(100vw - 88px - var(--safe-area-left, 0px));
+  }
+  .projectionButton {
+    display: none;
+  }
+  .title {
+    display: block;
+    line-height: var(--touch-target-min, 44px);
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
