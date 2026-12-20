@@ -25,10 +25,10 @@ const MB = 1024 * KB;
 export const BUDGETS = {
   /** Issue #157: the absolute ceiling for the first load on mobile. */
   initialHardBytes: 8 * MB,
-  // Regression budgets: measured 2026-12 (initial ≈ 816 kB incl. both banner images and every font subset, JS 150 kB gzip, everything ≈ 1.58 MB) + ~15 %.
+  // Regression budgets: measured 2026-12 (initial ≈ 826 kB incl. both banner images and every font subset, JS 158 kB gzip, everything ≈ 1.80 MB incl. world.glb) + ~15 %.
   initialBytes: 940 * KB,
   initialJsBytes: 175 * KB,
-  totalBytes: 1_850 * KB,
+  totalBytes: 2_075 * KB,
   /** The largest single lazy chunk (vendor-three today). */
   largestLazyChunkBytes: 335 * KB,
 };

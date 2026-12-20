@@ -62,6 +62,8 @@ describe("selection list — keyboard-only build loop in the hall (#160)", () =>
     expect(await screen.findByText("INSTALL RACK")).toBeTruthy();
     expect(screen.getByRole("status").textContent).toMatch(/Choosing a rack for Row A, slot 2/);
 
+    // The dialog moves focus to its close button on the next frame; a keyboard user Tabs on from there.
+    await vi.waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "Close" })));
     // The picker is a keyboard-operable dialog: Tab to a legal spec card and press Enter.
     const before = store.getState().datacenters[0]!.placements.length;
     const card = screen.getByText(RACK_CATALOG.C0!.name).closest("button")!;
