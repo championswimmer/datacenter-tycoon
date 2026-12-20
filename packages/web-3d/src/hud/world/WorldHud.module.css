@@ -397,6 +397,8 @@
     padding: 8px;
     background: var(--bg-0, rgba(8, 12, 20, 0.92)); /* was a fixed night colour: unreadable under the sunny theme's dark-on-light text */
     border-radius: 12px 12px 0 0;
+    /* A bottom sheet: above the bottom-left cluster (selection list, gear, 2D chip), which it covers while open. */
+    z-index: 3;
   }
 
 }

@@ -3,8 +3,8 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-6);
-  overflow-y: auto;
-  height: 100%;
+  overflow-y: var(--embed-overflow, auto);
+  height: var(--embed-height, 100%);
 }
 
 .section {

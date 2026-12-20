@@ -118,7 +118,7 @@ export function RegionPanel({ region, datacenters, onClose, onBuild }: RegionPan
           <EconTile label="Staff Wage" value={`$${region.staffWage.toLocaleString()}/mo`} color="lime" />
           <EconTile label="Tax Rate" value={`${(region.taxRate * 100).toFixed(0)}%`} color="amber" />
         </div>
-        <p className={styles.fabricHint}>Regional OpEx profile: {opexProfileLabel} vs US East baseline.</p>
+        <p className={`${styles.fabricHint} ${styles.opexProfile}`}>Regional OpEx profile: {opexProfileLabel} vs US East baseline.</p>
 
         {/* ── Availability ── */}
         <div className={styles.availability}>

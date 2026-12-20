@@ -4,8 +4,8 @@
   gap: var(--space-5);
   padding: var(--space-5);
   min-width: 0;
-  height: 100%;
-  overflow: auto;
+  height: var(--embed-height, 100%);
+  overflow: var(--embed-overflow, auto);
 }
 
 .header {

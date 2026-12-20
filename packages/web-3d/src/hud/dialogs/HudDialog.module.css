@@ -74,8 +74,13 @@
   cursor: pointer;
 }
 
-/* The body owns scrolling; the inset shadow tells phone users there is more below. */
+/* The body owns scrolling; the inset shadow tells phone users there is more below. The shared pages read `--embed-*`: they
+   flow at their natural height here instead of pinning a header and scrolling a second area inside this one, so a dialog
+   never has nested scrollbars (and on a phone the whole page, header included, is reachable by one swipe). */
 .body {
+  --embed-height: auto;
+  --embed-overflow: visible;
+  --embed-flex: none;
   flex: 1;
   min-height: 0;
   overflow: auto;
