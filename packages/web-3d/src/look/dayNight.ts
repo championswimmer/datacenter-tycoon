@@ -60,21 +60,21 @@ export function hexToRgb(hex: string): Rgb {
 const C = {
   sunNoon: hexToRgb("#fff8ec"),
   sunLow: hexToRgb("#ffb878"),
-  moon: hexToRgb("#9fb4ff"),
+  moon: hexToRgb("#b9c9ff"),
   skyDay: hexToRgb("#a5d8ff"),
   skyDusk: hexToRgb("#ffb59a"),
-  skyNight: hexToRgb("#6a7fd0"),
+  skyNight: hexToRgb("#8399e6"),
   groundDay: hexToRgb("#a9d67f"),
   groundDusk: hexToRgb("#a58a6a"),
-  groundNight: hexToRgb("#46607a"),
+  groundNight: hexToRgb("#5f78a8"),
   bgDay: hexToRgb("#8ccbff"),
   bgDusk: hexToRgb("#ffa77f"),
-  bgNight: hexToRgb("#2a3d86"),
+  bgNight: hexToRgb("#3a52a0"),
   glassSkyDay: hexToRgb("#5fb4ff"),
-  glassSkyNight: hexToRgb("#33448c"),
+  glassSkyNight: hexToRgb("#4a5fae"),
   glassHorizonDay: hexToRgb("#e8f5ff"),
   glassHorizonDusk: hexToRgb("#ffd2b0"),
-  glassHorizonNight: hexToRgb("#556aa8"),
+  glassHorizonNight: hexToRgb("#7488c4"),
 };
 
 /** Noon azimuth of the sun in world space (radians, measured in the XZ plane from +X toward +Z). */
@@ -126,7 +126,7 @@ export function skyAt(timeOfDay: number, season = 0): SkyState {
     : [-sunDir[0] * moonScale, moonY, -sunDir[2] * moonScale];
   const sunColor = mixRgb(C.sunNoon, C.sunLow, warmth);
   const sunStrength = 2.45 * day;
-  const moonStrength = 1.0 * smoothstep(0, -8, elevation);
+  const moonStrength = 1.5 * smoothstep(0, -8, elevation);
   const lightColor = useSun ? sunColor : C.moon;
   const lightIntensity = useSun ? sunStrength : moonStrength;
 
@@ -146,8 +146,8 @@ export function skyAt(timeOfDay: number, season = 0): SkyState {
     lightIntensity,
     hemisphereSky: skyTint,
     hemisphereGround: ground,
-    // Nights stay readable (a bright blue hour, not black): the hemisphere only dims to ~70 % of its daylight level.
-    hemisphereIntensity: mix(1.05, 1.45, day),
+    // Nights are a gentle, readable blue hour (not black): the cool hemisphere fill is as strong as by day, and the moon is a soft key light.
+    hemisphereIntensity: mix(1.35, 1.45, day),
     background,
     glassSky: mixRgb(C.glassSkyNight, C.glassSkyDay, day),
     glassHorizon,

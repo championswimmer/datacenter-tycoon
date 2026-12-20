@@ -44,14 +44,21 @@ describe("sky state", () => {
     expect(night.night).toBe(1);
     // Moonlight: dim but not off, and bluer than the sun.
     expect(night.lightIntensity).toBeGreaterThan(0.4);
-    expect(night.lightIntensity).toBeLessThan(day.lightIntensity / 2);
+    expect(night.lightIntensity).toBeLessThan(day.lightIntensity * 0.75);
     expect(night.lightColor[2]).toBeGreaterThan(night.lightColor[0]);
     expect(day.lightColor[0]).toBeGreaterThanOrEqual(day.lightColor[2]);
   });
 
-  it("never gets too dark: the night hemisphere keeps at least ~70% of the daylight fill", () => {
+  it("never gets too dark: the night hemisphere keeps at least ~90% of the daylight fill and a soft moon key light", () => {
     const day = skyAt(0.5, 0);
-    for (let t = 0; t < 1; t += 0.02) expect(skyAt(t, 0).hemisphereIntensity).toBeGreaterThan(day.hemisphereIntensity * 0.65);
+    for (let t = 0; t < 1; t += 0.02) expect(skyAt(t, 0).hemisphereIntensity).toBeGreaterThan(day.hemisphereIntensity * 0.9);
+    // Fill light plus moon at midnight is well above the old near-black level (hemisphere 1.05 + moon 1.0).
+    const night = skyAt(0, 0);
+    expect(night.hemisphereIntensity + night.lightIntensity).toBeGreaterThan(2.6);
+    // The sky/ground tints that multiply albedo stay light enough not to crush dark rack paint.
+    const lum = (c: readonly number[]) => 0.2126 * c[0]! + 0.7152 * c[1]! + 0.0722 * c[2]!;
+    expect(lum(night.hemisphereSky)).toBeGreaterThan(0.5);
+    expect(lum(night.hemisphereGround)).toBeGreaterThan(0.4);
   });
 
   it("glow goes 0 → 1 smoothly across dusk, never jumping", () => {
