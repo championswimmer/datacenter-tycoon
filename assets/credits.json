@@ -1,0 +1,40 @@
+{
+  "$comment": "Single source of truth for 3D client asset credits. Edit this file, then run `npm run assets:licenses -w @datacenter-tycoon/web-3d` to regenerate assets/LICENSES.md. The in-game credits screen (packages/web-3d/src/ui/credits) reads this file directly.",
+  "project": {
+    "name": "Datacenter Tycoon",
+    "license": "MIT",
+    "licenseUrl": "https://opensource.org/license/mit"
+  },
+  "policy": [
+    "Every model shipped with the 3D client is generated procedurally in code (packages/web-3d/src/render) and is licensed under the repository licence (MIT).",
+    "Third-party models are only added when a code-generated equivalent is clearly impractical, and must be CC0, MIT, Apache-2.0, BSD, ISC or CC-BY. Anything that requires payment is never used.",
+    "Every third-party entry needs a source URL, an author and a licence; CC-BY entries are shown in the in-game credits (they must name the author)."
+  ],
+  "generated": [
+    {
+      "id": "procedural-geometry",
+      "name": "Procedural low-poly models",
+      "description": "Racks, props, buildings, trees, vehicles, workers, roads and signs, generated in code.",
+      "author": "Datacenter Tycoon contributors",
+      "license": "MIT",
+      "source": "packages/web-3d/src/render"
+    },
+    {
+      "id": "palette-atlas",
+      "name": "Shared palette atlas",
+      "description": "16×16 colour swatch texture generated at runtime; colours sampled by eye from the cover art.",
+      "author": "Datacenter Tycoon contributors",
+      "license": "MIT",
+      "source": "packages/web-3d/src/render/palette.ts"
+    },
+    {
+      "id": "pixel-font",
+      "name": "Sign pixel font",
+      "description": "5×7 bitmap glyphs for sign text, typed in-repo and turned into geometry.",
+      "author": "Datacenter Tycoon contributors",
+      "license": "MIT",
+      "source": "packages/web-3d/src/render/signText.ts"
+    }
+  ],
+  "thirdParty": []
+}

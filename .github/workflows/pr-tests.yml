@@ -43,6 +43,11 @@ jobs:
       - name: Build packages
         run: npm run build
 
+      - name: Check 3D asset budget and licences
+        run: |
+          npm run assets:check -w @datacenter-tycoon/web-3d
+          npm run assets:licenses -w @datacenter-tycoon/web-3d -- --check
+
       - name: Validate server migrations
         run: npm run check:migrations:server
 
