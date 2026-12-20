@@ -176,7 +176,7 @@ describe("placeholder scenes", () => {
     expect(world.id).toBe("world");
     // The real district is sized from its generated layout, so it is no longer smaller than the placeholder world.
     expect(district.bounds.maxX).toBeGreaterThan(hall.bounds.maxX);
-    expect(world.root.children.length).toBeGreaterThanOrEqual(7);
+    expect(world.root.getObjectByName("ocean")).toBeDefined(); // the real world map (#123) replaced the placeholder
   });
 
   it("labels the route and frees its resources through the controller (traverse-and-count)", () => {
