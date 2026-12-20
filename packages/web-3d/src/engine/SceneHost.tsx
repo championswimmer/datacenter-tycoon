@@ -11,7 +11,7 @@ export interface SceneHostProps {
   projection: Projection;
   assets: AssetLoader;
   factories: SceneModuleFactories;
-  /** Latest render model; forwarded to the active scene. Typed loosely until the RenderModel lands (#98). */
+  /** Latest render model (`useRenderModel`); forwarded to the active scene module's `update`. */
   model?: unknown;
   /** Benchmark mode: free-orbiting camera. */
   orbitDegPerSec?: number;
