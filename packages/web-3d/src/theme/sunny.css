@@ -159,6 +159,20 @@ body.web3d-theme {
   --start-alt-hover-bg: rgba(168, 74, 0, 0.1);
   --start-alt-focus: #a84a00;
 
+  /* Layout: the cover art's logo sits in the top ~215 px of the banner, so the card is a compact block under it (never over
+     it) and the "2D version" link stays on screen at 1280×800. Phones show the logo in a short banner strip and scroll. */
+  --start-root-align: end;
+  --start-panel-width: 700px;
+  --start-panel-gap: var(--space-3);
+  --start-panel-padding: var(--space-5) var(--space-6);
+  --start-panel-margin: var(--space-4);
+  --start-root-align-phone: start;
+  --start-panel-margin-phone: 120px var(--mobile-shell-gutter) var(--mobile-shell-gutter);
+  --start-panel-padding-phone: var(--space-4) var(--space-5);
+  --start-panel-gap-phone: var(--space-3);
+  --start-banner-height: 100%;
+  --start-banner-position: 50% 0%;
+
   /* Leaderboard dialog (opened from the start screen). */
   --lb-scrim: rgba(20, 48, 79, 0.6);
   --lb-panel-border: #7391b1;
@@ -212,4 +226,13 @@ body.web3d-theme {
   --hint-scope-any-fg: #14304f;
   --hint-active-bg: #14304f;
   --hint-active-fg: #ffffff;
+}
+
+@media (max-width: 767px) {
+  :root.web3d-theme {
+    /* A short strip of the banner, scaled so the whole logo fits the width, fading into the scrim below it. */
+    --start-banner-height: 340px;
+    --start-banner-position: 38% 0%;
+    --start-banner-mask: linear-gradient(180deg, #000 70%, transparent);
+  }
 }
