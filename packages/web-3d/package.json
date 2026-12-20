@@ -8,10 +8,11 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p scripts/tsconfig.json",
     "test": "vitest run",
     "test:ci": "mkdir -p coverage && vitest run --coverage --reporter=default --reporter=junit --outputFile.junit=coverage/junit.xml",
     "test:watch": "vitest",
+    "bench:tick": "node --expose-gc --import tsx scripts/bench-tick.ts",
     "clean": "rm -rf dist coverage *.tsbuildinfo"
   },
   "dependencies": {
