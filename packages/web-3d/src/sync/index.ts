@@ -9,3 +9,13 @@ export {
   type TrackedKind,
 } from "./resourceTracker.js";
 export { InstancedSlotAllocator, type SlotAllocation, type SlotAllocatorOptions, type SlotRemoval } from "./slotAllocator.js";
+export {
+  AnimationClock,
+  speedMultiplier,
+  type AnimationClockOptions,
+  type ClockFrame,
+  type ClockSimState,
+  type TickFractionSource,
+} from "./animationClock.js";
+export { tickFractionStoreSource } from "./tickFractionSource.js";
+export { PositionTween, blink, clamp01, lerp, lerpAngle, phase, phaseOffsetForId, pingPong, smoothstep, type Vec3 } from "./cosmeticMotion.js";

@@ -21,6 +21,8 @@ import { RackSceneSync } from "./rackSceneSync.js";
 import { ResourceTracker, countReachableResources } from "./resourceTracker.js";
 
 const TICKS = 1_000;
+/** ~3.5 s plain, ~10 s under v8 coverage instrumentation; leave generous headroom for slow CI runners. */
+const LEAK_TEST_TIMEOUT_MS = 120_000;
 const WARM_UP_TICKS = 60;
 const SPEC_CYCLE = ["C0", "M1", "S2", "G0", "C1", "M0", "S3", "G1"] as const;
 
@@ -137,5 +139,5 @@ describe("leak guard — 1,000 ticks of building and removing racks", () => {
     const disposed = tracker.snapshot();
     expect(disposed.live).toEqual({ geometries: 0, materials: 0, textures: 0, meshes: 0 });
     expect(tracker.orphans(root)).toEqual({ geometries: 0, materials: 0, textures: 0, meshes: 0 });
-  });
+  }, LEAK_TEST_TIMEOUT_MS);
 });
