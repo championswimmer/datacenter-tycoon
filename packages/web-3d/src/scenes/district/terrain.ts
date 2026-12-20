@@ -55,6 +55,14 @@ function groundSwatch(d: District, col: number, row: number, zone: string, plaza
   }
 }
 
+export const FOREST_NAME = "district-forest";
+export const ROADS_NAME = "district-roads";
+/**
+ * Terrain groups that stop casting shadows on the low (phone) tier: the shadow pass redraws every caster, and these are
+ * most of the district's triangles. They still receive shadows from the campuses, so the lots keep their grounding.
+ */
+export const LOW_TIER_NO_CAST_GROUPS: readonly string[] = [FOREST_NAME, ROADS_NAME, "district-buildings"];
+
 export function buildTerrain(d: District): Terrain {
   const T = DISTRICT_TILE;
   const group = groupOf("district-terrain");
@@ -95,6 +103,7 @@ export function buildTerrain(d: District): Terrain {
   // Roads: the road tile set assembled from the lattice, shifted so the campus zone is the world origin.
   const roads = assembleRoadGrid(d.roads, { tileSize: T });
   roads.position.set(((d.cols - 1) / 2 - (d.origin.col)) * T, 0, ((d.rows - 1) / 2 - d.origin.row) * T);
+  roads.name = ROADS_NAME;
   group.add(roads);
 
   // Buildings: one InstancedMesh per kind × colour variant.
@@ -114,7 +123,9 @@ export function buildTerrain(d: District): Terrain {
   }
   group.add(buildings);
 
-  group.add(buildForest({ seed: d.seed, points: d.trees, mix: [3, 2, 1.5] }));
+  const forest = buildForest({ seed: d.seed, points: d.trees, mix: [3, 2, 1.5] });
+  forest.name = FOREST_NAME;
+  group.add(forest);
 
   // Landmarks.
   const steam: Terrain["steam"] = [];

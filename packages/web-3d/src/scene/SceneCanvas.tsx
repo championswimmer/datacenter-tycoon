@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { WebGLRenderer } from "three";
 import { AssetLoader, createGltfBackend } from "../engine/assetLoader.js";
 import type { Engine } from "../engine/engine.js";
+import { DebugProbe } from "./DebugProbe.js";
 import { LoadingOverlay } from "../engine/LoadingOverlay.js";
 import { SceneHost } from "../engine/SceneHost.js";
 import { useRenderModel } from "../model/useRenderModel.js";
@@ -35,7 +36,7 @@ export interface SceneCanvasProps {
   bench?: boolean;
   /** Show a tiny fps/frame-time readout (for real-device measurement). */
   showFps?: boolean;
-  /** `?debug=1`: expose `window.__web3d = { engine, gl }` for headless smoke tests (renderer.info, scene state). */
+  /** `?debug=1`: expose `window.__web3d = { engine, gl }` and `window.__web3dProbe` (per-frame renderer.info) for headless tests. */
   debug?: boolean;
 }
 
@@ -163,6 +164,7 @@ export default function SceneCanvas({ route, projection, bench = false, showFps 
           <InteractionHost model={model} />
           <LookRig settings={qualitySettings} dayNight={look.dayNight} reducedMotion={reducedMotion} sim={sim} />
           {showFps && <FpsProbe onSample={setFps} />}
+          {debug && <DebugProbe />}
         </Canvas>
       )}
       <LabelsHost model={model} />

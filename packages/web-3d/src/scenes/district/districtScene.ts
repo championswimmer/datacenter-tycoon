@@ -23,7 +23,7 @@ import { layoutDistrict, pickDistrict, type DatacenterLotInput, type DistrictLay
 import { linksSignature, planInfrastructureLinks, powerNetworkPolylines, type LinkBuilding } from "./infrastructureLinks";
 import { buildFiberLinks, buildPowerNetwork } from "./linkMeshes";
 import { createSteam, type Steam, type SteamEmitter } from "./steam";
-import { buildTerrain } from "./terrain";
+import { buildTerrain, LOW_TIER_NO_CAST_GROUPS } from "./terrain";
 import { createTraffic, findRoadLoops, planTraffic, type Traffic } from "./traffic";
 
 export interface DistrictSceneOptions {
@@ -136,6 +136,7 @@ export function createDistrictScene(options: DistrictSceneOptions = {}): Distric
     const terrain = buildTerrain(district);
     terrainGroup = terrain.group;
     terrainSteam = terrain.steam;
+    applyTierShadows(districtQuality.get());
     root.add(terrainGroup);
     const plan = planTraffic(district.seed, findRoadLoops(district));
     if (plan.length) {
@@ -229,7 +230,19 @@ export function createDistrictScene(options: DistrictSceneOptions = {}): Distric
     };
   };
 
-  const applyQuality = (_quality?: DistrictQuality): void => {
+  /**
+   * The shadow pass redraws every caster, so trees, roads and city buildings (most of the district's triangles) stop
+   * casting on the low tier and only receive: that keeps the district inside the phone triangle budget (#156).
+   */
+  const applyTierShadows = (quality: DistrictQuality): void => {
+    for (const name of LOW_TIER_NO_CAST_GROUPS) {
+      const group = terrainGroup?.getObjectByName(name);
+      if (group) group.userData.look = quality === "low" ? { cast: false } : undefined;
+    }
+  };
+
+  const applyQuality = (quality: DistrictQuality = districtQuality.get()): void => {
+    applyTierShadows(quality);
     ctx?.invalidate();
   };
 

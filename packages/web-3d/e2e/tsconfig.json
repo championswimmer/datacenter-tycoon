@@ -1,0 +1,8 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "types": ["node"],
+    "allowImportingTsExtensions": false
+  },
+  "include": ["./**/*.ts", "../scripts/perf-budgets.ts", "../playwright.config.ts"]
+}
