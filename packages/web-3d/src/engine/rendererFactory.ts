@@ -7,18 +7,20 @@
  *
  * ## Decisions
  * - **Colour**: linear working space, `SRGBColorSpace` output (three default with `ColorManagement` enabled).
- * - **Tone mapping: AgX.** ACES Filmic skews hues (blues go purple, bright oranges go yellow/white) and clips saturated
- *   brights — bad for the flat, saturated, sunny palette of the cover art. AgX keeps hues stable and rolls highlights off
- *   smoothly. The trade-off is lower contrast/saturation out of the box (the placeholder scenes look a little muted),
- *   which the look epic compensates for with its colour-grading LUT (#150). Revisit there: once the post-processing chain
- *   owns tone mapping (last pass), call `setToneMappingOwner("postprocessing")` so it is applied exactly once.
+ * - **Tone mapping: Khronos PBR Neutral** (revised in the look epic, #150; it started as AgX). ACES skews hues (blues go
+ *   purple, oranges go yellow/white) and AgX rolls everything toward grey — both wreck a flat, saturated, sunny palette whose
+ *   swatches are meant to read as themselves. Neutral is linear below ~0.8 and only compresses highlights, so lit palette
+ *   colours come out as authored; the colour-grading LUT (`look/lut.ts`) adds the last bit of contrast and warm/cool split
+ *   toning. When the post-processing chain runs, its `ToneMapping` effect uses the same operator (`ToneMappingMode.NEUTRAL`)
+ *   and `LookRig` calls `setToneMappingOwner("postprocessing")` so it is applied exactly once; on the low tier (no composer)
+ *   the renderer applies it directly.
  * - **Shadows**: `PCFShadowMap`. `PCFSoftShadowMap` was removed in the three version we pin (it warns and falls back);
  *   `PCFShadowMap` is now the soft-filtered one.
  * - **DPR**: capped at 2 on desktop, 1.5 on coarse-pointer (mobile) devices; an adaptive hook steps it down when the
  *   frame rate drops (`adaptiveDpr.ts`).
  */
 import {
-  AgXToneMapping,
+  NeutralToneMapping,
   NoToneMapping,
   PCFShadowMap,
   SRGBColorSpace,
@@ -27,7 +29,7 @@ import {
 } from "three";
 import { ContextLossGuard, type ContextLossOptions } from "./contextLoss.js";
 
-export const RENDERER_TONE_MAPPING = AgXToneMapping;
+export const RENDERER_TONE_MAPPING = NeutralToneMapping;
 export const RENDERER_SHADOW_MAP_TYPE = PCFShadowMap;
 
 /** Pixel-ratio ceilings (#90). */
