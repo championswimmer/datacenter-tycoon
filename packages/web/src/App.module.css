@@ -27,12 +27,6 @@
   transform: translateX(-50%);
 }
 
-.statusBanner3d {
-  /* Sits just below TopHudBar in 3D view instead of covering it. */
-  top: 76px;
-  max-width: 520px;
-}
-
 .statusBanner span {
   flex: 1;
 }

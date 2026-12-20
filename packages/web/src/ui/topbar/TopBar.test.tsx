@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, afterEach } from "vitest";
+import { describe, it, expect, afterEach } from "vitest";
 import { render, screen, act } from "@testing-library/react";
 import { newGame } from "@datacenter-tycoon/game-logic";
 import type { Contract, GameState } from "@datacenter-tycoon/game-logic";
@@ -207,25 +207,5 @@ describe("TopBar", () => {
     expect(badge.textContent).toContain("expiring within 1 month");
     badge.dispatchEvent(new MouseEvent("click", { bubbles: true }));
     expect(window.location.hash).toBe("#/contracts");
-  });
-
-  it("renders 'Switch to 3D view' button only when onSwitchTo3d is provided and calls it on click", () => {
-    const { rerender } = render(
-      <Wrapper>
-        <TopBar speed={1} onSpeedChange={() => {}} />
-      </Wrapper>,
-    );
-    expect(screen.queryByRole("button", { name: "Switch to 3D view" })).toBeNull();
-
-    const onSwitchTo3d = vi.fn();
-    rerender(
-      <Wrapper>
-        <TopBar speed={1} onSpeedChange={() => {}} onSwitchTo3d={onSwitchTo3d} />
-      </Wrapper>,
-    );
-
-    const btn = screen.getByRole("button", { name: "Switch to 3D view" });
-    btn.click();
-    expect(onSwitchTo3d).toHaveBeenCalledTimes(1);
   });
 });

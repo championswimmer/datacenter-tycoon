@@ -40,14 +40,6 @@ import {
   type StoredPlayerIdentity,
 } from "./store/playerIdentity.js";
 import { StoreProvider } from "./store/storeContext.js";
-import {
-  parseViewModeFromPathname,
-  resolveInitialViewModeState,
-  syncViewModeHistory,
-  writeStoredViewModePreference,
-  type GameViewMode,
-  type ResolvedViewModeState,
-} from "./store/viewModePreference.js";
 import { Shell } from "./ui/shell/Shell.js";
 import { StartScreen } from "./ui/start/StartScreen.js";
 import styles from "./App.module.css";
@@ -55,11 +47,6 @@ import styles from "./App.module.css";
 const ThemePlayground = lazy(
   () => import("./ui/theme-playground/index.js"),
 );
-
-const IsoShell = lazy(async () => {
-  const mod = await import("./ui/shell/IsoShell.js");
-  return { default: mod.IsoShell };
-});
 
 type StartChoice = "load" | "new";
 
@@ -112,8 +99,6 @@ export interface AppSessionController {
   startError: string | null;
   isStarting: boolean;
   selectedDifficulty: Difficulty;
-  viewMode: GameViewMode;
-  hasStoredViewModePreference: boolean;
   isLeaderboardOpen: boolean;
   activeLeaderboardMetric: LeaderboardQueryMetric;
   activeLeaderboardVisibility: LeaderboardVisibility;
@@ -121,7 +106,6 @@ export interface AppSessionController {
   leaderboardResult: LeaderboardListResult | null;
   leaderboardError: string | null;
   selectDifficulty: (difficulty: Difficulty) => void;
-  selectViewMode: (mode: GameViewMode) => void;
   setUsernameDraft: (username: string) => void;
   startNewGame: () => Promise<void>;
   loadLatestGame: () => void;
@@ -142,9 +126,6 @@ export function useAppSession(): AppSessionController {
     () => getStoredPlayerIdentity()?.username ?? getLatestSaveInfo()?.playerName ?? "",
   );
   const [selectedDifficulty, setSelectedDifficulty] = useState<Difficulty>("hard");
-  const [viewModeState, setViewModeState] = useState<ResolvedViewModeState>(
-    () => resolveInitialViewModeState(),
-  );
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [startError, setStartError] = useState<string | null>(null);
   const [isStarting, setIsStarting] = useState(false);
@@ -170,51 +151,7 @@ export function useAppSession(): AppSessionController {
     };
   }, []);
 
-  const selectViewMode = useCallback((mode: GameViewMode) => {
-    writeStoredViewModePreference(mode);
-    syncViewModeHistory(mode, { replace: false });
-    setViewModeState({
-      mode,
-      hasStoredPreference: true,
-      fromUrl: false,
-    });
-  }, []);
-
-  useEffect(() => {
-    const handlePopState = () => {
-      const nextMode = parseViewModeFromPathname(window.location.pathname);
-      if (!nextMode) {
-        return;
-      }
-      writeStoredViewModePreference(nextMode);
-      setViewModeState((current) =>
-        current.mode === nextMode && current.hasStoredPreference && current.fromUrl
-          ? current
-          : {
-              mode: nextMode,
-              hasStoredPreference: true,
-              fromUrl: true,
-            },
-      );
-    };
-
-    window.addEventListener("popstate", handlePopState);
-    return () => {
-      window.removeEventListener("popstate", handlePopState);
-    };
-  }, []);
-
   const replaceSession = useCallback((choice: StartChoice, playerName?: string, onlineEligible = Boolean(playerIdentity)) => {
-    writeStoredViewModePreference(viewModeState.mode);
-    syncViewModeHistory(viewModeState.mode, { replace: true });
-    if (!viewModeState.hasStoredPreference) {
-      setViewModeState((current) =>
-        current.hasStoredPreference
-          ? current
-          : { ...current, hasStoredPreference: true },
-      );
-    }
-
     const nextSession = createAppSession(
       choice,
       selectedDifficulty,
@@ -232,8 +169,6 @@ export function useAppSession(): AppSessionController {
     latestSave?.gameId,
     playerIdentity,
     selectedDifficulty,
-    viewModeState.hasStoredPreference,
-    viewModeState.mode,
   ]);
 
   const startNewGame = useCallback(async () => {
@@ -498,8 +433,6 @@ export function useAppSession(): AppSessionController {
     startError,
     isStarting,
     selectedDifficulty,
-    viewMode: viewModeState.mode,
-    hasStoredViewModePreference: viewModeState.hasStoredPreference,
     isLeaderboardOpen,
     activeLeaderboardMetric,
     activeLeaderboardVisibility,
@@ -507,7 +440,6 @@ export function useAppSession(): AppSessionController {
     leaderboardResult,
     leaderboardError,
     selectDifficulty: setSelectedDifficulty,
-    selectViewMode,
     setUsernameDraft,
     startNewGame,
     loadLatestGame: () => replaceSession("load", playerIdentity?.username ?? usernameDraft.trim()),
@@ -541,8 +473,6 @@ export default function App() {
     startError,
     isStarting,
     selectedDifficulty,
-    viewMode,
-    hasStoredViewModePreference,
     isLeaderboardOpen,
     activeLeaderboardMetric,
     activeLeaderboardVisibility,
@@ -550,7 +480,6 @@ export default function App() {
     leaderboardResult,
     leaderboardError,
     selectDifficulty,
-    selectViewMode,
     setUsernameDraft,
     startNewGame,
     loadLatestGame,
@@ -588,8 +517,6 @@ export default function App() {
         startError={startError}
         isStarting={isStarting}
         selectedDifficulty={selectedDifficulty}
-        selectedViewMode={viewMode}
-        isFirstTimeViewModeChoice={!hasStoredViewModePreference}
         isLeaderboardOpen={isLeaderboardOpen}
         activeLeaderboardMetric={activeLeaderboardMetric}
         activeLeaderboardVisibility={activeLeaderboardVisibility}
@@ -597,7 +524,6 @@ export default function App() {
         leaderboardResult={leaderboardResult}
         leaderboardError={leaderboardError}
         onSelectDifficulty={selectDifficulty}
-        onSelectViewMode={selectViewMode}
         onUsernameDraftChange={setUsernameDraft}
         onPlay={startNewGame}
         onLoadGame={loadLatestGame}
@@ -615,12 +541,7 @@ export default function App() {
     <>
       {statusMessage && statusMessage !== dismissedNotice && (
         <div
-          className={[
-            styles.statusBanner,
-            viewMode === "3d" ? styles.statusBanner3d : "",
-          ]
-            .filter(Boolean)
-            .join(" ")}
+          className={styles.statusBanner}
           role="status"
         >
           <span>{statusMessage}</span>
@@ -635,19 +556,7 @@ export default function App() {
         </div>
       )}
       <StoreProvider store={session.store}>
-        {viewMode === "3d" ? (
-          <Suspense fallback={<div className={styles.loading}>Loading 3D view…</div>}>
-            <IsoShell
-              shouldAutoOpenTutorial={session.isFreshStart}
-              onSwitchTo2d={() => selectViewMode("2d")}
-            />
-          </Suspense>
-        ) : (
-          <Shell
-            shouldAutoOpenTutorial={session.isFreshStart}
-            onSwitchTo3d={() => selectViewMode("3d")}
-          />
-        )}
+        <Shell shouldAutoOpenTutorial={session.isFreshStart} />
       </StoreProvider>
     </>
   );
