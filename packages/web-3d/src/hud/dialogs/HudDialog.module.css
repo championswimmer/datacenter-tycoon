@@ -6,8 +6,9 @@
   display: flex;
   align-items: center;
   justify-content: center;
+  /* Clear the 3D client's top bar (it stacks above dialogs' backdrop edge). */
   padding:
-    max(var(--space-3, 12px), var(--safe-area-top, 0px))
+    calc(var(--hud-top, 56px) + 4px)
     max(var(--space-3, 12px), var(--safe-area-right, 0px))
     max(var(--space-3, 12px), var(--safe-area-bottom, 0px))
     max(var(--space-3, 12px), var(--safe-area-left, 0px));
@@ -37,7 +38,7 @@
 .drawerLeft,
 .drawerRight {
   position: fixed;
-  top: 56px;
+  top: var(--hud-top, 56px);
   bottom: max(8px, var(--safe-area-bottom, 0px));
   width: min(340px, calc(100vw - 16px));
   z-index: var(--z-drawer, 150);
@@ -93,12 +94,12 @@
   .backdrop { align-items: flex-end; padding: 0; }
   .panel.phone {
     width: 100%;
-    max-height: var(--mobile-bottom-sheet-max-height, 85vh);
+    max-height: min(var(--mobile-bottom-sheet-max-height, 85vh), calc(100% - var(--hud-top, 56px)));
     height: auto;
     border-radius: var(--radius-lg, 12px) var(--radius-lg, 12px) 0 0;
     padding-bottom: var(--safe-area-bottom, 0px);
   }
-  .panel.phone.sheet { height: var(--mobile-bottom-sheet-max-height, 85vh); }
+  .panel.phone.sheet { height: min(var(--mobile-bottom-sheet-max-height, 85vh), calc(100% - var(--hud-top, 56px))); }
   .panel.phone.drawerLeft,
   .panel.phone.drawerRight {
     position: static;

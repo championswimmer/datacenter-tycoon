@@ -20,6 +20,8 @@ export function InteractionHost({ model }: { model: RenderModel | undefined }) {
   modelRef.current = model;
 
   useEffect(() => {
+    // `?debug=1`: expose the interaction store next to `window.__web3d` so headless smoke tests can read hover / selection.
+    if (new URLSearchParams(window.location.search).has("debug")) (window as unknown as { __web3dInteraction?: unknown }).__web3dInteraction = interactionStore;
     let controller: InteractionController | null = null;
     const unsubscribe = subscribeActiveEngine((engine) => {
       controller?.dispose();

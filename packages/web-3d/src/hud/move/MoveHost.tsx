@@ -46,12 +46,14 @@ export function MoveHost() {
 
   if (move.stage === "modal") {
     return (
-      <MoveRackModal
-        sourceDcId={move.sourceDcId as DatacenterId}
-        placementId={move.placementId as RackPlacementId}
-        initialTargetDcId={move.targetDcId as DatacenterId | undefined}
-        onClose={() => interactionStore.endMove()}
-      />
+      <div className={styles.modalHost}>
+        <MoveRackModal
+          sourceDcId={move.sourceDcId as DatacenterId}
+          placementId={move.placementId as RackPlacementId}
+          initialTargetDcId={move.targetDcId as DatacenterId | undefined}
+          onClose={() => interactionStore.endMove()}
+        />
+      </div>
     );
   }
 

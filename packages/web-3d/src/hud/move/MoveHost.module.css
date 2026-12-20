@@ -1,7 +1,7 @@
 .banner {
   position: absolute;
   left: 50%;
-  top: 112px;
+  top: calc(var(--hud-top, 56px) + 56px);
   transform: translateX(-50%);
   display: flex;
   flex-direction: column;
@@ -29,3 +29,6 @@
   font: inherit;
   cursor: pointer;
 }
+
+/* The shared MoveRackModal renders inside the pointer-events: none HUD container and must opt back in. */
+.modalHost { pointer-events: auto; }

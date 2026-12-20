@@ -1,0 +1,53 @@
+import { createRequire } from "node:module";
+const require = createRequire(process.env.PLAYWRIGHT_PKG ?? `${process.cwd()}/package.json`);
+const { chromium } = require("playwright-core");
+import fs from "node:fs";
+const OUT = `${process.env.E2E_OUT ?? "/tmp"}/web3d-e2e-phone`;
+fs.mkdirSync(OUT, { recursive: true });
+const browser = await chromium.launch({
+  executablePath: process.env.CHROME_PATH,
+  args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist", "--no-sandbox"],
+});
+const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
+const page = await ctx.newPage();
+const logs = [];
+page.on("pageerror", (e) => logs.push(`[pageerror] ${e.message}`));
+const sleep = (ms) => page.waitForTimeout(ms);
+const shot = (n) => page.screenshot({ path: `${OUT}/${n}.png` });
+await page.goto("http://localhost:4173/?debug=1");
+await page.getByRole("textbox").first().fill("Phone");
+await page.getByRole("button", { name: /^play$/i }).first().click();
+await page.waitForFunction(() => window.__web3d?.engine?.controller?.activeId, null, { timeout: 20000 });
+await sleep(600);
+await shot("00-tutorial");
+await page.getByRole("button", { name: /Skip Tutorial/i }).click(); await sleep(300);
+await page.evaluate(() => (location.hash = "#/region/us_east"));
+await page.waitForFunction(() => window.__web3d.engine.controller.activeId === "district" && window.__web3d.engine.controller.activeModule.getLayout());
+await sleep(1000);
+await page.getByRole("button", { name: /Build datacenter here/ }).tap();
+await page.waitForSelector("text=/BUILD —/");
+await shot("01-build-sheet");
+await page.getByRole("button", { name: /^BUILD —/ }).tap();
+await page.waitForFunction(() => window.__web3d.engine.controller.activeId === "hall", null, { timeout: 15000 });
+await sleep(1500);
+await shot("02-hall");
+const slot = await page.evaluate(() => { const { engine } = window.__web3d; const dc = engine.controller.activeModule.getDatacenter(); const cam = engine.rig.camera; const V = cam.position.constructor; cam.updateMatrixWorld(); const r = document.querySelector('[data-testid="scene-canvas"] canvas').getBoundingClientRect(); let best = null;
+  for (let row = 0; row < dc.grid.rows; row++) for (let pos = 0; pos < dc.grid.positionsPerRow; pos++) { const p = new V((pos - (dc.grid.positionsPerRow - 1) / 2), 0.05, (row - (dc.grid.rows - 1) / 2) * 2.2); p.project(cam); const x = r.left + (p.x * 0.5 + 0.5) * r.width, y = r.top + (-p.y * 0.5 + 0.5) * r.height; const d = Math.hypot(x - r.width / 2, y - (r.height * 0.62)); if (!best || d < best.d) best = { x, y, d, row, pos }; }
+  return best; });
+console.log("slot at", slot);
+await page.touchscreen.tap(slot.x, slot.y);
+await page.waitForSelector("text=INSTALL RACK", { timeout: 5000 });
+await sleep(300);
+await shot("03-picker");
+await page.locator("button", { hasText: "Click to install" }).first().tap();
+await sleep(1500);
+await page.touchscreen.tap(slot.x, slot.y - 8);
+await page.waitForSelector('[data-testid="rack-inspector"]', { timeout: 4000 });
+await shot("04-inspector");
+await page.getByTestId("hud-open-contracts").tap(); await sleep(600);
+await shot("05-contracts-sheet");
+await page.keyboard.press("Escape"); await sleep(200);
+await page.getByTestId("hud-open-datacenters").tap(); await sleep(500);
+await shot("06-datacenters-drawer");
+console.log(logs.join("\n") || "(no errors)");
+await browser.close();
