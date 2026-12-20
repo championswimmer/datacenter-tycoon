@@ -84,6 +84,26 @@ describe("HUD management panels (#144)", () => {
     expect(window.location.hash).toBe(`#/dc/${HALL_DC}`);
   });
 
+  it("a deep link from the world straight to #/dc/<id> is kept (the hash is not rewritten back to #/world)", async () => {
+    renderHud({ scene: "world" });
+    act(() => {
+      window.location.hash = `/dc/${HALL_DC}`;
+    });
+    await waitFor(() => expect(window.location.hash).toBe(`#/dc/${HALL_DC}`));
+    // Still there after the effect's own follow-up passes.
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(window.location.hash).toBe(`#/dc/${HALL_DC}`);
+    expect(parseSceneRoute(window.location.hash)).toEqual({ scene: "hall", datacenterId: HALL_DC });
+  });
+
+  it("a 2D-style #/dc/<id>/power deep link from the world opens the hall, not the world", async () => {
+    renderHud({ scene: "world" });
+    act(() => {
+      window.location.hash = `/dc/${HALL_DC}/power`;
+    });
+    await waitFor(() => expect(window.location.hash).toBe(`#/dc/${HALL_DC}`));
+  });
+
   it("the datacenter page's FLOOR tab returns to the 3D hall", async () => {
     renderHud();
     fireEvent.click(screen.getByTestId("hud-open-resources"));
