@@ -15,6 +15,7 @@ import type { DatacenterId } from "@datacenter-tycoon/game-logic";
 import type { SceneContext, SceneModule } from "../../engine/sceneModule";
 import type { ScenePick } from "../../engine/scenePick";
 import { pickHall, type HallPickContext } from "../../interaction/hallPicking";
+import { resolveBounds } from "../../engine/cameraMath";
 import type { SceneBounds, SceneRoute } from "../../engine/types";
 import type { RenderDatacenter, RenderModel, RenderRack } from "../../model/types";
 import { box, mergeParts, meshOf } from "../../render/geo";
@@ -161,7 +162,7 @@ export function createHallScene(options: HallSceneOptions = {}): HallSceneModule
     structure = group;
     root.add(group);
     Object.assign(bounds, hallBounds(dc));
-    configureCutaway({ maxDistance: bounds.maxDistance, wallHeight: built.wallHeight });
+    applyCutaway();
     currentStructureKey = structureKey(dc);
     lastRacksArray = undefined;
     lastOverlays = undefined;
@@ -228,13 +229,32 @@ export function createHallScene(options: HallSceneOptions = {}): HallSceneModule
     crew.set(planWalkingStaff(dc, dc.id, dc.staffing.maintenanceStaff), technicianSpecs(dc.grid, racks.repairingRacks));
   }
 
+  /**
+   * Roof fade distances come from the camera's *effective* furthest zoom-out, which depends on the screen's aspect (a
+   * portrait phone can zoom out further to fit the hall's width); the camera is not known when the structure is built, so
+   * this runs again from `frame` when the aspect changes.
+   */
+  let cutawayAspect = 0;
+  function applyCutaway(): void {
+    if (!shell) return;
+    const aspect = (ctx?.getCamera?.() as { aspect?: number } | undefined)?.aspect;
+    cutawayAspect = aspect && aspect > 0 ? aspect : 0;
+    const maxDistance = cutawayAspect ? resolveBounds(bounds, cutawayAspect).maxDistance : bounds.maxDistance;
+    configureCutaway({ maxDistance, wallHeight: shell.wallHeight });
+  }
+
+  function frame(): void {
+    const aspect = (ctx?.getCamera?.() as { aspect?: number } | undefined)?.aspect ?? 0;
+    if (shell && aspect > 0 && aspect !== cutawayAspect) applyCutaway();
+  }
+
   function mount(context: SceneContext, route: SceneRoute): void {
     ctx = context;
     datacenterId = route.scene === "hall" ? (route.datacenterId as DatacenterId) : null;
     // Fit the camera bounds before the engine reads them (the model is already held by the host).
     const dc = datacenterId ? findDatacenter(context.getModel?.(), datacenterId) : undefined;
     Object.assign(bounds, hallBounds(dc ?? null));
-    if (dc && shell) configureCutaway({ maxDistance: bounds.maxDistance, wallHeight: shell.wallHeight });
+    applyCutaway();
     clock.setSim({ speed: 1, paused: true });
     unsubscribeTick = tickSource.subscribe(() => {
       lastTickMs = now();
@@ -283,6 +303,7 @@ export function createHallScene(options: HallSceneOptions = {}): HallSceneModule
     pick,
     mount,
     update,
+    frame,
     unmount,
     dispose() {
       unmount();
