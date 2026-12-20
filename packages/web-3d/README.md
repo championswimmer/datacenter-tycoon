@@ -8,7 +8,18 @@ This package is the **render and input layer only**. All game rules, simulation 
 are reused from `@datacenter-tycoon/web` through its package `exports`.
 
 - Plan: [`.agents/plans/055-3d-isometric-client.md`](../../.agents/plans/055-3d-isometric-client.md)
+- Real-device test script: [`e2e/README.md`](./e2e/README.md)
 - Rules and the package-placement ADR: [`AGENTS.md`](./AGENTS.md)
+
+## Live
+
+Served next to the 2D client on the same origin: <https://dctycoon.arnav.tech/3d/> (2D at `/`). Saves, player profile and leaderboard
+identity are shared between the two. See `AGENTS.md` → "Deploy".
+
+## Scenes
+
+World map (regions and data overlays) → city district (campus lots, owned datacenters) → datacenter hall (racks and overlays), reached from the
+HUD scene navigation, by clicking, or by keyboard (`L` opens a selection list). Camera: drag to pan, wheel/pinch to zoom, Q/E or two-finger twist to rotate.
 
 ## Develop
 
@@ -22,6 +33,15 @@ Online features in dev need the local API server to allow this origin:
 
 ```bash
 CORS_ALLOWED_ORIGINS=http://localhost:5173,http://localhost:5174 npm run dev:server
+```
+
+Quality, budgets and tests (details in `AGENTS.md`):
+
+```bash
+npm run test:web3d                                        # unit tests
+npm run perf:budgets -w @datacenter-tycoon/web-3d         # draw calls / triangles / leaks (needs a build + Playwright Chromium)
+npm run bundle:budgets -w @datacenter-tycoon/web-3d       # download budgets
+npm run test:visual:docker -w @datacenter-tycoon/web-3d   # screenshot regression (Docker)
 ```
 
 API target resolution is the same as the 2D client (see `packages/web/README.md`): `VITE_API_BASE_URL`, else

@@ -38,6 +38,8 @@
 - `ui/<dir>/<Component>` for every component (e.g. `ui/topbar/TopBar`, `ui/floor/RackPicker`, `ui/contracts/ContractsPage`), plus `ui/responsive`, `ui/dialogFocus`, `ui/help/tutorialContent`
 - `theme/primitives`, `theme/tokens.css`, `theme/global.css`, `desktop-types` (ambient `Window.desktop` typing)
 
+- `platform/clientLinks` (`playIn3dUrl`, `view2dUrl`): where the other client lives (`/3d/` next to this one in production, the other dev server in dev). `StartScreen` takes an optional `alternateClient` link; the 2D `App` passes "Play in 3D", the 3D app passes "2D version". Both clients use the same `persist` / `playerIdentity` / `useAppSession` modules on one origin, so **changing a `localStorage` key or the save format changes both clients** (`packages/web-3d/src/session/saveCompat.test.tsx` guards it).
+
 Rules: dialogs/pages must depend only on `StoreProvider` (no `Shell` context) so they render over a 3D canvas; do not add dependencies from `packages/web` to `packages/web-3d`. `packages/web-3d/src/shared-web-exports.test.tsx` guards this.
 
 ## Time and the tick→calendar mapping
