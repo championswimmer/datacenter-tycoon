@@ -34,6 +34,8 @@ export class MaterialRegistry {
 
   register<T extends Material>(name: string, material: T): T {
     material.name = name;
+    // Shared across scenes: scene-unload disposal (engine/disposal.ts) must skip it.
+    material.userData.shared = true;
     this.byName.set(name, material);
     return material;
   }
@@ -72,6 +74,7 @@ export class MaterialRegistry {
 /** Build a fresh material library (own palette texture). Tests and the app should normally use {@link getMaterials}. */
 export function createMaterialLibrary(registry: MaterialRegistry = new MaterialRegistry()): MaterialLibrary {
   const paletteTexture = createPaletteTexture();
+  paletteTexture.userData.shared = true;
   const palette = registry.register("palette", new MeshLambertMaterial({ map: paletteTexture }));
   const paletteDoubleSided = registry.register(
     "palette-double",
