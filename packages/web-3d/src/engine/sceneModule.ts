@@ -52,9 +52,10 @@ export interface SceneModule<TModel = unknown> {
   frame?(dt: number): boolean | void;
   /**
    * Resolves a screen point (NDC) to what is there (#141): ground-plane ray → grid cell → entity, no BVH. Used by the
-   * interaction layer for hover, selection and placement. Must be O(1) in the number of racks.
+   * interaction layer for hover, selection and placement. Must be O(1) in the number of racks. `viewport` is the canvas size in
+   * CSS px for scenes that forgive taps in screen space (the world map's region pins and labels).
    */
-  pick?(ndcX: number, ndcY: number, camera: Camera): ScenePick | null;
+  pick?(ndcX: number, ndcY: number, camera: Camera, viewport?: { width: number; height: number }): ScenePick | null;
   /**
    * Where the camera should look when the scene opens (world x/z), or `null` while that is not known yet (the layout is
    * built from the first model update). The engine polls it each frame after a scene swap until it answers, then moves the

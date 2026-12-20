@@ -98,6 +98,35 @@ describe("world scene (#123)", () => {
     expect(scene.pick!(ex, ey, camera)).toBeNull();
   });
 
+  it("forgives a tap beside a pin (minimum screen radius) and selects a region when its label is tapped", () => {
+    const { scene, ctx, camera, model } = setup();
+    scene.mount(ctx, { scene: "world" });
+    scene.update(model, 0.016);
+    const viewport = { width: 800, height: 500 };
+    const toPx = (x: number, y: number, z: number): { x: number; y: number } => {
+      const v = new Vector3(x, y, z).project(camera);
+      return { x: (v.x * 0.5 + 0.5) * viewport.width, y: (-v.y * 0.5 + 0.5) * viewport.height };
+    };
+    const toNdc = (p: { x: number; y: number }): [number, number] => [(p.x / viewport.width) * 2 - 1, -((p.y / viewport.height) * 2 - 1)];
+    const { x, z } = pctToWorld(61, 43); // Dubai
+    const pin = toPx(x, 2, z);
+
+    // Well outside the hit cylinder's own footprint, inside the 28 px forgiveness radius around the pin.
+    const beside = toNdc({ x: pin.x + 24, y: pin.y + 8 });
+    expect(scene.pick!(beside[0], beside[1], camera)).toBeNull();
+    expect(scene.pick!(beside[0], beside[1], camera, viewport)).toEqual({ kind: "region", regionId: "me_central" });
+
+    // The label pill is drawn above the anchor: a tap on it (far from the pin) selects its region.
+    const anchor = scene.getRegionAnchor("me_central")!;
+    const labelPx = toPx(anchor.x, anchor.y, anchor.z);
+    const onLabel = toNdc({ x: labelPx.x + 30, y: labelPx.y - 10 });
+    expect(scene.pick!(onLabel[0], onLabel[1], camera, viewport)).toEqual({ kind: "region", regionId: "me_central" });
+
+    // Open ocean still selects nothing.
+    const ocean = toNdc(toPx(0, 0, 55));
+    expect(scene.pick!(ocean[0], ocean[1], camera, viewport)).toBeNull();
+  });
+
   it("extrudes platforms for the active overlay and keeps animating until they settle", () => {
     const { scene, ctx, model } = setup();
     scene.mount(ctx, { scene: "world" });

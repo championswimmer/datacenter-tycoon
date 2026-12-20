@@ -106,7 +106,8 @@ export class InteractionController {
   pickAt(ndcX: number, ndcY: number): ScenePick | null {
     const module = this.options.engine.controller.activeModule;
     if (!module?.pick) return null;
-    return module.pick(ndcX, ndcY, this.options.engine.rig.camera);
+    const el = this.options.domElement;
+    return module.pick(ndcX, ndcY, this.options.engine.rig.camera, { width: el.clientWidth, height: el.clientHeight });
   }
 
   /**

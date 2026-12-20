@@ -38,6 +38,7 @@ import { LAND_HEIGHT, pctToWorld, WORLD_DEPTH, WORLD_WIDTH, worldCurve } from ".
 import { buildMarkersGeometry, markerSignature, type MarkerSpec } from "./markers";
 import { buildFarOceanGeometry, buildOceanGeometry } from "./ocean";
 import { computeOverlayScale, OVERLAY_RAMP, type OverlayScale } from "./overlayModes";
+import { pickRegionOnScreen, type PixelPoint, type RegionScreenTarget } from "./regionHit";
 import { getWorldUi, subscribeWorldUi, type WorldUiState } from "./worldUiStore";
 import type { ScenePick } from "../../engine/scenePick";
 
@@ -396,14 +397,38 @@ export function createWorldScene(options: WorldSceneOptions = {}): WorldSceneMod
     return moving;
   }
 
-  function pickRegion(ndcX: number, ndcY: number, camera: Camera): string | null {
+  const screenTargets: RegionScreenTarget[] = [];
+
+  /** Projects `world` to CSS pixels of a `width` × `height` canvas; `null` behind the camera. */
+  function toPixels(wx: number, wy: number, wz: number, camera: Camera, width: number, height: number): PixelPoint | null {
+    _v.set(wx, wy, wz).project(camera);
+    if (_v.z > 1 || _v.z < -1) return null;
+    return { x: (_v.x * 0.5 + 0.5) * width, y: (-_v.y * 0.5 + 0.5) * height };
+  }
+
+  function pickRegion(ndcX: number, ndcY: number, camera: Camera, viewport?: { width: number; height: number }): string | null {
     if (hitGroup.children.length === 0) return null;
     raycaster.setFromCamera(new Vector2(ndcX, ndcY), camera);
     const hits = raycaster.intersectObjects(hitGroup.children, false);
-    return (hits[0]?.object.userData.regionId as string | undefined) ?? null;
+    const exact = hits[0]?.object.userData.regionId as string | undefined;
+    if (exact) return exact;
+    if (!viewport || viewport.width <= 0 || viewport.height <= 0) return null;
+    // Missed the cylinders: forgive a tap near a pin or on a region label (screen-space, so the target does not shrink as
+    // the camera zooms out on a phone).
+    camera.updateMatrixWorld();
+    screenTargets.length = 0;
+    for (const site of sites.values()) {
+      const anchor = scene.getRegionAnchor(site.region.id);
+      screenTargets.push({
+        id: site.region.id,
+        pin: toPixels(site.x, site.baseY + site.targetHeight + PIN_LIFT, site.z, camera, viewport.width, viewport.height),
+        label: anchor ? toPixels(anchor.x, anchor.y, anchor.z, camera, viewport.width, viewport.height) : null,
+      });
+    }
+    return pickRegionOnScreen({ x: (ndcX * 0.5 + 0.5) * viewport.width, y: (-ndcY * 0.5 + 0.5) * viewport.height }, screenTargets);
   }
 
-  return {
+  const scene: WorldSceneModule = {
     id: "world",
     root,
     bounds: WORLD_BOUNDS,
@@ -438,8 +463,8 @@ export function createWorldScene(options: WorldSceneOptions = {}): WorldSceneMod
       animatingHeights = dampHeights(Math.min(Math.max(dt, 1 / 240), 0.05));
       return animatingHeights;
     },
-    pick(ndcX, ndcY, camera): ScenePick | null {
-      const regionId = pickRegion(ndcX, ndcY, camera);
+    pick(ndcX, ndcY, camera, viewport): ScenePick | null {
+      const regionId = pickRegion(ndcX, ndcY, camera, viewport);
       return regionId ? { kind: "region", regionId } : null;
     },
     getRegionAnchor(regionId) {
@@ -465,6 +490,7 @@ export function createWorldScene(options: WorldSceneOptions = {}): WorldSceneMod
       // Remaining geometries (ocean, land, decor) are freed by the controller's `disposeObject3D(root)`.
     },
   };
+  return scene;
 }
 
 function toPlacement(p: DecorPlacement): { x: number; y: number; z: number; ry: number; scale: number } {

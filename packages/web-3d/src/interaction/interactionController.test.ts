@@ -37,7 +37,7 @@ describe("InteractionController", () => {
   it("routes a click through the active scene's pick, and a tap works the same on touch", () => {
     const { select, store, pick, event } = setup();
     select.emit(event(0.25, -0.5));
-    expect(pick).toHaveBeenCalledWith(0.25, -0.5, expect.anything());
+    expect(pick).toHaveBeenCalledWith(0.25, -0.5, expect.anything(), expect.objectContaining({ width: expect.any(Number), height: expect.any(Number) }));
     expect(store.get().placement).toMatchObject({ row: 1, position: 1 });
     store.closePlacement();
     select.emit(event(0, 0, "touch"));
