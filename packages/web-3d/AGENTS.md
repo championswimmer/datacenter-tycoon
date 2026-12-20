@@ -105,7 +105,8 @@ packages/web-3d/src/
 │   ├── assetLoader.ts     #   GLTF + Meshopt + KTX2, cache, byte progress, per-scene disposal (#95)
 │   ├── routes.ts, transition.ts                            # hash routes, dolly + fade (#96)
 │   └── SceneHost.tsx, LoadingOverlay.tsx                   # the thin React layer
-├── hud/                   # overlay HUD: pointer-events none container, `auto` panels (shared TopBar, dialogs, scene nav, controls help)
+├── scenes/hall/           # datacenter hall scene (#134): layout, floor, racks, cutaway, staff, overlays
+├── hud/                   # overlay HUD: pointer-events none container, `auto` panels (shared TopBar, dialogs, scene nav, controls help, hall overlay switcher in `hud/hall/`)
 ├── scene/                 # R3F <Canvas> mount (SceneCanvas), bench layout helpers
 ├── model/                 # RenderModel: pure `projectRenderModel(state, prev?)` → id-keyed render data (no three.js)
 ├── sync/                  # SceneSync: InstancedMeshSync / RackSceneSync, ResourceTracker, AnimationClock + cosmetic motion

@@ -66,12 +66,12 @@ owner: web-3d
   - [ ] #131 Campus lots: placing the player's datacenters in a district
   - [ ] #132 Infrastructure links: grid feed, on-site generation, regional fiber
   - [ ] #133 Ambient district life: traffic, cooling-tower steam, birds
-- [ ] **Phase 7 — Datacenter hall scene (cut-away interior)** ([#134](https://github.com/championswimmer/datacenter-tycoon/issues/134))
-  - [ ] #135 Hall floor layout from `DatacenterGrid`
-  - [ ] #136 Racks from placements: instanced by height class
-  - [ ] #137 Cutaway: roof fade, wall dithering and clipping as the camera nears
-  - [ ] #138 Maintenance staff in the hall
-  - [ ] #139 Info overlays: power, thermal, network, health
+- [x] **Phase 7 — Datacenter hall scene (cut-away interior)** ([#134](https://github.com/championswimmer/datacenter-tycoon/issues/134))
+  - [x] #135 Hall floor layout from `DatacenterGrid`
+  - [x] #136 Racks from placements: instanced by height class
+  - [x] #137 Cutaway: roof fade, wall dithering and clipping as the camera nears
+  - [x] #138 Maintenance staff in the hall
+  - [x] #139 Info overlays: power, thermal, network, health
 - [ ] **Phase 8 — Interaction and HUD** ([#140](https://github.com/championswimmer/datacenter-tycoon/issues/140))
   - [ ] #141 Picking: ground-plane ray → grid cell → entity
   - [ ] #142 Place racks: ghost preview on legal slots
@@ -372,6 +372,16 @@ Steps are issues #130–#133. Acceptance: same seed + region ⇒ same district (
 **Goal**: cut-away interior with racks at real heights, support equipment, staff and info overlays.
 
 Steps are issues #135–#139. Acceptance: rack visuals match the 2D floor view slot for slot; overlay values match `PowerView`.
+
+Implementation notes (all in `packages/web-3d/src/scenes/hall/`, HUD in `src/hud/hall/`):
+
+- **#135** `hallLayout.ts`: pure `hallSlotPosition(dc, row, position)` / inverse `hallCellAt(dc, x, z)` (shared with picking #141), `hallRackFacing/Yaw` (odd rows face +Z → alternating cold/hot aisles), `hallFloorZone`, `hallBounds` (camera limits fitted to the grid). `hallFloor.ts`: 0.6 m raised-floor tiles (perforated checkerboard in cold aisles) + one pad per slot (empty slots read as floor tiles), 3 instanced draw calls, tinted via `instanceColor`. `hallEquipment.ts`: CRAC/CRAH/CDU, PDUs and network racks along the north/west walls from the *effective* `RenderDatacenter.infrastructure` + network upgrade level (3 instanced draw calls). The shell comes from `buildShell` (district extras are dropped). `engine/sceneModule.ts` gained optional `SceneContext.getModel()` / `wake()` so a scene can fit its bounds in `mount` and be re-woken when animation resumes.
+- **#136** `hallRacks.ts`: `RackSceneSync` classified by form-factor `heightU:widthClass`, `getRackGeometry` + the shared rack material (geometry now tagged `userData.shared`; `RackSceneSync.dispose` skips shared resources), LED colour by kind, `rackPhase/rackHealth/overlay*` instance attributes, repairing → shader amber pulse + instanced beacon + technician (workers gained an optional `ry`), drop-in animation (`PositionTween`, real time so a paused game finishes it; never on the first snapshot).
+- **#137** `hallCutaway.ts`: opaque patched Lambert materials with Bayer-dithered `discard`. Camera-facing walls are cut to a 0.95 m sill (facing computed in the shader from `viewMatrix`, so it follows the rig yaw every frame and works for perspective and orthographic); the roof dithers away by camera distance (visible only when zoomed fully out). Pure mirrors of the GLSL are unit-tested.
+- **#138** `hallStaff.ts`: walkers = `staffing.maintenanceStaff` (from `selectDatacenterMaintenanceStaffingViewFromState` via the RenderModel), patrolling aisles with the shader walk cycle; technicians (one per repairing rack) are counted separately. Clock: `AnimationClock` fed by the tick-fraction store; animation counts as running while fraction updates keep arriving (frozen when paused).
+- **#139** `hallOverlay.ts` + `hallOverlayStore.ts` + `hud/hall/HallOverlaySwitcher`: modes none/power/thermal/network/health recolour racks (`overlayColor`/`overlayMix`) and floor tiles/pads (`instanceColor`) only — tested to add no draw calls or geometries. Values are `RenderModel.overlays.racks`; the legend readout uses the same selectors as the 2D PowerView.
+
+Verification: headless Chrome (SwiftShader) screenshots of the hall in all overlay modes, rotated yaw, orthographic and zoomed out (roof dithers in); draw calls identical in every overlay mode (28 for a 26-rack warehouse). **Needs real-device verification**: dither look at high DPR / on phones, performance with a 200-rack hyperscale hall.
 
 ## Phase 8 — Interaction and HUD
 
