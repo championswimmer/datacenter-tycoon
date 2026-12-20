@@ -61,6 +61,8 @@ export default defineConfig(({ command, isPreview }) => ({
   },
   test: {
     environment: "jsdom",
+    // Browser specs under e2e/ run with Playwright (`npm run test:visual`), not Vitest.
+    include: ["src/**/*.test.{ts,tsx}"],
     globals: true,
     setupFiles: ["./src/test-setup.ts"],
     coverage: {

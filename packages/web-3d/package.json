@@ -19,7 +19,10 @@
     "assets:optimize": "node scripts/assets/optimize.mjs",
     "assets:licenses": "node scripts/assets/generate-licenses.mjs",
     "perf:budgets": "node --import tsx scripts/perf-budgets.ts",
-    "bundle:budgets": "node scripts/bundle-budgets.mjs"
+    "bundle:budgets": "node scripts/bundle-budgets.mjs",
+    "test:visual": "playwright test",
+    "test:visual:update": "playwright test --update-snapshots",
+    "test:visual:docker": "bash scripts/visual-docker.sh"
   },
   "dependencies": {
     "@datacenter-tycoon/game-logic": "*",
