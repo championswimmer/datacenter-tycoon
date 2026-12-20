@@ -8,7 +8,7 @@
  */
 import { useEffect } from "react";
 import { parseRoute, type Route } from "@datacenter-tycoon/web/router/hashRouter";
-import { navigateToScene, sceneRouteToHash } from "../engine/routes.js";
+import { navigateToScene, parseSceneRoute, sceneRouteToHash } from "../engine/routes.js";
 import type { SceneRoute } from "../engine/types.js";
 
 export type HudPanel =
@@ -68,8 +68,15 @@ export function useHashPanels(sceneRoute: SceneRoute, handlers: HashPanelHandler
       }
       if (action.type === "open") handlers.open(action.panel);
       else handlers.closeDc();
-      // `#/dc/<id>/<tab>` already names the hall; panel hashes must be rewritten so Back / reloads land in the scene.
-      const target = action.type === "open" && action.panel.kind === "dc" ? { scene: "hall" as const, datacenterId: action.panel.dcId } : sceneRoute;
+      // `#/dc/<id>/<tab>` already names the hall (also when it is a deep link from another scene: `sceneRoute` is then
+      // the *previous* scene and must not win); the other panel hashes are rewritten back to the current scene so
+      // Back / reloads land in the scene.
+      const target =
+        action.type === "open" && action.panel.kind === "dc"
+          ? { scene: "hall" as const, datacenterId: action.panel.dcId }
+          : action.type === "close-dc"
+            ? parseSceneRoute(hash)
+            : sceneRoute;
       if (window.location.hash !== sceneRouteToHash(target)) navigateToScene(target, { replace: true });
     };
     window.addEventListener("hashchange", apply);
