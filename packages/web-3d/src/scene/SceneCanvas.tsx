@@ -7,6 +7,7 @@ import type { Engine } from "../engine/engine.js";
 import { LoadingOverlay } from "../engine/LoadingOverlay.js";
 import { useAdaptiveDpr } from "../engine/adaptiveDpr.js";
 import { SceneHost } from "../engine/SceneHost.js";
+import { useRenderModel } from "../model/useRenderModel.js";
 import {
   applyRendererSettings,
   createRenderer,
@@ -43,6 +44,7 @@ const BENCH_ORBIT_DEG_PER_SEC = 8;
  * WebGL2 / context-loss handling. All three.js objects live in the engine; this component only wires props.
  */
 export default function SceneCanvas({ route, projection, bench = false, showFps = false, debug = false }: SceneCanvasProps) {
+  const model = useRenderModel();
   const webgl2 = useMemo(() => detectWebGL2(), []);
   const { dpr, onPerformanceChange } = useAdaptiveDpr();
   const [fps, setFps] = useState<string>("idle (on-demand)");
@@ -139,6 +141,7 @@ export default function SceneCanvas({ route, projection, bench = false, showFps 
           <directionalLight color="#fff1d0" intensity={2.2} position={[120, 200, 80]} />
           <SceneHost
             route={route}
+            model={model}
             projection={projection}
             assets={assets}
             factories={factories}
