@@ -30,6 +30,16 @@
 - Phone navigation panels should become overlay drawers or bottom sheets that use `var(--safe-area-*)` padding and `var(--mobile-bottom-sheet-max-height)` / `var(--mobile-drawer-max-width)` instead of fixed desktop widths.
 - Scroll-heavy drawers and modal bodies should own their own scrolling and include visible affordances such as inset shadows or grab handles so phone users can tell when content continues offscreen.
 
+## Shared exports (consumed by `@datacenter-tycoon/web-3d`)
+
+`package.json#exports` exposes **source** subpaths so the 3D client (`packages/web-3d`) reuses the store, selectors, persistence, online sync, audio, router, session hook and dialogs instead of duplicating them:
+
+- `store/*` (`gameStore`, `selectors`, `persist`, `playerIdentity`, `tickFractionStore`, `gameTime`, `tickDriver`, `ids`, `audioEvents`, `tutorialPersist`, `storeContext`, …), `online/*`, `audio/*`, `router/*`, `platform/*`, `session/useAppSession`
+- `ui/<dir>/<Component>` for every component (e.g. `ui/topbar/TopBar`, `ui/floor/RackPicker`, `ui/contracts/ContractsPage`), plus `ui/responsive`, `ui/dialogFocus`, `ui/help/tutorialContent`
+- `theme/primitives`, `theme/tokens.css`, `theme/global.css`, `desktop-types` (ambient `Window.desktop` typing)
+
+Rules: dialogs/pages must depend only on `StoreProvider` (no `Shell` context) so they render over a 3D canvas; do not add dependencies from `packages/web` to `packages/web-3d`. `packages/web-3d/src/shared-web-exports.test.tsx` guards this.
+
 ## Time and the tick→calendar mapping
 
 - Internally, `state.tick` is the **number of elapsed months** since January 2025 (`EPOCH_YEAR`). Convention: **1 tick = 1 month**.
