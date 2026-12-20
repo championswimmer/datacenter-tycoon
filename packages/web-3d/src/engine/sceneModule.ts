@@ -55,6 +55,12 @@ export interface SceneModule<TModel = unknown> {
    * interaction layer for hover, selection and placement. Must be O(1) in the number of racks.
    */
   pick?(ndcX: number, ndcY: number, camera: Camera): ScenePick | null;
+  /**
+   * Where the camera should look when the scene opens (world x/z), or `null` while that is not known yet (the layout is
+   * built from the first model update). The engine polls it each frame after a scene swap until it answers, then moves the
+   * camera target there once, unless the player already moved the camera. Scenes centred on the origin omit it.
+   */
+  focus?(): { x: number; z: number } | null;
   /** Called when the scene stops being active (root is detached by the controller). */
   unmount?(): void;
   /** Free GPU resources. The controller also runs `disposeObject3D(root)` afterwards as a safety net. */

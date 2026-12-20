@@ -26,7 +26,7 @@ function memoryStorage() {
   };
 }
 
-function setup(options: { preloadGate?: Promise<void> } = {}) {
+function setup(options: { preloadGate?: Promise<void>; districtFocus?: () => { x: number; z: number } | null } = {}) {
   const log: string[] = [];
   const make = (id: SceneId, half: number): SceneModule => {
     const root = new Group();
@@ -41,6 +41,7 @@ function setup(options: { preloadGate?: Promise<void> } = {}) {
       }),
       mount: vi.fn((_ctx, route: SceneRoute) => void log.push(`mount:${id}:${"regionId" in route ? route.regionId : "datacenterId" in route ? route.datacenterId : ""}`)),
       update: vi.fn(() => false),
+      ...(id === "district" && options.districtFocus ? { focus: options.districtFocus } : {}),
       dispose: vi.fn(),
     };
   };
@@ -69,7 +70,7 @@ function setup(options: { preloadGate?: Promise<void> } = {}) {
     onCameraChange: (c) => cameraChanges.push(c),
   });
   engine.resize(800, 600);
-  return { engine, scene, log, invalidate, fades, storage, prefs, cameraChanges, assets };
+  return { engine, scene, element, log, invalidate, fades, storage, prefs, cameraChanges, assets };
 }
 
 /** Runs frames until the engine stops asking for more (or `maxMs`). Returns elapsed ms. */
@@ -111,6 +112,32 @@ describe("Engine", () => {
     expect(Math.max(...fades)).toBe(1);
     expect(fades[fades.length - 1]).toBe(0);
     expect(log.indexOf("preload:district")).toBeLessThan(log.indexOf("mount:district:us_east"));
+    engine.dispose();
+  });
+
+  it("moves a scene's camera to its focus point once the scene knows it (district: frame the datacenters)", async () => {
+    let ready = false;
+    const { engine } = setup({ districtFocus: () => (ready ? { x: 30, z: -50 } : null) });
+    engine.navigate({ scene: "world" });
+    engine.navigate({ scene: "district", regionId: "us_east" });
+    await runUntilIdle(engine);
+    expect(engine.rig.getState().target).toEqual([0, 0]); // layout not built yet: keep waiting
+    ready = true;
+    engine.frame(0.016);
+    expect(engine.rig.getState().target).toEqual([30, -50]);
+    engine.dispose();
+  });
+
+  it("does not yank the camera to the focus point once the player has moved it", async () => {
+    let ready = false;
+    const { engine, element } = setup({ districtFocus: () => (ready ? { x: 30, z: -50 } : null) });
+    engine.navigate({ scene: "world" });
+    engine.navigate({ scene: "district", regionId: "us_east" });
+    await runUntilIdle(engine);
+    element.dispatchEvent(new WheelEvent("wheel", { deltaY: 120, clientX: 400, clientY: 300, bubbles: true, cancelable: true }));
+    ready = true;
+    engine.frame(0.016);
+    expect(engine.rig.getState().target).not.toEqual([30, -50]);
     engine.dispose();
   });
 
