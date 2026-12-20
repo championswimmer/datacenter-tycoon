@@ -80,13 +80,13 @@ owner: web-3d
   - [x] #145 In-world labels for regions, datacenters and alerts
   - [x] #146 Audio hooks for 3D events
   - [x] #147 Onboarding and tutorial adapted to the 3D scenes
-- [ ] **Phase 9 — The look: lighting, post-processing, materials** ([#148](https://github.com/championswimmer/datacenter-tycoon/issues/148))
-  - [ ] #149 Lighting: hemisphere + fitted directional sun + baked contact shadows
-  - [ ] #150 Post-processing chain: N8AO, tilt-shift, bloom, LUT, SMAA
-  - [ ] #151 Fake glass material for hall walls
-  - [ ] #152 Day and night cycle tied to the game calendar
-  - [ ] #153 Quality tiers with `PerformanceMonitor` and a settings UI
-  - [ ] #154 Sunny UI theme matching the cover art
+- [~] **Phase 9 — The look: lighting, post-processing, materials** ([#148](https://github.com/championswimmer/datacenter-tycoon/issues/148)) — implemented and screenshot-verified headless (district + hall, day/night, all tiers); real-device items below
+  - [x] #149 Lighting: hemisphere + one fitted, texel-snapped directional sun (soft PCF) + `withShadowFlags`/`applyShadowFlags` helper. Contact shadows deliberately skipped: N8AO (medium/high) gives contact darkening and the low tier relies on the sun shadow.
+  - [x] #150 Post-processing chain: N8AO (perspective only), tilt-shift (high), LED-only bloom, generated LUT, Neutral tone mapping, SMAA. Deviation: Khronos **Neutral** instead of AgX (AgX washed the flat palette out); LUT runs after tone mapping. *Needs real-device verification:* the < 4 ms desktop GPU cost cannot be measured headless.
+  - [x] #151 Fake glass material for hall walls (fresnel + sky-gradient reflection + night window glow; opacity 0.28, no depth write, chained after the cutaway patch)
+  - [x] #152 Day and night cycle tied to the game calendar (cosmetic day = 120 game days, season from `tickToGameDate`, held while paused, switchable, night is a bright blue hour). Street lights do not exist in the district yet; the glow uniform is ready for them.
+  - [x] #153 Quality tiers with `PerformanceMonitor` (DPR ladder first, then tier steps, idle-frame guard, oscillation ceiling) and a settings UI (gear, bottom-left). *Needs real-device verification:* phone auto-stepping behaviour.
+  - [x] #154 Sunny UI theme (`theme/sunny.css`, `.web3d-theme`, Fredoka + Nunito OFL via `@fontsource-variable`, AA contrast audited by `sunny.test.ts`, 44 px targets). *Needs real-device verification:* contrast on real screens. Follow-up: tokenise the shared `StartScreen`'s hard-coded dark scrims (kept dark meanwhile via `.web3d-dark`).
 - [ ] **Phase 10 — Performance, testing and release** ([#155](https://github.com/championswimmer/datacenter-tycoon/issues/155))
   - [ ] #156 Perf budget script: draw calls, triangles and memory at 1k / 5k racks
   - [ ] #157 Bundle and download budget: lazy 3D chunk, assets under 8 MB initial

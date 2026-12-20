@@ -115,7 +115,9 @@ packages/web-3d/src/
 ├── model/                 # RenderModel: pure `projectRenderModel(state, prev?)` → id-keyed render data (no three.js)
 ├── sync/                  # SceneSync: InstancedMeshSync / RackSceneSync, ResourceTracker, AnimationClock + cosmetic motion
 ├── testing/               # test-only state builders over public game-logic commands
-├── theme/                 # 3D client base styles (sunny theme tokens land in #154)
+├── look/                  # the look (#148): lighting rig, day/night, quality tiers, post chain, LUT, shadow-flag helper
+├── hud/settings/          # display settings (gear): quality, projection, day/night
+├── theme/                 # 3D client base styles + `sunny.css` token overrides (#154)
 └── test-setup.ts
 ```
 
@@ -128,9 +130,8 @@ packages/web-3d/src/
   registered in `engine/scenes/defaultScenes.ts`. Later epics replace the placeholder factories there. Resources shared
   between scenes (the palette material library) must be tagged with `markShared()` so scene disposal skips them; scenes
   unload (geometries/materials/textures disposed, assets released) when left, except the world, which stays loaded.
-- **Renderer decisions** (`engine/rendererFactory.ts`): sRGB output; **AgX** tone mapping (ACES skews hues; the trade-off is a
-  slightly muted look that the look epic's LUT (#150) compensates for; once post-processing owns tone mapping call
-  `setToneMappingOwner("postprocessing")`); `PCFShadowMap` (`PCFSoftShadowMap` was removed in three 0.187); DPR cap 2 desktop /
+- **Renderer decisions** (`engine/rendererFactory.ts`): sRGB output; Khronos **Neutral** tone mapping (keeps flat palette colours as authored; AgX washed them out;
+  once post-processing owns tone mapping call `setToneMappingOwner("postprocessing")`, see "The look"); `PCFShadowMap` (`PCFSoftShadowMap` was removed in three 0.187); DPR cap 2 desktop /
   1.5 coarse-pointer with `useAdaptiveDpr` stepping down from drei's `PerformanceMonitor`. R3F re-applies ACES after a custom
   `gl` factory, so `applyRendererSettings` is called again from `onCreated`.
 - **Context loss**: `ContextLossGuard` cancels the loss event, waits, nudges `restoreContext()`, and if the browser never
@@ -180,6 +181,36 @@ the barrel `src/render/index.ts` exports them. Rules:
 - Placement is stable: lots depend only on (builtAtTick, id) order and spec class; never reorder or re-seed the generator without
   updating its inline snapshot on purpose.
 - Ambient life: `districtQuality` (`quality.ts`) is the setting hook (`"low"` disables traffic and steam).
+
+## The look (`src/look`, #148)
+
+- `<LookRig>` (mounted by `SceneCanvas` after `SceneHost`) owns everything global: `LightingRig` (HemisphereLight + ONE
+  shadow-casting DirectionalLight, frustum fitted to the camera footprint, radius quantised and light-space texel-snapped),
+  the day/night `DayNightClock`, and the post chain (`LookEffects`). Scenes **do not add lights or backgrounds**.
+- **Shadows for scene authors (world scene too):** scene factories are wrapped by `withShadowFlagsFactories`, so meshes get
+  flags automatically: unlit (`MeshBasicMaterial`) and transparent meshes neither cast nor receive; flat meshes (height <
+  `FLAT_HEIGHT`) receive only; everything else casts and receives. Override with `mesh.userData.look = { cast?, receive? }`
+  (on a group it applies to the subtree; the mesh's own value wins). Meshes added later are picked up by a throttled re-walk
+  after `update`. Call `applyShadowFlags(root)` directly if you add geometry outside `update`. At most one shadow map exists.
+- **Chain order:** N8AO (disabled for orthographic) → Bloom (threshold 1.05, so only `toneMapped:false` / emissive LEDs and
+  night windows bloom) → TiltShift (high only) → `children` slot (the interaction epic's Outline goes here) → ToneMapping
+  (Khronos **Neutral**, not AgX: flat palette) → LUT (generated in code, display-referred) → SMAA. The low tier skips the
+  composer entirely (renderer tone mapping + hardware MSAA). `setToneMappingOwner("postprocessing")` hands tone mapping over.
+- **Pitfall:** R3F's `TiltShift` defaults `blendFunction` to 0 and brightens the frame; we pass `BlendFunction.NORMAL`.
+- **Tiers** (`quality.ts`): low / medium / high toggle AO, tilt-shift, bloom + AO resolution, shadow map size, DPR cap and
+  `districtQuality`. Phones (coarse pointer) start on low and auto stops at medium. `useQuality` drives the drei
+  `PerformanceMonitor` (DPR ladder first, then tier steps; verdicts are ignored when frames are not continuous, because
+  `frameloop="demand"` idles look like low fps). Prefs persist in `dctycoon.web3d.look.v1`. `prefers-reduced-motion` drops tilt-shift
+  and freezes the sun.
+- **QA URL flags** (not persisted): `?quality=low|medium|high|auto`, `?fx=-ao,-bloom,-tilt,-lut,-smaa,-post`,
+  `?tod=0..1` (pin time of day).
+- **Day/night:** a cosmetic day is 120 game days (`GAME_DAYS_PER_COSMETIC_DAY`), derived from tick + subtick + held tick
+  fraction; the season comes from `tickToGameDate`. `nightGlow` (0..1) drives window emissive, rack LED intensity and the glass.
+  Night is a bright blue hour on purpose; anything that should light up at night multiplies by `nightGlow.value`.
+- **Theme:** `theme/sunny.css` overrides the shared `--bg-*`, `--fg-*`, `--neon-*`, radius and font tokens under
+  `.web3d-theme` (class on `<html>`; the 2D client never loads it). Wrap UI that still uses hard-coded dark scrims in
+  `.web3d-dark` to restore the neon tokens. `theme/sunny.test.ts` audits AA contrast.
+- **Contact shadows** (drei) were not added: N8AO covers contact darkening on medium/high.
 
 ## Importing shared web modules
 
