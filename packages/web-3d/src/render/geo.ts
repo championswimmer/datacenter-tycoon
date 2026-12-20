@@ -171,3 +171,36 @@ export function countVertices(root: { traverse(cb: (o: import("three").Object3D)
   });
   return n;
 }
+
+/**
+ * Bake a static group into one mesh per material (instanced meshes are kept, re-parented with their transform).
+ * Use for decorative sub-assemblies that never need per-part visibility (campus wings, fences) to save draw calls.
+ */
+export function bakeGroup(root: Group, name: string = root.name): Group {
+  root.updateMatrixWorld(true);
+  const inv = new Matrix4().copy(root.matrixWorld).invert();
+  const buckets = new Map<Material, { geos: BufferGeometry[]; name: string }>();
+  const instanced: InstancedMesh[] = [];
+  root.traverse((o) => {
+    const mesh = o as Mesh;
+    if (!mesh.isMesh) return;
+    const rel = new Matrix4().multiplyMatrices(inv, mesh.matrixWorld);
+    if ((mesh as InstancedMesh).isInstancedMesh) {
+      mesh.matrix.copy(rel).decompose(mesh.position, mesh.quaternion, mesh.scale);
+      instanced.push(mesh as InstancedMesh);
+      return;
+    }
+    const mat = mesh.material as Material;
+    const bucket = buckets.get(mat) ?? { geos: [], name: mesh.name };
+    bucket.geos.push(mesh.geometry.clone().applyMatrix4(rel));
+    buckets.set(mat, bucket);
+  });
+  const out = new Group();
+  out.name = name;
+  for (const [mat, { geos, name: n }] of buckets) out.add(meshOf(mergeParts(geos), mat, n || "baked"));
+  for (const im of instanced) {
+    im.removeFromParent();
+    out.add(im);
+  }
+  return out;
+}
