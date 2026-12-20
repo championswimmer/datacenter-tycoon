@@ -275,7 +275,7 @@ describe("RackSceneSync", () => {
       }),
     );
     sync.apply(projectRenderModel(createPopulatedGame({ datacenters: 1, racksEach: 8 })));
-    expect(tracker.orphans(sync.object)).toEqual({ geometries: 0, materials: 0, textures: 0, meshes: 0 });
+    expect(tracker.orphans(sync.object, sync.ownedResources())).toEqual({ geometries: 0, materials: 0, textures: 0, meshes: 0 });
     expect(tracker.snapshot().live.meshes).toBeGreaterThan(0);
     sync.dispose();
     sync = undefined;

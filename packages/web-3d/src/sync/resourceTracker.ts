@@ -98,14 +98,19 @@ export class ResourceTracker {
     return { created: { ...this.created }, disposed: { ...this.disposed }, live };
   }
 
-  /** Tracked resources that are still undisposed but no longer reachable from `root` — i.e. leaks. */
-  orphans(root: Object3D): ResourceCounts {
+  /**
+   * Tracked resources that are still undisposed but neither reachable from `root` nor in `retained` (resources a live
+   * owner such as `RackSceneSync` keeps on purpose, e.g. the source geometry behind a derived instanced geometry).
+   * Anything else is a leak.
+   */
+  orphans(root: Object3D, retained: Iterable<object> = []): ResourceCounts {
     const reachable = collectReachable(root);
+    const kept = new Set<object>(retained);
     const result = emptyCounts();
     for (const kind of Object.keys(this.liveSets) as TrackedKind[]) {
       let orphaned = 0;
       for (const resource of this.liveSets[kind]) {
-        if (!reachable[kind].has(resource)) orphaned += 1;
+        if (!reachable[kind].has(resource) && !kept.has(resource)) orphaned += 1;
       }
       result[KEY_BY_KIND[kind]] = orphaned;
     }

@@ -36,6 +36,7 @@ describe("ResourceTracker", () => {
     expect(reachable).toMatchObject({ geometries: 1, materials: 2, textures: 1, meshes: 1 });
     expect(reachable.attributes).toBeGreaterThan(1);
 
+    expect(tracker.orphans(root, [stray]).geometries).toBe(0); // retained by an owner on purpose
     stray.dispose();
     expect(tracker.orphans(root).geometries).toBe(0);
     root.remove(instanced);
