@@ -145,4 +145,23 @@ describe("RackPicker", () => {
     render(<Wrapper state={stateWithGarage()} row={1} position={2} />);
     expect(screen.getByText(/Row B, Slot 3/)).toBeTruthy();
   });
+
+  it("reports the spec under the pointer through onPreviewSpec (3D ghost rack) and keeps disabled cards hoverable", () => {
+    const onPreviewSpec = vi.fn();
+    const state = stateWithGarage();
+    const store = createGameStore(state);
+    render(
+      <StoreProvider store={store}>
+        <RackPicker datacenter={state.datacenters[0]!} row={0} position={0} onClose={vi.fn()} onPreviewSpec={onPreviewSpec} />
+      </StoreProvider>,
+    );
+    const tier3 = within(screen.getByRole("dialog")).getAllByRole("button").find((button) => button.getAttribute("aria-disabled") === "true");
+    expect(tier3).toBeTruthy(); // a garage cannot take everything; such cards use aria-disabled so hover still works
+    fireEvent.mouseEnter(tier3!);
+    expect(onPreviewSpec).toHaveBeenLastCalledWith(expect.objectContaining({ id: expect.any(String) }));
+    fireEvent.mouseLeave(tier3!);
+    expect(onPreviewSpec).toHaveBeenLastCalledWith(null);
+    fireEvent.click(tier3!);
+    expect(store.getState().datacenters[0]!.placements).toHaveLength(0);
+  });
 });

@@ -22,6 +22,11 @@ export interface RackPickerProps {
   row: number;
   position: number;
   onClose: () => void;
+  /**
+   * Optional hover/focus hook: called with the spec under the pointer (or `null` when it leaves). The 3D client uses it
+   * to show a ghost rack at the slot; the 2D flow does not pass it and is unchanged.
+   */
+  onPreviewSpec?: (spec: RackSpec | null) => void;
 }
 
 // ── Catalog helpers ────────────────────────────────────────────────────────────
@@ -63,7 +68,7 @@ function rowLabel(row: number): string {
 
 // ── Component ──────────────────────────────────────────────────────────────────
 
-export function RackPicker({ datacenter, row, position, onClose }: RackPickerProps) {
+export function RackPicker({ datacenter, row, position, onClose, onPreviewSpec }: RackPickerProps) {
   const cash = useSelector(selectCash);
   const audioEnabled = useSelector(selectAudioEnabled);
   const dispatch = useGameDispatch();
@@ -148,6 +153,7 @@ export function RackPicker({ datacenter, row, position, onClose }: RackPickerPro
                 affordable={affordable}
                 disabled={disabled}
                 onInstall={() => handleInstall(spec)}
+                onPreview={onPreviewSpec ? (active) => onPreviewSpec(active ? spec : null) : undefined}
               />
             );
           })}
@@ -177,6 +183,7 @@ interface RackCardProps {
   affordable: boolean;
   disabled: boolean;
   onInstall: () => void;
+  onPreview?: (active: boolean) => void;
 }
 
 const KIND_ICON: Record<RackKind, string> = {
@@ -186,7 +193,7 @@ const KIND_ICON: Record<RackKind, string> = {
   gpu: "🎮",
 };
 
-function RackCard({ spec, cash, placeOk, failReason, affordable, disabled, onInstall }: RackCardProps) {
+function RackCard({ spec, cash, placeOk, failReason, affordable, disabled, onInstall, onPreview }: RackCardProps) {
   const primaryCapacity = getPrimaryCapacity(spec);
   return (
     <button
@@ -196,9 +203,15 @@ function RackCard({ spec, cash, placeOk, failReason, affordable, disabled, onIns
         styles[`kind-${spec.kind}`],
         disabled ? styles.cardDisabled : "",
       ].filter(Boolean).join(" ")}
-      onClick={onInstall}
-      disabled={disabled}
+      onClick={disabled && onPreview ? undefined : onInstall}
+      // Browsers swallow mouse events on `disabled` buttons, so previewing (hover → ghost rack) uses aria-disabled.
+      disabled={onPreview ? undefined : disabled}
+      aria-disabled={onPreview && disabled ? true : undefined}
       title={disabled && failReason ? FAILURE_MESSAGES[failReason] : undefined}
+      onMouseEnter={onPreview ? () => onPreview(true) : undefined}
+      onMouseLeave={onPreview ? () => onPreview(false) : undefined}
+      onFocus={onPreview ? () => onPreview(true) : undefined}
+      onBlur={onPreview ? () => onPreview(false) : undefined}
     >
       {/* Header */}
       <div className={styles.cardHead}>
