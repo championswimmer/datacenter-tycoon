@@ -43,6 +43,11 @@ jobs:
       - name: Build packages
         run: npm run build
 
+      # Initial download (entry JS + CSS + fonts + start-screen art) must stay small and three.js-free (#157);
+      # prints a size report to the job summary.
+      - name: Check 3D download budget
+        run: npm run bundle:budgets -w @datacenter-tycoon/web-3d
+
       - name: Check 3D asset budget and licences
         run: |
           npm run assets:check -w @datacenter-tycoon/web-3d

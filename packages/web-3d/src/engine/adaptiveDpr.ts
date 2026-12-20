@@ -1,5 +1,5 @@
 import { useCallback, useState } from "react";
-import { clampDpr, dprCapFor, dprForFactor, isCoarsePointerDevice } from "./rendererFactory.js";
+import { clampDpr, dprCapFor, dprForFactor, isCoarsePointerDevice } from "./dpr.js";
 
 export interface AdaptiveDpr {
   /** Pass to `<Canvas dpr={...}>`. */

@@ -1,5 +1,5 @@
 /** Tiny external store for the active hall overlay mode: the HUD switcher writes it, the hall scene and the HUD read it. */
-import type { HallOverlayMode } from "./hallOverlay";
+import type { HallOverlayMode } from "./hallOverlayLegend";
 
 let mode: HallOverlayMode = "none";
 const listeners = new Set<() => void>();

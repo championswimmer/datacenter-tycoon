@@ -4,7 +4,7 @@
  * the 3D legend and the 2D stats can never disagree.
  */
 import type { RackPowerSummary } from "@datacenter-tycoon/game-logic";
-import type { HallOverlayMode } from "../../scenes/hall/hallOverlay";
+import type { HallOverlayMode } from "../../scenes/hall/hallOverlayLegend";
 
 export interface HallOverlayFacts {
   power: RackPowerSummary | undefined;
