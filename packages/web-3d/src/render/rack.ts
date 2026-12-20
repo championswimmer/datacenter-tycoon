@@ -39,7 +39,7 @@ import type { RackKind } from "@datacenter-tycoon/game-logic";
 /** Shared uniforms; one object so every rack material (and every instanced mesh) animates from one clock. */
 export const rackUniforms = {
   uTime: { value: 0 },
-  uLedIntensity: { value: 1.6 },
+  uLedIntensity: { value: 2.2 },
   uRepairColor: { value: new Color(PALETTE.repair) },
 };
 
@@ -110,8 +110,8 @@ export function buildRackGeometry(heightU: number, widthClass: RackWidthClass = 
     const cy = plinth + 0.04 + groupH * (k + 0.5);
     body(quad(faceW, groupH - 0.012, k % 2 === 0 ? "rackPanel" : "rackPanelLight", -0.015, cy, faceZ));
     for (let j = 0; j < 2; j += 1) {
-      const lx = -W / 2 + 0.1 + j * 0.03;
-      parts.push(tagged(quad(0.018, 0.018, "metalLight", lx, cy + (j === 0 ? 0.012 : -0.012), faceZ + 0.001), 1, ledPhaseOf(k * 2 + j)));
+      const lx = -W / 2 + 0.1 + j * 0.05;
+      parts.push(tagged(quad(0.034, 0.026, "metalLight", lx, cy + (j === 0 ? 0.02 : -0.02), faceZ + 0.001), 1, ledPhaseOf(k * 2 + j)));
     }
   }
   // Vertical status strip down the hinge side of the door (steady glow, phase 0 → follows rack phase only).

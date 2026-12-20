@@ -105,7 +105,8 @@ export function gableRoof(length: number, span: number, rise: number, swatch: Sw
     [a, b, e], [a, e, d], // underside
   ];
   const positions: number[] = [];
-  for (const tri of tris) for (const v of tri) positions.push(...v);
+  // Triangles above are listed clockwise-from-outside for readability; emit them counter-clockwise (three's front face).
+  for (const tri of tris) for (const v of [tri[0]!, tri[2]!, tri[1]!]) positions.push(...v);
   const g = new BufferGeometry();
   g.setAttribute("position", new BufferAttribute(new Float32Array(positions), 3));
   g.computeVertexNormals();

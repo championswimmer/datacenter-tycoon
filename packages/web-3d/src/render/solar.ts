@@ -40,7 +40,7 @@ let panelGeo: BufferGeometry | null = null;
 /** One tilted panel table with frame, cells and a stand. Shared; do not dispose. */
 export function getSolarTableGeometry(): BufferGeometry {
   if (panelGeo) return panelGeo;
-  const tilt = -0.5; // faces +Z, tilted up toward the sun
+  const tilt = 0.5; // rotateX(+): the panel normal tilts toward +Z (the sun side), back edge higher
   const parts: BufferGeometry[] = [];
   // frame slab
   parts.push(part(new BoxGeometry(SOLAR_TABLE_W, 0.06, SOLAR_TABLE_D), "solarFrame", { y: 0.75, rx: tilt }));

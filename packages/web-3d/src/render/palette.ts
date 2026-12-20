@@ -57,11 +57,11 @@ export const PALETTE = {
   woodDark: "#7b4b27",
   woodLight: "#cc9863",
   // racks
-  rackBody: "#2a2e39",
-  rackFrame: "#1b1e26",
-  rackDoor: "#394052",
-  rackPanel: "#454d61",
-  rackPanelLight: "#58627a",
+  rackBody: "#414860",
+  rackFrame: "#2b3040",
+  rackDoor: "#454e64",
+  rackPanel: "#58637d",
+  rackPanelLight: "#6d7a99",
   // LED / status colours (per rack kind) and warnings
   ledCompute: "#3ec8ff",
   ledMemory: "#c06bff",

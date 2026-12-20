@@ -55,6 +55,41 @@ owner: web-3d
   - [ ] #120 Asset build pipeline: Blender bpy export + gltf-transform in CI
   - [ ] #121 Workers and vehicles: low-poly, instanced
   - [ ] #122 Credits screen for CC-BY assets
+- [ ] **Phase 2 — Rendering core: scene controller, camera, loading, scenes** ([#88](https://github.com/championswimmer/datacenter-tycoon/issues/88))
+  - [ ] #89 `SceneController`: imperative scene host behind a thin React wrapper
+  - [ ] #90 Renderer factory: WebGL2, colour management, pixel-ratio cap
+  - [ ] #91 Camera rig: near-isometric perspective with 90° rotation steps
+  - [ ] #92 Desktop controls: mouse drag, wheel zoom, Q/E rotate, WASD pan
+  - [ ] #93 Touch controls: one-finger pan, pinch zoom, two-finger rotate snap
+  - [ ] #94 Persist camera preferences in localStorage
+  - [ ] #95 Asset loading: GLTF + Meshopt + KTX2, cache, progress, disposal
+  - [ ] #96 Scene switching: world ↔ district ↔ hall transitions and routes
+- [ ] **Phase 3 — Sim → scene bridge: RenderModel, SceneSync, interpolation** ([#97](https://github.com/championswimmer/datacenter-tycoon/issues/97))
+  - [ ] #98 `RenderModel`: pure projection from `GameState` to render data
+  - [ ] #99 `SceneSync`: `InstancedMesh` slot allocator keyed by entity id
+  - [ ] #100 Leak guard: no geometry or material growth across 1k ticks
+  - [ ] #101 Cosmetic interpolation with `tickFraction`
+  - [ ] #102 Benchmark `tick()` at 1k / 5k / 10k racks and decide on a Web Worker
+- [x] **Phase 4 — Procedural geometry and asset pipeline** ([#103](https://github.com/championswimmer/datacenter-tycoon/issues/103))
+  - [x] #104 Renderer: rack form-factor table (height in U per spec), kept out of `game-logic`
+  - [x] #105 Shared palette atlas and material library
+  - [x] #106 Parametric rack generator
+  - [x] #107 Procedural infrastructure props
+    - [x] #108 Solar arrays: tiled instanced panels
+    - [x] #109 Cooling towers and dry coolers: lathe geometry
+    - [x] #110 Generators, substation and transformer yard
+    - [x] #111 Power lines and poles: catenary tubes
+    - [x] #112 Roads, sidewalks, parking and fences: tile set
+    - [x] #113 Hall equipment: CRAC/CRAH units, PDUs, network racks, raised floor tiles
+  - [x] #114 Datacenter building shells per tier, reacting to upgrades
+    - [x] #115 Garage datacenter shell
+    - [x] #116 Warehouse datacenter shell
+    - [x] #117 Hyperscale campus shell
+  - [x] #118 Upgrade visuals mapped from canonical upgrade views
+  - [x] #119 Source and recolour CC0 kits; keep a licences file
+  - [x] #120 Asset build pipeline: Blender bpy export + gltf-transform in CI
+  - [x] #121 Workers and vehicles: low-poly, instanced
+  - [x] #122 Credits screen for CC-BY assets
 - [ ] **Phase 5 — World map scene (the 8 catalog regions)** ([#123](https://github.com/championswimmer/datacenter-tycoon/issues/123))
   - [ ] #124 Low-poly world mesh from Natural Earth (public domain)
   - [ ] #125 Region sites: city landmarks, pins and owned datacenters
@@ -337,6 +372,24 @@ most 20 draw calls; no geometry/texture growth across 1k ticks; the Worker decis
 Steps are issues #104–#122. Acceptance: every spec in `RACK_CATALOG` has a renderer-side form factor (enforced by a test),
 every shipped model has a recorded source and licence, one command rebuilds assets and CI enforces the size budget.
 
+Implementation notes (all in `packages/web-3d/src/render/`, barrel `index.ts`; pure builders, shared palette materials, Vitest tests next to each file):
+
+- **#104** `rackFormFactor.ts` — explicit `RACK_FORM_FACTORS` (12/24/42/48U + width class) for all 16 catalog specs, test fails on a missing/stale entry; `getRackFormFactor` falls back by kind+tier, then by spec-id pattern, then 42U. No `game-logic` change.
+- **#105** `palette.ts` (16×16 code-generated `DataTexture`, ~76 named swatches, `swatchUv`/`paintGeometry`), `materials.ts` (shared Lambert / double-sided / unlit emissive / placeholder glass + `MaterialRegistry`, `countDrawCallsByMaterial`, `usesOnlyRegisteredMaterials`).
+- **#106** `rack.ts` — one shared geometry per height class (≤ 200 tris), `createRackInstancedMesh(heightClass, capacity)` (wrapper geometry shares vertex buffers; per-instance attributes `rackPhase`, `rackHealth`, `overlayColor`, `overlayMix`, plus `instanceColor` = LED colour only), shared `rack` material with an `onBeforeCompile` patch (time uniform → blink, no per-frame CPU work). `setRackTime`, `setRackInstance`, `setRackOverlay` are the SceneSync/overlay entry points. `SceneSync` owns `mesh.count`.
+- **#107–#113** props: `solar.ts`, `cooling.ts`, `power.ts`, `powerLines.ts`, `roads.ts` (bit-mask tile chooser + `assembleRoadGrid`, ≤ 5 draw calls), `hallEquipment.ts`. Every builder takes the *effective* type/capacity as a plain param.
+- **#114–#118** `shellModules.ts` / `shells.ts` (`buildShell({style, rows, positionsPerRow})`: separate `roof` child, per-side `walls.*`, `interior`/`footprint`/`bounds`) and `attachments.ts` (`planAttachments` pure plan + `buildUpgradeAttachments`). Wall/sign text uses a geometry pixel font (`signText.ts`), no textures. Solar share of on-site generation (`solarKw` default = ½ `onsiteGenerationKw`) is a visual convention the scene epic can override.
+- **#119** all models are code-generated (`trees.ts`, `cityBuildings.ts`, `vehicles.ts`, `workers.ts`); no third-party kit shipped. `assets/credits.json` is the source of truth, `assets/LICENSES.md` is generated from it.
+- **#120** `packages/web-3d/scripts/assets/` — `check-size.mjs` (`npm run assets:check`, 8 MiB, also a unit test and a PR-workflow step), `optimize.mjs` (gltf-transform via `npx`, no-op without `assets-src/`), `export_blend.py` template, `generate-licenses.mjs`. `@gltf-transform/cli` is intentionally not a dependency (native encoders).
+- **#121** `workers.ts` (limb swing, bob and ping-pong patrol in the vertex shader from a time uniform + `workerPhase`/`patrol` instance attributes) and `vehicles.ts` (`splinePose`, `createVehicleFleet`); 300 workers + 100 vehicles = 8 draw calls (tested ≤ 10).
+- **#122** `src/ui/credits/` (`credits.ts`, `CreditsPanel`), reads `assets/credits.json`; CC-BY entries are always listed with author + licence link.
+- `gallery.ts` — `buildGallery()` lays out every builder in labelled rows for the visual-regression epic (#158).
+
+Verification: the rack/worker shader patches and all gallery sections were rendered once in headless Chrome (SwiftShader) with
+no shader/compile errors (screenshots reviewed by eye); **needs real-device verification** on phones (WebGL2 precision, blink look).
+Open for later epics: the rack `onBeforeCompile` patch relies on three's Lambert chunk names (a test fails loudly if three changes them);
+the placeholder glass is replaced by the fake-glass shader in #151; roof/wall cutaway (#137) will drive `shell.roof` / `shell.walls.*`.
+
 ## Phase 5 — World map scene
 
 **Goal**: a stylised low-poly world showing the 8 fixed catalog regions (no invented regions).
@@ -411,3 +464,4 @@ above the initial 2D budget, which is why 3D is a separate workspace (ADR) and w
 
 - 2026-12-20 — created; Phase 1 (foundations) implemented on `feat/web-3d`.
 - 2026-12-20 — Phase 2 (rendering core, #89–#96) implemented on `feat/web-3d-render-core`.
+- 2026-12-20 — Phase 4 (procedural geometry and asset pipeline, #104–#122) implemented on `feat/web-3d-geometry`.
