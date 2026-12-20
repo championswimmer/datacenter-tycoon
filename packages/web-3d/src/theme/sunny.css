@@ -1,0 +1,153 @@
+/*
+ * Sunny theme (#154) — the 3D client's look for the shared management dialogs.
+ *
+ * The dialogs in @datacenter-tycoon/web are styled ONLY through the design tokens in `web/src/theme/tokens.css` (the 2D
+ * client's neon palette). This file re-declares those same custom properties under `.web3d-theme`, which `index.html`
+ * puts on <html> (portals and dialogs mount under <body>, so the root is the only place every one of them inherits from).
+ * No component is forked or restyled: sky-blue / grass-green / orange accents on warm cream panels, chunky rounded
+ * display type (Fredoka, like the logo), soft chunky drop shadows instead of neon glow.
+ *
+ * The 2D client never loads this file, so it stays neon.
+ *
+ * Accessibility: every text token pairs with its panel surface at ≥ 4.5:1 (WCAG AA), panel borders / form-control
+ * outlines at ≥ 3:1, and touch targets stay at 44 px (`theme/sunny.test.ts` checks the numbers).
+ */
+:root.web3d-theme,
+.web3d-theme {
+  /* ── Fonts (self-hosted, OFL) ─────────────────────────────────────────── */
+  --font-display: "Fredoka Variable", "Fredoka", "Baloo 2", ui-rounded, "Arial Rounded MT Bold", system-ui, sans-serif;
+  /* The shared CSS uses `--font-mono` for body text and numbers; here it is a rounded sans with tabular figures. */
+  --font-mono: "Nunito Variable", "Nunito", ui-rounded, system-ui, sans-serif;
+
+  /* ── Surfaces: sky behind, warm cream panels, white modals ────────────── */
+  --bg-0: #dff2ff; /* page backdrop (behind the canvas) */
+  --bg-1: #fffaf0; /* panel surface */
+  --bg-2: #ffffff; /* raised surface / modal */
+  --bg-3: #e3f1ff; /* hover surface */
+  --grid: #7391b1; /* borders and dividers (≥ 3:1 on panels) */
+
+  /* ── Text: deep navy, AA on every surface above ───────────────────────── */
+  --fg-0: #14304f;
+  --fg-1: #34506f;
+  --fg-2: #516b88;
+  --fg-3: #7a90a9; /* decorative / disabled only */
+
+  /* ── Accents. The names stay `--neon-*` (that is what the components read); the values are sunny and AA on cream. ── */
+  --neon-cyan: #0a64b4; /* sky blue */
+  --neon-magenta: #a82a82; /* berry */
+  --neon-amber: #a84a00; /* sun orange (dark enough for text) */
+  --neon-lime: #1c7230; /* grass green */
+  --neon-red: #b82234;
+  --neon-purple: #6a3cb4;
+  --neon-blue: #2257c4;
+
+  /* Sunny accent fills for places that use them as backgrounds rather than text. */
+  --sunny-sky: #62bcf7;
+  --sunny-grass: #63bf3f;
+  --sunny-sun: #ffb347;
+  --sunny-orange: #f58a1f;
+
+  /* ── Glow → soft chunky shadows ───────────────────────────────────────── */
+  --glow-cyan: 0 0 0 2px rgba(10, 100, 180, 0.22), 0 3px 8px rgba(10, 100, 180, 0.25);
+  --glow-magenta: 0 0 0 2px rgba(168, 42, 130, 0.22), 0 3px 8px rgba(168, 42, 130, 0.22);
+  --glow-amber: 0 0 0 2px rgba(168, 74, 0, 0.22), 0 3px 8px rgba(168, 74, 0, 0.22);
+  --glow-lime: 0 0 0 2px rgba(28, 114, 48, 0.22), 0 3px 8px rgba(28, 114, 48, 0.22);
+  --glow-red: 0 0 0 2px rgba(184, 34, 52, 0.22), 0 3px 8px rgba(184, 34, 52, 0.22);
+  --glow-sm-cyan: 0 0 0 2px rgba(10, 100, 180, 0.3);
+
+  --shadow-panel: 0 4px 0 rgba(20, 48, 79, 0.12), 0 10px 26px rgba(20, 48, 79, 0.2);
+  --shadow-float: 0 6px 0 rgba(20, 48, 79, 0.14), 0 18px 44px rgba(20, 48, 79, 0.3);
+
+  /* ── Borders ──────────────────────────────────────────────────────────── */
+  --border-panel: 2px solid var(--grid);
+  --border-neon: 2px solid var(--neon-cyan);
+  --border-focus: 3px solid var(--neon-cyan);
+
+  /* ── Type scale: a little larger and rounder than the 2D client's mono sizes ── */
+  --text-xs: 0.8125rem; /* 13px */
+  --text-sm: 0.875rem; /* 14px */
+  --text-base: 1rem; /* 16px */
+  --text-md: 1.0625rem;
+  --text-lg: 1.1875rem;
+  --text-xl: 1.5rem;
+  --text-2xl: 1.875rem;
+  --text-3xl: 2.375rem;
+
+  /* ── Rounder everything ───────────────────────────────────────────────── */
+  --radius-sm: 6px;
+  --radius-md: 12px;
+  --radius-lg: 18px;
+
+  /* ── Touch targets stay at the 2D client's accessible sizes. ──────────── */
+  --touch-target-min: 44px;
+  --touch-target-comfortable: 48px;
+
+  color-scheme: light;
+}
+
+.web3d-theme body,
+body.web3d-theme {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Headings and the logo get the chunky display face everywhere, including shared components that hard-code mono. */
+.web3d-theme h1,
+.web3d-theme h2,
+.web3d-theme h3 {
+  font-family: var(--font-display);
+  letter-spacing: 0.01em;
+}
+
+/* Chunky, readable focus ring on any theme-aware control. */
+.web3d-theme :focus-visible {
+  outline: var(--border-focus);
+  outline-offset: 2px;
+}
+
+/* Touch devices: nothing interactive drops below the accessible target size. */
+@media (pointer: coarse) {
+  .web3d-theme button,
+  .web3d-theme [role="button"],
+  .web3d-theme select,
+  .web3d-theme input:not([type="checkbox"]):not([type="radio"]):not([type="range"]) {
+    min-height: var(--touch-target-min);
+  }
+}
+
+/*
+ * The start screen paints its own dark translucent scrims (hard-coded in the shared StartScreen styles), so it keeps the
+ * night palette: `App.tsx` wraps it in `.web3d-dark`, which restores the shared neon tokens for that subtree only.
+ * Re-theming it needs the scrims tokenised in packages/web (a 2D-package change, tracked in the plan file).
+ */
+.web3d-theme .web3d-dark {
+  --bg-0: #05070b;
+  --bg-1: #0a0e16;
+  --bg-2: #11182a;
+  --bg-3: #18213a;
+  --grid: #1a2238;
+  --fg-0: #e6f1ff;
+  --fg-1: #8aa0c8;
+  --fg-2: #4a5a7a;
+  --fg-3: #2a3550;
+  --neon-cyan: #5ef0ff;
+  --neon-magenta: #ff4dd2;
+  --neon-amber: #ffb13c;
+  --neon-lime: #9bff5a;
+  --neon-red: #ff5470;
+  --neon-purple: #c084fc;
+  --neon-blue: #60a5fa;
+  --glow-cyan: 0 0 6px var(--neon-cyan), 0 0 18px rgba(94, 240, 255, 0.45);
+  --glow-magenta: 0 0 6px var(--neon-magenta), 0 0 18px rgba(255, 77, 210, 0.4);
+  --glow-amber: 0 0 6px var(--neon-amber), 0 0 18px rgba(255, 177, 60, 0.4);
+  --glow-lime: 0 0 6px var(--neon-lime), 0 0 18px rgba(155, 255, 90, 0.4);
+  --glow-red: 0 0 6px var(--neon-red), 0 0 18px rgba(255, 84, 112, 0.45);
+  --glow-sm-cyan: 0 0 4px var(--neon-cyan);
+  --shadow-panel: 0 4px 24px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.03);
+  --shadow-float: 0 8px 40px rgba(0, 0, 0, 0.8);
+  --border-panel: 1px solid var(--grid);
+  --border-neon: 1px solid var(--neon-cyan);
+  --border-focus: 1px solid var(--neon-cyan);
+  color-scheme: dark;
+  color: var(--fg-0);
+  background-color: var(--bg-0);
+}

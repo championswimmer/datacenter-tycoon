@@ -21,32 +21,34 @@ export default function App() {
 
   if (!app.session) {
     return (
-      <StartScreen
-        hasSavedGame={app.hasSavedGame}
-        latestSave={app.latestSave}
-        playerIdentity={app.playerIdentity}
-        usernameDraft={app.usernameDraft}
-        statusMessage={app.statusMessage}
-        startError={app.startError}
-        isStarting={app.isStarting}
-        selectedDifficulty={app.selectedDifficulty}
-        isLeaderboardOpen={app.isLeaderboardOpen}
-        activeLeaderboardMetric={app.activeLeaderboardMetric}
-        activeLeaderboardVisibility={app.activeLeaderboardVisibility}
-        isLeaderboardLoading={app.isLeaderboardLoading}
-        leaderboardResult={app.leaderboardResult}
-        leaderboardError={app.leaderboardError}
-        onSelectDifficulty={app.selectDifficulty}
-        onUsernameDraftChange={app.setUsernameDraft}
-        onPlay={app.startNewGame}
-        onLoadGame={app.loadLatestGame}
-        onNewGame={app.startNewGame}
-        onOpenLeaderboard={app.openLeaderboard}
-        onCloseLeaderboard={app.closeLeaderboard}
-        onSelectLeaderboardMetric={app.selectLeaderboardMetric}
-        onSelectLeaderboardVisibility={app.selectLeaderboardVisibility}
-        onRetryLeaderboard={app.retryLeaderboard}
-      />
+      <div className="web3d-dark">
+        <StartScreen
+          hasSavedGame={app.hasSavedGame}
+          latestSave={app.latestSave}
+          playerIdentity={app.playerIdentity}
+          usernameDraft={app.usernameDraft}
+          statusMessage={app.statusMessage}
+          startError={app.startError}
+          isStarting={app.isStarting}
+          selectedDifficulty={app.selectedDifficulty}
+          isLeaderboardOpen={app.isLeaderboardOpen}
+          activeLeaderboardMetric={app.activeLeaderboardMetric}
+          activeLeaderboardVisibility={app.activeLeaderboardVisibility}
+          isLeaderboardLoading={app.isLeaderboardLoading}
+          leaderboardResult={app.leaderboardResult}
+          leaderboardError={app.leaderboardError}
+          onSelectDifficulty={app.selectDifficulty}
+          onUsernameDraftChange={app.setUsernameDraft}
+          onPlay={app.startNewGame}
+          onLoadGame={app.loadLatestGame}
+          onNewGame={app.startNewGame}
+          onOpenLeaderboard={app.openLeaderboard}
+          onCloseLeaderboard={app.closeLeaderboard}
+          onSelectLeaderboardMetric={app.selectLeaderboardMetric}
+          onSelectLeaderboardVisibility={app.selectLeaderboardVisibility}
+          onRetryLeaderboard={app.retryLeaderboard}
+        />
+      </div>
     );
   }
 
