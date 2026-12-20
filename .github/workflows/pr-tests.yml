@@ -69,6 +69,54 @@ jobs:
           token: ${{ secrets.CODECOV_TOKEN }}
           files: ./packages/**/coverage/junit.xml
 
+  # Render budgets (#156): loads the 1k / 5k rack fixtures in headless Chromium (software GL) against `vite preview`
+  # and asserts renderer.info draw calls / triangles per scene and tier, plus a scene round-trip leak check.
+  web3d-perf:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Use Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Resolve Playwright version
+        id: playwright
+        run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Playwright browsers
+        id: playwright-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}
+
+      - name: Install Chromium (with system dependencies)
+        run: npx playwright install --with-deps chromium
+
+      - name: Build game-logic and the 3D client
+        run: |
+          npm run build:logic
+          npm run build:web3d
+
+      - name: Render budgets (draw calls, triangles, leak check)
+        run: npm run perf:budgets -w @datacenter-tycoon/web-3d -- --json="$RUNNER_TEMP/perf-budgets.json"
+
+      - name: Upload perf results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: web3d-perf-budgets
+          path: ${{ runner.temp }}/perf-budgets.json
+          if-no-files-found: ignore
+
   go:
     runs-on: ubuntu-latest
 

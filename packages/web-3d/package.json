@@ -8,7 +8,7 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "typecheck": "tsc --noEmit && tsc --noEmit -p scripts/tsconfig.json",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p scripts/tsconfig.json && tsc --noEmit -p e2e/tsconfig.json",
     "test": "vitest run",
     "test:ci": "mkdir -p coverage && vitest run --coverage --reporter=default --reporter=junit --outputFile.junit=coverage/junit.xml",
     "test:watch": "vitest",
@@ -17,7 +17,8 @@
     "world:build": "node --import tsx scripts/world/build-world.ts",
     "assets:check": "node scripts/assets/check-size.mjs",
     "assets:optimize": "node scripts/assets/optimize.mjs",
-    "assets:licenses": "node scripts/assets/generate-licenses.mjs"
+    "assets:licenses": "node scripts/assets/generate-licenses.mjs",
+    "perf:budgets": "node --import tsx scripts/perf-budgets.ts"
   },
   "dependencies": {
     "@datacenter-tycoon/game-logic": "*",
@@ -33,6 +34,7 @@
     "three": "0.187.0"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
     "@testing-library/react": "^16.3.3",
     "@testing-library/user-event": "^14.6.1",
     "@types/react": "^19.3.4",

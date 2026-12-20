@@ -10,6 +10,7 @@ import { createDistrictScene } from "./districtScene";
 import { onBuildDatacenterRequest } from "./districtEvents";
 import { planInfrastructureLinks } from "./infrastructureLinks";
 import { districtQuality } from "./quality";
+import { LOW_TIER_NO_CAST_GROUPS } from "./terrain";
 
 function gameWithCampuses(): { state: GameState; regionId: RegionId } {
   let state = createTestGame();
@@ -190,6 +191,29 @@ describe("ambient life (#133)", () => {
     scene.frame!(0.05);
     scene.frame!(0.05);
     expect(time()).toBe(before);
+    scene.dispose();
+  });
+});
+
+describe("low-tier shadow budget (#156)", () => {
+  const { state, regionId } = gameWithCampuses();
+  const model = projectRenderModel(state);
+  const casts = (scene: ReturnType<typeof mounted>["scene"], name: string) =>
+    (scene.root.getObjectByName(name)!.userData.look as { cast?: boolean } | undefined)?.cast;
+
+  it("stops trees, roads and city buildings casting on the low tier, and restores them when the tier rises", () => {
+    districtQuality.set("low");
+    const { scene } = mounted(model, regionId);
+    for (const name of LOW_TIER_NO_CAST_GROUPS) expect(casts(scene, name)).toBe(false);
+    districtQuality.set("normal");
+    for (const name of LOW_TIER_NO_CAST_GROUPS) expect(casts(scene, name)).toBeUndefined();
+    scene.dispose();
+  });
+
+  it("leaves the campuses casting shadows on every tier", () => {
+    districtQuality.set("low");
+    const { scene } = mounted(model, regionId);
+    expect(scene.root.getObjectByName("campuses")!.userData.look).toBeUndefined();
     scene.dispose();
   });
 });
