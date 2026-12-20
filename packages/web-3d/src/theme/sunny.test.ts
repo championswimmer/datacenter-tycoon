@@ -3,7 +3,8 @@
  * Contrast audit for the sunny theme (#154): parses the token values straight out of `sunny.css` and checks WCAG AA
  * (4.5:1 text, 3:1 UI outlines) for the pairs the shared dialogs use, plus the 44 px touch-target tokens.
  */
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync, statSync } from "node:fs";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
@@ -90,5 +91,45 @@ describe("sunny theme tokens", () => {
     for (const selector of selectors) {
       for (const part of selector.split(",")) expect(part.trim(), selector).toMatch(/web3d-theme/);
     }
+  });
+
+  it("sets every surface token the shared components expose, so no hard-coded night surface is left in 3D (#start screen, leaderboard, upgrade review, log footer, alert toast)", () => {
+    const webUi = fileURLToPath(new URL("../../../web/src/ui", import.meta.url));
+    const files: string[] = [];
+    const walk = (dir: string): void => {
+      for (const entry of readdirSync(dir)) {
+        const full = join(dir, entry);
+        if (statSync(full).isDirectory()) walk(full);
+        else if (entry.endsWith(".module.css")) files.push(full);
+      }
+    };
+    walk(webUi);
+    const exposed = new Set<string>();
+    for (const file of files) {
+      for (const m of readFileSync(file, "utf8").matchAll(/var\((--(?:start|lb|modal|log|alert)-[a-z0-9-]+),/g)) exposed.add(m[1] as string);
+    }
+    expect(exposed.size).toBeGreaterThan(30);
+    const declared = new Set([...css.matchAll(/(--(?:start|lb|modal|log|alert)-[a-z0-9-]+):/g)].map((m) => m[1] as string));
+    for (const name of exposed) {
+      // `--log-link-*`/`--modal-scrim`: dark-on-dark scrims that are fine as they are keep their default.
+      if (name === "--modal-scrim") continue;
+      expect(declared.has(name), `${name} is set by the sunny theme`).toBe(true);
+    }
+  });
+
+  it("the start-screen card text and its dark-on-cream accents are readable (AA)", () => {
+    const card = "#fffaf0";
+    expect(contrast(hex("--fg-0"), card)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(hex("--fg-1"), card)).toBeGreaterThanOrEqual(4.5);
+    const start = (name: string): string => {
+      const m = new RegExp(`${name}:\\s*(#[0-9a-fA-F]{6})`).exec(css);
+      expect(m, name).toBeTruthy();
+      return m![1] as string;
+    };
+    expect(contrast(start("--start-alt-fg"), card)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(start("--start-status-fg"), start("--start-status-bg"))).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(start("--start-error-fg"), start("--start-error-bg"))).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(start("--start-play-fg"), start("--start-play-from"))).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(start("--start-play-fg"), start("--start-play-to"))).toBeGreaterThanOrEqual(4.5);
   });
 });
