@@ -30,9 +30,9 @@ owner: web-3d
   - [x] #95 Asset loading: GLTF + Meshopt + KTX2, cache, progress, disposal
   - [x] #96 Scene switching: world ↔ district ↔ hall transitions and routes
 - [ ] **Phase 3 — Sim → scene bridge: RenderModel, SceneSync, interpolation** ([#97](https://github.com/championswimmer/datacenter-tycoon/issues/97))
-  - [ ] #98 `RenderModel`: pure projection from `GameState` to render data
-  - [ ] #99 `SceneSync`: `InstancedMesh` slot allocator keyed by entity id
-  - [ ] #100 Leak guard: no geometry or material growth across 1k ticks
+  - [x] #98 `RenderModel`: pure projection from `GameState` to render data
+  - [x] #99 `SceneSync`: `InstancedMesh` slot allocator keyed by entity id
+  - [x] #100 Leak guard (counting approach; real `renderer.info` check pending #158): no geometry or material growth across 1k ticks
   - [ ] #101 Cosmetic interpolation with `tickFraction`
   - [ ] #102 Benchmark `tick()` at 1k / 5k / 10k racks and decide on a Web Worker
 - [ ] **Phase 4 — Procedural geometry and asset pipeline** ([#103](https://github.com/championswimmer/datacenter-tycoon/issues/103))
@@ -229,6 +229,57 @@ touch gestures (pinch/twist feel and thresholds), mid-range phone transition smo
 
 Steps are issues #98–#102. Acceptance: `RenderModel` has ≥ 90 % coverage and no `dc.spec.*` capacity reads; 5k racks in at
 most 20 draw calls; no geometry/texture growth across 1k ticks; the Worker decision is recorded with numbers.
+
+### Step 3.1 — #98 RenderModel (done)
+
+- Files: `packages/web-3d/src/model/{types,renderModel,equality,index}.ts` (+ tests and snapshots),
+  `packages/web-3d/src/testing/gameStates.ts` (state builders over public `newGame`/`reduce` only).
+- `projectRenderModel(state, prev?)` → `{ tick, subtick, regions, datacenters, racks, buildings, overlays, racksByDatacenter }`,
+  all `Map`s keyed by stable ids. `prev` only preserves object identities; the values are identical to a fresh projection
+  (tested). Overlay intensities are normalised 0–1 (`power`, `thermal`, `network`, `health`) per rack, datacenter and region.
+- Every gameplay number comes from game-logic queries: `summarizeDatacenterUpgradeViewFromState` (effective infrastructure,
+  upgrade ladder levels, upgrade opex), `selectDatacenterMaintenanceStaffingViewFromState`,
+  `summarizeDatacenterRackMaintenanceViewsFromState`, `summarizeAllRegionFabricViewsFromState`, `datacenterUsage`,
+  `regionIdsForContractAffinity` and the rack activity allocation (`datacenterRackActivityView` +
+  `summarizeRackActivity`, the exact functions behind `selectDatacenterRackActivityViewFromState` /
+  `selectDatacenterRackPowerSummaryFromState`; the per-state selectors rescan all contracts per datacenter, so demand is
+  built once per projection — tests assert equality with the selectors). No `dc.spec.*` capacity reads (audit passes).
+- **Memoisation finding**: the sim does **not** share `Datacenter` references — `advanceSubtick` re-spreads every
+  datacenter and `placements` array each subtick — but it keeps unchanged `RackPlacement` objects, and reducer commands
+  (`PlaceRack`, `RemoveRack`, …) share untouched datacenters. The memo therefore compares placements element-wise
+  (`===`) plus spec/upgrades/staff/region/tick/demand, and the expensive activity allocation is keyed only by what it
+  depends on (placement order, spec, repairing flag, demand), so a repair ticking forward does not re-run it. Verified by
+  tests ("the sim and commands share structure…", "reuses every datacenter, rack and map across an idle subtick").
+- Fixtures: `@datacenter-tycoon/game-logic/perf/fixtures` is now a package subpath export (dist + a Vite alias in
+  `vite.config.ts`); no runtime change to game-logic, goja bundle untouched.
+- Coverage thresholds (≥ 90 % statements/branches/functions/lines) are configured for `src/model/**` and `src/sync/**`.
+
+### Step 3.2 — #99 SceneSync (done)
+
+- Files: `packages/web-3d/src/sync/{slotAllocator,instancedMeshSync,rackSceneSync,resourceTracker,index}.ts`.
+- `InstancedSlotAllocator<K>`: id → slot map, dense slots (`[0,count)`), remove = swap-with-last (the free list is the tail
+  `[count, capacity)`), capacity grows/trims in chunks with hysteresis.
+- `InstancedMeshSync<K>`: one growable `InstancedMesh` behind a stable `Group`; growth recreates the mesh (old one
+  disposed). Writes are compared (float32-rounded) against the buffer, so only real changes mark `instanceMatrix` /
+  `instanceColor` / custom `InstancedBufferAttribute`s dirty, with a merged `addUpdateRange`. `flush()` sets `count` and
+  recomputes the bounding sphere only when matrices changed. Custom attributes live on a derived geometry, so the
+  injected (shared) geometry is never mutated.
+- `RackSceneSync`: diffs `RenderModel.racksByDatacenter` by array identity then rack identity into one mesh per class
+  (`classify`, normally the height class from #104). Geometry/material/placement/colour are injected. 5,000 racks over
+  4 classes = 4 draw calls (test asserts ≤ 20).
+- **API for the parallel agents**: `new RackSceneSync({ classify, createGeometry, createMaterial, placement, color?, attributes?,
+  writeAttributes?, scope?, tracker? })`; add `sync.object` to the scene; call `sync.apply(renderModel)` after each
+  `projectRenderModel(state, prevModel)`; the return value says whether to `invalidate()`; `sync.dispose()` on unmount.
+
+### Step 3.3 — #100 Leak guard (done, counting approach)
+
+- File: `packages/web-3d/src/sync/leakGuard.test.ts` (+ `resourceTracker.ts`). 1,000 `Tick` actions through the real store
+  (`createGameStore`) with racks built and demolished every tick; after each dispatch it runs
+  `projectRenderModel` + `RackSceneSync.apply` and asserts: reachable geometry/material/texture/mesh counts are flat after
+  warm-up, no tracked resource is live-but-unreachable, and no shared resource is created after warm-up. Mutation-checked
+  (not disposing the old mesh on growth, or creating a geometry per class, fails the test).
+- Real headless GL is not available in the CI Node job, so `renderer.info.memory` is **not** asserted here; the Playwright
+  job (#158) will add the true `renderer.info.memory.geometries/textures` check.
 
 ## Phase 4 — Procedural geometry and asset pipeline
 

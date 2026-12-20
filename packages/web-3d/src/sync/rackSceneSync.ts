@@ -137,6 +137,13 @@ export class RackSceneSync {
     return this.classes.get(classKey)?.sync;
   }
 
+  /** Geometries and materials created through the factories and still owned by this sync (for leak accounting). */
+  ownedResources(): object[] {
+    const owned: object[] = [];
+    for (const entry of this.classes.values()) owned.push(entry.geometry, entry.material);
+    return owned;
+  }
+
   classKeyOf(id: RackPlacementId): string | undefined {
     return this.tracked.get(id)?.classKey;
   }
