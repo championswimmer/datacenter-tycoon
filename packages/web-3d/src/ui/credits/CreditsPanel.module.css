@@ -56,3 +56,23 @@
   color: #fff;
   font-size: 0.75em;
 }
+
+/* Inside a HudDialog: the dialog supplies the card, title, scrolling and close button. */
+.embedded {
+  max-width: none;
+  max-height: none;
+  overflow: visible;
+  padding: var(--space-4, 16px);
+  border-radius: 0;
+  background: transparent;
+  color: var(--fg-0, #1d2a3a);
+  box-shadow: none;
+}
+
+.embedded .header {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}

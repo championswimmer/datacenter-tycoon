@@ -5,13 +5,15 @@ export interface CreditsPanelProps {
   /** Override the data (tests, storybook-style galleries). Defaults to `assets/credits.json`. */
   data?: CreditsData;
   onClose?: () => void;
+  /** Inside a HUD dialog (which has its own title, scrolling and close button): drop the card chrome and the duplicate header. */
+  embedded?: boolean;
 }
 
 /** In-game credits: generated assets, third-party kits (CC-BY entries always listed with author + licence). */
-export function CreditsPanel({ data = defaultCredits, onClose }: CreditsPanelProps) {
+export function CreditsPanel({ data = defaultCredits, onClose, embedded = false }: CreditsPanelProps) {
   const attribution = attributionCredits(data);
   return (
-    <section className={styles.panel} aria-labelledby="credits-title" data-testid="credits-panel">
+    <section className={embedded ? `${styles.panel} ${styles.embedded}` : styles.panel} aria-labelledby="credits-title" data-testid="credits-panel">
       <header className={styles.header}>
         <h2 id="credits-title">Credits</h2>
         {onClose ? (

@@ -5,6 +5,7 @@ import { DatacenterView } from "@datacenter-tycoon/web/ui/dc-view/DatacenterView
 import { FinancesPage } from "@datacenter-tycoon/web/ui/finances/FinancesPage";
 import { DatacenterList } from "@datacenter-tycoon/web/ui/left-rail/DatacenterList";
 import { LogFeed } from "@datacenter-tycoon/web/ui/log/LogFeed";
+import { CreditsPanel } from "../ui/credits/index.js";
 import { HudDialog } from "./dialogs/HudDialog.js";
 import type { HudPanel } from "./hudPanels.js";
 
@@ -51,6 +52,12 @@ export function HudPanelHost({ panel, route, onOpen, onClose }: HudPanelHostProp
       return (
         <HudDialog title="Event log" variant="drawer-right" onClose={onClose} testId="hud-panel-log">
           <LogFeed />
+        </HudDialog>
+      );
+    case "credits":
+      return (
+        <HudDialog title="Credits" onClose={onClose} testId="hud-panel-credits">
+          <CreditsPanel embedded />
         </HudDialog>
       );
     case "dc":

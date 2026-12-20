@@ -80,7 +80,30 @@ describe("2D view link (#161)", () => {
   it("is in the settings panel and points at the 2D client", () => {
     render(<SettingsMenu projection="perspective" onProjectionChange={() => undefined} />);
     fireEvent.click(screen.getByRole("button", { name: "Display settings" }));
-    const link = screen.getByRole("link", { name: /2d view/i });
+    const link = screen.getByTestId("view-2d-link");
     expect(link.getAttribute("href")).toMatch(/^(\/|http:\/\/localhost:5173\/)$/);
+  });
+
+  it("has a clear 'Switch to 2D' link at the TOP of the panel (a short viewport scrolls the bottom out of sight) and a Credits button", () => {
+    const onOpenCredits = vi.fn();
+    render(<SettingsMenu projection="perspective" onProjectionChange={() => undefined} onOpenCredits={onOpenCredits} />);
+    fireEvent.click(screen.getByRole("button", { name: "Display settings" }));
+    const panel = screen.getByTestId("settings-panel");
+    const link = screen.getByTestId("view-2d-link");
+    expect(link.textContent).toMatch(/Switch to 2D/);
+    // Before the first form control.
+    const firstControl = panel.querySelector("input, fieldset");
+    expect(link.compareDocumentPosition(firstControl as Node) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    fireEvent.click(screen.getByTestId("open-credits"));
+    expect(onOpenCredits).toHaveBeenCalledTimes(1);
+    expect(screen.queryByTestId("settings-panel")).toBeNull(); // the panel gets out of the way
+  });
+
+  it("keeps a small '2D' link next to the gear while the panel is closed", () => {
+    render(<SettingsMenu projection="perspective" onProjectionChange={() => undefined} />);
+    expect(screen.queryByTestId("settings-panel")).toBeNull();
+    const chip = screen.getByTestId("hud-view-2d-link");
+    expect(chip.getAttribute("aria-label")).toBe("Switch to 2D");
+    expect(chip.getAttribute("href")).toMatch(/^(\/|http:\/\/localhost:5173\/)$/);
   });
 });

@@ -16,6 +16,8 @@ export type HudPanel =
   | { kind: "contracts" }
   | { kind: "finances" }
   | { kind: "log" }
+  /** Asset and licence credits (opened from the settings panel). */
+  | { kind: "credits" }
   /** A datacenter's management page (the 2D RESOURCES / CONTRACTS tabs): staffing, upgrades, fabric, power. */
   | { kind: "dc"; dcId: string; tab: "power" | "contracts" };
 

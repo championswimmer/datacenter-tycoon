@@ -111,6 +111,16 @@ describe("HUD management panels (#144)", () => {
     await waitFor(() => expect(screen.queryByTestId("hud-panel-dc")).toBeNull());
   });
 
+  it("Credits are reachable from the settings panel and open in a HUD dialog", () => {
+    renderHud();
+    fireEvent.click(screen.getByRole("button", { name: "Display settings" }));
+    fireEvent.click(screen.getByTestId("open-credits"));
+    expect(screen.getByRole("dialog", { name: "Credits" })).toBeTruthy();
+    expect(screen.getByTestId("credits-panel")).toBeTruthy();
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(screen.queryByTestId("hud-panel-credits")).toBeNull();
+  });
+
   it("panels never block the whole HUD: the container ignores pointer events and each panel opts in", () => {
     renderHud();
     expect(screen.getByTestId("hud").className).toMatch(/hud/);

@@ -98,11 +98,23 @@ export function SettingsPanel({ settings, projection, reducedMotion, onQuality, 
           </span>
         </span>
       </label>
+    </div>
+  );
+}
 
-      <a className={styles.link} href={view2dUrl()} data-testid="view-2d-link">
-        2D view <span aria-hidden="true">→</span>
-        <span className={styles.hint}> The same saves and player profile open in the 2D client.</span>
+/** The two "leave this screen" actions, at the top of the panel so a short viewport can never scroll them out of sight. */
+function SettingsActions({ onOpenCredits }: { onOpenCredits?: (() => void) | undefined }) {
+  return (
+    <div className={styles.actions}>
+      <a className={styles.switch2d} href={view2dUrl()} data-testid="view-2d-link">
+        Switch to 2D <span aria-hidden="true">→</span>
       </a>
+      {onOpenCredits && (
+        <button type="button" className={styles.creditsButton} onClick={onOpenCredits} data-testid="open-credits">
+          Credits
+        </button>
+      )}
+      <p className={`${styles.hint} ${styles.actionsHint}`}>Your saves and player profile open in the 2D client too.</p>
     </div>
   );
 }
@@ -110,13 +122,15 @@ export function SettingsPanel({ settings, projection, reducedMotion, onQuality, 
 export interface SettingsMenuProps {
   projection: Projection;
   onProjectionChange: (projection: Projection) => void;
+  /** Opens the credits panel (the HUD owns panels). Omitted: no Credits button. */
+  onOpenCredits?: () => void;
 }
 
 /**
  * Gear button + disclosure panel (not a modal: camera keys keep working while it is open). Wires the persisted look
  * settings store (quality tier, day/night) and the projection choice.
  */
-export function SettingsMenu({ projection, onProjectionChange }: SettingsMenuProps) {
+export function SettingsMenu({ projection, onProjectionChange, onOpenCredits }: SettingsMenuProps) {
   const [open, setOpen] = useState(false);
   const panelId = useId();
   const settings = useLookSettings();
@@ -137,22 +151,29 @@ export function SettingsMenu({ projection, onProjectionChange }: SettingsMenuPro
 
   return (
     <div className={styles.root}>
-      <button
-        ref={toggleRef}
-        type="button"
-        className={styles.gear}
-        aria-label="Display settings"
-        aria-expanded={open}
-        aria-controls={panelId}
-        onClick={() => setOpen((value) => !value)}
-      >
-        <span aria-hidden="true">⚙</span>
-      </button>
+      <div className={styles.row}>
+        <button
+          ref={toggleRef}
+          type="button"
+          className={styles.gear}
+          aria-label="Display settings"
+          aria-expanded={open}
+          aria-controls={panelId}
+          onClick={() => setOpen((value) => !value)}
+        >
+          <span aria-hidden="true">⚙</span>
+        </button>
+        {/* Always visible, also with the panel closed: the way to the 2D client is one tap away from any scene. */}
+        <a className={styles.chip2d} href={view2dUrl()} aria-label="Switch to 2D" title="Switch to 2D (same save)" data-testid="hud-view-2d-link">
+          2D
+        </a>
+      </div>
       {open && (
         <section id={panelId} className={styles.panel} aria-labelledby={`${panelId}-title`} data-testid="settings-panel">
           <h3 id={`${panelId}-title`} className={styles.title}>
             Display
           </h3>
+          <SettingsActions onOpenCredits={onOpenCredits ? () => { setOpen(false); onOpenCredits(); } : undefined} />
           <SettingsPanel
             settings={settings}
             projection={projection}
