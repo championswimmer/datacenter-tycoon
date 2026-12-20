@@ -1,3 +1,5 @@
+import { PerspectiveCamera } from "three";
+import { hallCutawayUniforms } from "./hallCutaway";
 import { setReducedMotionOverride } from "../../engine/motionPrefs";
 import { Color, Matrix4, Quaternion, Vector3, type InstancedMesh } from "three";
 import {
@@ -43,6 +45,22 @@ function open(state: GameState): { scene: HallSceneModule; model: RenderModel; c
   scene.update(model, 0.016);
   return { scene, model, ctx };
 }
+
+describe("roof fade follows the aspect-dependent zoom-out limit", () => {
+  it("a portrait phone keeps the roof hidden at its (further) default distance", () => {
+    const model = projectRenderModel(createHallState());
+    const camera = new PerspectiveCamera(30, 390 / 844);
+    const ctx = { ...context(model), getCamera: () => camera };
+    scene = createHallScene({ tickSource: idleSource, now: () => 0 });
+    scene.mount(ctx, { scene: "hall", datacenterId: HALL_DC });
+    scene.update(model, 0.016);
+    const portraitHideBelow = hallCutawayUniforms.uRoofFade.value.x;
+    expect(portraitHideBelow).toBeGreaterThan(scene.bounds.maxDistance * 0.78); // resolved max is further than the landscape one
+    camera.aspect = 1.6;
+    scene.frame?.(0.016);
+    expect(hallCutawayUniforms.uRoofFade.value.x).toBeCloseTo(scene.bounds.maxDistance * 0.78, 6);
+  });
+});
 
 const position = (matrix: Matrix4): Vector3 => new Vector3().setFromMatrixPosition(matrix);
 
