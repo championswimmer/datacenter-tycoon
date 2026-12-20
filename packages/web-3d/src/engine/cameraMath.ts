@@ -66,7 +66,14 @@ export function clampDistance(distance: number, bounds: SceneBounds): number {
  */
 export function resolveBounds(bounds: SceneBounds, aspect: number): SceneBounds {
   const framing = bounds.framing;
-  if (!framing || !(aspect > 0)) return bounds;
+  if (!(aspect > 0)) return bounds;
+  if (!framing) {
+    const fit = bounds.portraitFit;
+    if (!fit || aspect >= 1) return bounds;
+    const full = fit.halfWidth / (Math.tan((CAMERA_FOV_DEG * DEG) / 2) * aspect);
+    const defaultDistance = Math.max(bounds.defaultDistance, full * 0.7);
+    return { ...bounds, defaultDistance, maxDistance: Math.max(bounds.maxDistance, full * 1.1, defaultDistance) };
+  }
   const perHalfWidth = Math.tan((CAMERA_FOV_DEG * DEG) / 2) * aspect; // half-width at the target per unit distance
   const wide = framing.wideDefaultHalfWidth ?? framing.defaultHalfWidth;
   const halfWidth = framing.defaultHalfWidth + (wide - framing.defaultHalfWidth) * clamp((aspect - 1) / 0.4, 0, 1);

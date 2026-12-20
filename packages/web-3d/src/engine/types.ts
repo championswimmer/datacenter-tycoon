@@ -32,6 +32,13 @@ export interface SceneBounds {
    * (furthest zoom-out) world units either side of the target, and the camera target is clamped so that centre-line
    * footprint stays inside the rectangle (the view never wanders off the map).
    */
+  /**
+   * Portrait screens (aspect < 1): the horizontal field is the tight one, so a scene fitted to the *vertical* field shows
+   * only a slice of its width. `halfWidth` is the world half-extent (as seen on screen) that should be reachable: the
+   * default distance shows ~70 % of it, the furthest zoom-out all of it plus a margin. Ignored on landscape screens and
+   * for scenes that use `framing`.
+   */
+  portraitFit?: { halfWidth: number };
   framing?: {
     defaultHalfWidth: number;
     /** Default half-width for landscape screens (aspect ≥ 1.4; blended in from aspect 1), e.g. to keep a left HUD column clear. */
