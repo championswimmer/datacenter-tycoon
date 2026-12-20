@@ -3,7 +3,8 @@
  *
  * Rules:
  * - Pure. `prev` is only an optimisation hint: `projectRenderModel(s, prev)` is structurally equal to
- *   `projectRenderModel(s)` (tested), but keeps object identities of unchanged entities.
+ *   `projectRenderModel(s)` (tested), but keeps object identities of unchanged entities. Pass the model returned by
+ *   the previous projection of the same game; any other `prev` (stale, another game) still yields correct values.
  * - Every gameplay-derived number is read through `@datacenter-tycoon/game-logic` queries / canonical resolvers.
  *   There are no `datacenter.spec.*` capacity reads: infrastructure comes from the infrastructure/upgrade views.
  * - Memoisation granularity: the sim spreads a fresh `Datacenter` + `placements` array on every subtick but keeps
@@ -131,10 +132,68 @@ interface DatacenterMemo {
   /** Rack activity depends on less than the full key above; keep it so repair progress alone does not redo it. */
   activities: readonly RackActivityView[];
   racks: readonly RenderRack[];
+  /** Lazily built id index over `racks`; only needed when a rack of this datacenter is rebuilt. */
+  rackById?: Map<RackPlacementId, RenderRack>;
+}
+
+/** What a cached `RenderRack` was derived from besides its placement object. */
+interface RackCacheEntry {
+  rack: RenderRack;
+  datacenterId: DatacenterId;
+  positionsPerRow: number;
+  tick: number;
+  difficulty: Difficulty;
 }
 
 const datacenterMemos = new WeakMap<RenderDatacenter, DatacenterMemo>();
 const rackOverlayCache = new WeakMap<RenderRack, RackOverlayValues>();
+/** Sim placements are immutable and shared between subticks, so a placement object is a perfect cache key. */
+const rackCache = new WeakMap<RackPlacement, RackCacheEntry>();
+
+function rackByIdOf(memo: DatacenterMemo): Map<RackPlacementId, RenderRack> {
+  if (!memo.rackById) {
+    memo.rackById = new Map(memo.racks.map((rack) => [rack.id, rack]));
+  }
+  return memo.rackById;
+}
+
+function rackEquals(a: RenderRack, b: RenderRack): boolean {
+  return (
+    a.id === b.id &&
+    a.datacenterId === b.datacenterId &&
+    a.specId === b.specId &&
+    a.kind === b.kind &&
+    a.tier === b.tier &&
+    a.slot.row === b.slot.row &&
+    a.slot.position === b.slot.position &&
+    a.slot.index === b.slot.index &&
+    a.status === b.status &&
+    a.health === b.health &&
+    a.installedAtTick === b.installedAtTick &&
+    a.ageMonths === b.ageMonths &&
+    a.repairCompletionPercent === b.repairCompletionPercent &&
+    a.failureProbability === b.failureProbability &&
+    a.reservedPowerKw === b.reservedPowerKw &&
+    a.billedPowerKw === b.billedPowerKw &&
+    a.powerDrawKw === b.powerDrawKw &&
+    a.heatOutputBtuPerHr === b.heatOutputBtuPerHr &&
+    a.bandwidthGbps === b.bandwidthGbps
+  );
+}
+
+/** Activity views aligned to `placements` (the allocation normally keeps placement order; fall back to an id map). */
+export function alignActivities(
+  placements: readonly RackPlacement[],
+  activities: readonly RackActivityView[],
+): readonly RackActivityView[] {
+  let aligned = activities.length === placements.length;
+  for (let i = 0; aligned && i < placements.length; i += 1) {
+    if (activities[i]!.placementId !== placements[i]!.id) aligned = false;
+  }
+  if (aligned) return activities;
+  const byId = new Map(activities.map((activity) => [activity.placementId, activity]));
+  return placements.map((placement) => byId.get(placement.id)!);
+}
 
 function sameDemand(a: ContractRequirements, b: ContractRequirements): boolean {
   return a.vCpu === b.vCpu && a.ramGb === b.ramGb && a.storageTb === b.storageTb && a.gpuFlops === b.gpuFlops;
@@ -234,6 +293,8 @@ function toUpgradeTracks(view: DatacenterUpgradeView): Partial<Record<Datacenter
 interface DatacenterProjection {
   datacenter: RenderDatacenter;
   racks: readonly RenderRack[];
+  /** Racks of `prev` that no longer exist in this datacenter (removed, or moved to another datacenter). */
+  removedRacks: readonly RenderRack[];
 }
 
 interface ProjectionContext {
@@ -256,7 +317,10 @@ function projectDatacenter(context: ProjectionContext, datacenter: Datacenter): 
   const fabric = context.fabricByDatacenter.get(datacenter.id) ?? { connected: false, eligible: false };
 
   const previousDatacenter = prev?.datacenters.get(datacenter.id);
-  const previousMemo = previousDatacenter ? datacenterMemos.get(previousDatacenter) : undefined;
+  const previousRacksArray = prev?.racksByDatacenter.get(datacenter.id);
+  const memoCandidate = previousDatacenter ? datacenterMemos.get(previousDatacenter) : undefined;
+  // Only trust a memo that describes exactly the racks `prev` holds (guards against a stale or foreign `prev`).
+  const previousMemo = memoCandidate && memoCandidate.racks === previousRacksArray ? memoCandidate : undefined;
 
   if (
     previousDatacenter &&
@@ -275,7 +339,7 @@ function projectDatacenter(context: ProjectionContext, datacenter: Datacenter): 
     sameDemand(previousMemo.demand, demand) &&
     sameElements(previousMemo.placements, datacenter.placements)
   ) {
-    return { datacenter: previousDatacenter, racks: previousMemo.racks };
+    return { datacenter: previousDatacenter, racks: previousMemo.racks, removedRacks: [] };
   }
 
   const activities =
@@ -286,25 +350,65 @@ function projectDatacenter(context: ProjectionContext, datacenter: Datacenter): 
       ? previousMemo.activities
       : datacenterRackActivityView(datacenter, demand);
   const power: RackPowerSummary = summarizeRackActivity(activities);
-  const maintenance = summarizeDatacenterRackMaintenanceViewsFromState(state, datacenter.id);
 
-  const previousRacks = previousMemo?.racks;
-  const previousRackById = new Map<RackPlacementId, RenderRack>();
-  for (const rack of previousRacks ?? []) previousRackById.set(rack.id, rack);
-
-  const maintenanceById = new Map<RackPlacementId, DatacenterRackMaintenanceStatusView>();
-  for (const view of maintenance) maintenanceById.set(view.placementId, view);
-  const activityById = new Map<RackPlacementId, RackActivityView>();
-  for (const view of activities) activityById.set(view.placementId, view);
-
-  const sortedPlacements = [...datacenter.placements].sort(
-    (left, right) => left.row - right.row || left.position - right.position,
+  // Racks: reuse the cached object whenever the placement is the same sim object and nothing it depends on moved.
+  // Only racks that miss the cache (a repair progressed, a rack was added, the month rolled over, …) are rebuilt, and
+  // the maintenance views they need are computed lazily, once per datacenter.
+  const alignedActivities = alignActivities(datacenter.placements, activities);
+  const positionsPerRow = datacenter.spec.positionsPerRow;
+  let maintenanceById: Map<RackPlacementId, DatacenterRackMaintenanceStatusView> | undefined;
+  let previousById: Map<RackPlacementId, RenderRack> | undefined;
+  const racksInPlacementOrder: RenderRack[] = [];
+  for (let i = 0; i < datacenter.placements.length; i += 1) {
+    const placement = datacenter.placements[i]!;
+    const activity = alignedActivities[i]!;
+    const cached = rackCache.get(placement);
+    if (
+      cached &&
+      cached.datacenterId === datacenter.id &&
+      cached.positionsPerRow === positionsPerRow &&
+      cached.tick === state.tick &&
+      cached.difficulty === state.difficulty &&
+      cached.rack.status === activity.status &&
+      cached.rack.reservedPowerKw === activity.reservedPowerKw &&
+      cached.rack.billedPowerKw === activity.billedPowerKw
+    ) {
+      racksInPlacementOrder.push(cached.rack);
+      continue;
+    }
+    if (!maintenanceById) {
+      maintenanceById = new Map(
+        summarizeDatacenterRackMaintenanceViewsFromState(state, datacenter.id).map((view) => [view.placementId, view]),
+      );
+      previousById = previousMemo
+        ? rackByIdOf(previousMemo)
+        : new Map((previousRacksArray ?? []).map((rack) => [rack.id, rack]));
+    }
+    const built = buildRack(datacenter, placement, activity, maintenanceById.get(placement.id)!);
+    const before = previousById!.get(placement.id);
+    const rack = before && rackEquals(before, built) ? before : built;
+    rackCache.set(placement, {
+      rack,
+      datacenterId: datacenter.id,
+      positionsPerRow,
+      tick: state.tick,
+      difficulty: state.difficulty,
+    });
+    racksInPlacementOrder.push(rack);
+  }
+  const sortedRacks = racksInPlacementOrder.sort(
+    (left, right) => left.slot.row - right.slot.row || left.slot.position - right.slot.position,
   );
-  const racks: RenderRack[] = sortedPlacements.map((placement) => {
-    const built = buildRack(datacenter, placement, activityById.get(placement.id)!, maintenanceById.get(placement.id)!);
-    return reuseIfEqual(previousRackById.get(placement.id), built);
-  });
-  const stableRacks = previousRacks && sameElements(previousRacks, racks) ? previousRacks : racks;
+  const stableRacks =
+    previousRacksArray && sameElements(previousRacksArray, sortedRacks) ? previousRacksArray : sortedRacks;
+
+  // Racks that vanished (removed or moved away) relative to the previous model.
+  let removedRacks: readonly RenderRack[] = [];
+  if (previousRacksArray && stableRacks !== previousRacksArray) {
+    const currentIds = new Set<RackPlacementId>();
+    for (const rack of stableRacks) currentIds.add(rack.id);
+    removedRacks = previousRacksArray.filter((rack) => !currentIds.has(rack.id));
+  }
 
   const upgradeView = summarizeDatacenterUpgradeViewFromState(state, datacenter.id);
   const staffingView = selectDatacenterMaintenanceStaffingViewFromState(state, datacenter.id);
@@ -371,7 +475,7 @@ function projectDatacenter(context: ProjectionContext, datacenter: Datacenter): 
     activities,
     racks: stableRacks,
   });
-  return { datacenter: finalDatacenter, racks: stableRacks };
+  return { datacenter: finalDatacenter, racks: stableRacks, removedRacks };
 }
 
 function datacenterOverlay(datacenter: RenderDatacenter): DatacenterOverlayValues {
@@ -503,8 +607,8 @@ export function projectRenderModel(state: GameState, prev?: RenderModel): Render
   const buildings = stableMap(prev?.buildings, buildingEntries);
 
   // Flat rack + rack-overlay indexes, patched incrementally from `prev` when possible.
-  const racks = patchRackIndex(prev?.racks, prev, racksByDatacenter, (rack) => rack);
-  const rackOverlays = patchRackIndex(prev?.overlays.racks, prev, racksByDatacenter, rackOverlayValues);
+  const racks = patchRackIndex(prev?.racks, prev, racksByDatacenter, projections, (rack) => rack);
+  const rackOverlays = patchRackIndex(prev?.overlays.racks, prev, racksByDatacenter, projections, rackOverlayValues);
 
   // Regions.
   const datacenterIdsByRegion = new Map<RegionId, DatacenterId[]>();
@@ -568,6 +672,7 @@ function patchRackIndex<V>(
   previousIndex: ReadonlyMap<RackPlacementId, V> | undefined,
   prev: RenderModel | undefined,
   racksByDatacenter: ReadonlyMap<DatacenterId, readonly RenderRack[]>,
+  projections: readonly DatacenterProjection[],
   project: (rack: RenderRack) => V,
 ): ReadonlyMap<RackPlacementId, V> {
   if (!prev || !previousIndex) {
@@ -578,23 +683,32 @@ function patchRackIndex<V>(
     return fresh;
   }
 
-  const changed: DatacenterId[] = [];
-  for (const [dcId, racks] of racksByDatacenter) {
-    if (prev.racksByDatacenter.get(dcId) !== racks) changed.push(dcId);
+  // Removed datacenters take all of their previous racks with them.
+  const removedDatacenterRacks: RenderRack[] = [];
+  for (const [dcId, racks] of prev.racksByDatacenter) {
+    if (!racksByDatacenter.has(dcId)) removedDatacenterRacks.push(...racks);
   }
-  const removed: DatacenterId[] = [];
-  for (const dcId of prev.racksByDatacenter.keys()) {
-    if (!racksByDatacenter.has(dcId)) removed.push(dcId);
-  }
-  if (changed.length === 0 && removed.length === 0) return previousIndex;
 
-  const next = new Map(previousIndex);
-  // Delete first, then set, so a rack that moved between two changed datacenters ends up under its new owner.
-  for (const dcId of [...changed, ...removed]) {
-    for (const rack of prev.racksByDatacenter.get(dcId) ?? []) next.delete(rack.id);
+  let next: Map<RackPlacementId, V> | undefined;
+  const ensure = () => (next ??= new Map(previousIndex));
+  // Delete first, then set: a rack that moved between two datacenters must end up under its new owner, and the
+  // identity guard never deletes an entry that already belongs to a different (newer) rack object.
+  const erase = (rack: RenderRack) => {
+    if (previousIndex.get(rack.id) === project(rack)) ensure().delete(rack.id);
+  };
+  for (const rack of removedDatacenterRacks) erase(rack);
+  for (const projection of projections) {
+    for (const rack of projection.removedRacks) erase(rack);
   }
-  for (const dcId of changed) {
-    for (const rack of racksByDatacenter.get(dcId)!) next.set(rack.id, project(rack));
+  // A datacenter whose rack array is the one `prev` already holds cannot contribute changes. For the others, compare
+  // each rack with what the index holds (one Map lookup) instead of trusting any cache: this keeps the result correct
+  // even when `prev` is stale or from another game that happens to reuse ids.
+  for (const projection of projections) {
+    if (projection.racks === prev.racksByDatacenter.get(projection.datacenter.id)) continue;
+    for (const rack of projection.racks) {
+      const projected = project(rack);
+      if (previousIndex.get(rack.id) !== projected) ensure().set(rack.id, projected);
+    }
   }
-  return next;
+  return next ?? previousIndex;
 }
