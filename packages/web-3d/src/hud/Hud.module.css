@@ -15,6 +15,15 @@
   pointer-events: auto;
 }
 
+/* The top bar's alert strip is in flow (sunny.css `--alert-*`): only the bar and the strip itself take input, not the empty
+   band beside the strip, so the canvas stays clickable up to the bar. */
+.topPanel {
+  pointer-events: none;
+}
+.topPanel > * > * {
+  pointer-events: auto;
+}
+
 /*
  * Left column under the top bar: the scene nav (breadcrumb + projection) with the management buttons (datacenters,
  * contracts, finances, log, resources) stacked below it in normal flow. They used to be positioned independently
@@ -35,8 +44,6 @@
 /* Phone: the menu is one row along the bottom edge; bottom-anchored panels sit above it. */
 @media (max-width: 767px) {
   .hud { --hud-bottom-offset: calc(var(--touch-target-min, 44px) + 16px); }
-  /* The top bar's alert banner hangs below the bar on phones and would cover the scene nav. */
-  .navPanel { margin-top: 56px; }
   .menuPanel {
     position: absolute;
     margin-left: 0;

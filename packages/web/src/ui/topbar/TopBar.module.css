@@ -150,10 +150,14 @@
   min-width: 0;
 }
 
+/* The `--alert-*` placement tokens are only set by the 3D client (the toast becomes an in-flow strip under the bar there,
+   so it can never cover a panel); 2D keeps the floating toast. */
 .alertBadge {
-  position: absolute;
-  top: calc(100% + var(--space-2));
-  right: var(--space-6);
+  position: var(--alert-position, absolute);
+  top: var(--alert-top, calc(100% + var(--space-2)));
+  right: var(--alert-right, var(--space-6));
+  margin-inline: var(--alert-margin-inline, 0);
+  margin-block: var(--alert-margin-block, 0);
   inline-size: min(420px, calc(100vw - var(--space-12)));
   display: flex;
   align-items: flex-start;
@@ -333,7 +337,7 @@
   }
 
   .alertBadge {
-    right: max(var(--mobile-shell-gutter), var(--safe-area-right));
+    right: var(--alert-right, max(var(--mobile-shell-gutter), var(--safe-area-right)));
     inline-size: min(
       420px,
       calc(100vw - (2 * var(--mobile-shell-gutter)) - var(--safe-area-left) - var(--safe-area-right))
