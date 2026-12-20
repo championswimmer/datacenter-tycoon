@@ -138,7 +138,17 @@ describe("district camera focus", () => {
     const layout = withLots.scene.getLayout()!;
     const focus = withLots.scene.focus()!;
     const xs = layout.lots.flatMap((lot) => [lot.rect.minX, lot.rect.maxX]);
-    expect(focus.x).toBeCloseTo((Math.min(...xs) + Math.max(...xs)) / 2, 6);
+    const zs = layout.lots.flatMap((lot) => [lot.rect.minZ, lot.rect.maxZ]);
+    const spread = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...zs) - Math.min(...zs));
+    if (spread <= 110) {
+      expect(focus.x).toBeCloseTo((Math.min(...xs) + Math.max(...xs)) / 2, 6);
+    } else {
+      // spread-out campuses: starts on a lot's centre rather than the empty land between them
+      const onLot = layout.lots.some(
+        (lot) => focus.x >= lot.rect.minX && focus.x <= lot.rect.maxX && focus.z >= lot.rect.minZ && focus.z <= lot.rect.maxZ,
+      );
+      expect(onLot).toBe(true);
+    }
     withLots.scene.dispose();
 
     const empty = mounted(projectRenderModel(createTestGame()), regionId);
@@ -146,6 +156,17 @@ describe("district camera focus", () => {
     expect(empty.scene.focus()).toEqual({ x: empty.scene.getLayout()!.available.center.x, z: empty.scene.getLayout()!.available.center.z });
     expect(districtFocus(empty.scene.getLayout()!)).toEqual(empty.scene.focus());
     empty.scene.dispose();
+  });
+
+  it("starts on the lot nearest the middle when the campuses are too far apart for one view", () => {
+    const rect = (x: number, z: number) => ({ minX: x - 20, maxX: x + 20, minZ: z - 20, maxZ: z + 20 });
+    const layout = {
+      lots: [{ rect: rect(0, 0) }, { rect: rect(150, 10) }, { rect: rect(400, 0) }],
+      available: { center: { x: 0, z: 0 } },
+    } as unknown as Parameters<typeof districtFocus>[0];
+    expect(districtFocus(layout)).toEqual({ x: 150, z: 10 });
+    const near = { lots: [{ rect: rect(0, 0) }, { rect: rect(60, 0) }], available: { center: { x: 0, z: 0 } } } as unknown as Parameters<typeof districtFocus>[0];
+    expect(districtFocus(near)).toEqual({ x: 30, z: 0 });
   });
 
   it("has no focus before the first model update", () => {
