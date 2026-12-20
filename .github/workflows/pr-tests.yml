@@ -122,6 +122,52 @@ jobs:
           path: ${{ runner.temp }}/perf-budgets.json
           if-no-files-found: ignore
 
+  # Visual regression (#158): one screenshot per scene / hall overlay from a fixed game, compared with the baselines in
+  # packages/web-3d/e2e/visual/__screenshots__. Runs inside the official Playwright image so Chromium, fonts and
+  # software GL match the image the baselines were generated in (`npm run test:visual:docker -w @datacenter-tycoon/web-3d
+  # -- --update-snapshots`). Keep the image tag equal to the installed @playwright/test version (checked below).
+  web3d-visual:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    container:
+      image: mcr.microsoft.com/playwright:v1.66.1-jammy
+      options: --ipc=host
+    env:
+      HOME: /root
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Playwright image matches the installed version
+        run: |
+          installed="$(node -p "require('@playwright/test/package.json').version")"
+          if [ "$installed" != "1.66.1" ]; then
+            echo "::error::@playwright/test is $installed but the container image is v1.66.1-jammy; update the image tag here and regenerate the baselines"
+            exit 1
+          fi
+
+      - name: Build game-logic and the 3D client
+        run: |
+          npm run build:logic
+          npm run build:web3d
+
+      - name: Visual regression
+        working-directory: packages/web-3d
+        run: npx playwright test
+
+      - name: Upload diffs and report
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: web3d-visual-diffs
+          path: |
+            packages/web-3d/test-results
+            packages/web-3d/playwright-report
+          if-no-files-found: ignore
+
   go:
     runs-on: ubuntu-latest
 
