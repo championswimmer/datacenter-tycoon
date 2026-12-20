@@ -103,7 +103,7 @@ try {
   // Links between the clients.
   check(js2d.includes("3d/"), "2D build contains the Play in 3D link target (/3d/)");
   check(js2d.includes("Play in 3D"), "2D build contains the Play in 3D label");
-  check(js3d.includes("2D version") && js3d.includes("2D view"), "3D build contains the 2D links (start screen + settings)");
+  check(js3d.includes("2D version") && js3d.includes("Switch to 2D"), "3D build contains the 2D links (start screen + settings)");
 } finally {
   server.close();
 }
