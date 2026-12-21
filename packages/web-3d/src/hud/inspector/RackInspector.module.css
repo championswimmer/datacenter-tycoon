@@ -64,3 +64,8 @@
   cursor: pointer;
 }
 .danger { border-color: var(--neon-red, #ff5e5e); color: var(--neon-red, #ff5e5e); }
+
+/* Phone: a bottom sheet above the bottom-left cluster (selection list, gear, 2D chip), which it covers while a rack is open. */
+@media (max-width: 767px) {
+  .panel { z-index: 3; }
+}

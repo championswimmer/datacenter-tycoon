@@ -285,6 +285,17 @@
     align-items: flex-start;
   }
 
+  /* Touch targets: "Skip Tutorial" was a 17 px-high text link, the close button 32 px. */
+  .skipBtn {
+    min-height: var(--touch-target-min);
+    padding: 0 var(--space-3);
+  }
+
+  .closeBtn {
+    width: var(--touch-target-min);
+    height: var(--touch-target-min);
+  }
+
   .headerLeft {
     flex-direction: column;
     align-items: flex-start;

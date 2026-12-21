@@ -4,6 +4,7 @@ import { StoreProvider } from "@datacenter-tycoon/web/store/storeContext";
 import { StartScreen } from "@datacenter-tycoon/web/ui/start/StartScreen";
 import { view2dUrl } from "@datacenter-tycoon/web/platform/clientLinks";
 import { GameScreen } from "./GameScreen.js";
+import { useModalDialogOpen } from "./hud/useModalDialogOpen.js";
 import styles from "./App.module.css";
 
 /**
@@ -13,6 +14,8 @@ import styles from "./App.module.css";
 export default function App() {
   const app = useAppSession();
   const [dismissedNotice, setDismissedNotice] = useState<string | null>(null);
+  // The notice sits under the top bar; a dialog (tutorial, new datacenter…) must not have its close button covered by it.
+  const modalOpen = useModalDialogOpen();
 
   useEffect(() => {
     if (!app.statusMessage) {
@@ -60,7 +63,7 @@ export default function App() {
 
   return (
     <>
-      {app.statusMessage && app.statusMessage !== dismissedNotice && (
+      {app.statusMessage && app.statusMessage !== dismissedNotice && !modalOpen && (
         <div className={styles.statusBanner} role="status">
           <span>{app.statusMessage}</span>
           <button

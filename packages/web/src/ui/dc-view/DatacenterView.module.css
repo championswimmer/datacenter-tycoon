@@ -384,3 +384,11 @@
     gap: var(--space-1);
   }
 }
+
+/* 360 px phones: three tabs with the roomier padding overflowed the bar by 16 px (a pointless sideways scroll). */
+@media (max-width: 400px) {
+  .tab {
+    padding-left: var(--space-3);
+    padding-right: var(--space-3);
+  }
+}
