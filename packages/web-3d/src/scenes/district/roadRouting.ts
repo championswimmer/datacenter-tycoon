@@ -1,5 +1,5 @@
-/** Routing over the district's road lattice (#132): shortest road paths for power lines and fibre. Deterministic. */
-import { isRoad, tileCenterX, tileCenterZ, type District, type TileCell } from "./districtGenerator";
+/** Routing over the district's grid-line roads (#132, plan 057): shortest road paths for power lines and fibre. Deterministic. */
+import { isRoad, tileCenterX, tileCenterZ, type District, type DistrictLotSite, type TileCell } from "./districtGenerator";
 
 const STEPS: readonly (readonly [number, number])[] = [
   [0, 1],
@@ -38,21 +38,10 @@ export function findRoadPath(d: District, from: TileCell, to: TileCell): TileCel
   return path.reverse();
 }
 
-/** The road cell nearest to a world point (used for overflow lots south of the grid). */
-export function nearestRoadCell(d: District, x: number, z: number): TileCell {
-  let best: TileCell = { col: 0, row: 0 };
-  let bestDist = Infinity;
-  for (let row = 0; row < d.rows; row += 1) {
-    for (let col = 0; col < d.cols; col += 1) {
-      if (!isRoad(d, col, row)) continue;
-      const dist = Math.hypot(tileCenterX(d, col) - x, tileCenterZ(d, row) - z);
-      if (dist < bestDist) {
-        bestDist = dist;
-        best = { col, row };
-      }
-    }
-  }
-  return best;
+/** The road cell in front of (south of) a lot, in the lot column nearest to world x `x`. */
+export function lotRoadCell(d: District, lot: Pick<DistrictLotSite, "rect">, x: number): TileCell {
+  const col = Math.round(x / d.tile + d.origin.col);
+  return { col: Math.min(lot.rect.col + lot.rect.w - 1, Math.max(lot.rect.col, col)), row: lot.rect.row + lot.rect.h };
 }
 
 export function cellToWorld(d: District, cell: TileCell): { x: number; z: number } {

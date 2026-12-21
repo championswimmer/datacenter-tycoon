@@ -16,6 +16,7 @@ import {
   computeCameraPose,
   damp,
   distanceForZoom,
+  distanceToFitView,
   orthographicHalfExtents,
   panDeltaFromDirection,
   panDeltaFromPixels,
@@ -28,10 +29,15 @@ import {
   type CameraGoal,
   type Vec2,
 } from "./cameraMath.js";
-import type { Projection, SceneBounds } from "./types.js";
+import type { Projection, SceneBounds, ViewFit } from "./types.js";
 
 export const CAMERA_NEAR = 1;
 export const CAMERA_FAR = 4000;
+/**
+ * The orthographic camera is placed `distance` away along its view direction, and the district's whole-grid framing can
+ * need > 6 km of it on a narrow phone, so its far plane sits well beyond (orthographic depth is linear: no precision cost).
+ */
+export const CAMERA_FAR_ORTHOGRAPHIC = 16000;
 
 const PAN_LAMBDA = 14;
 const ZOOM_LAMBDA = 12;
@@ -61,7 +67,7 @@ export class CameraRig {
   private projection: Projection;
   /** The scene's bounds as declared. */
   private bounds: SceneBounds;
-  /** `bounds` with the viewport-dependent distances resolved (`bounds.framing`); what every clamp uses. */
+  /** `bounds` with the viewport-dependent distances resolved (`bounds.framing` / `bounds.fit`); what every clamp uses. */
   private effective: SceneBounds;
   private goal: CameraGoal;
   private current: { target: [number, number]; yawDeg: number; distance: number };
@@ -80,7 +86,7 @@ export class CameraRig {
     this.effective = bounds;
     this.projection = projection;
     this.perspective = new PerspectiveCamera(CAMERA_FOV_DEG, 1, CAMERA_NEAR, CAMERA_FAR);
-    this.orthographic = new OrthographicCamera(-1, 1, 1, -1, CAMERA_NEAR, CAMERA_FAR);
+    this.orthographic = new OrthographicCamera(-1, 1, 1, -1, CAMERA_NEAR, CAMERA_FAR_ORTHOGRAPHIC);
     // R3F must not resize/reproject these: the rig owns aspect and frustum.
     (this.perspective as PerspectiveCamera & { manual?: boolean }).manual = true;
     (this.orthographic as OrthographicCamera & { manual?: boolean }).manual = true;
@@ -126,6 +132,11 @@ export class CameraRig {
     return zoomForDistance(this.goal.distance, this.effective);
   }
 
+  /** The goal zoom is at the scene's furthest zoom-out (no further wheel / pinch zoom-out is possible). */
+  get atFurthestZoom(): boolean {
+    return this.goal.distance >= this.effective.maxDistance - 1e-6;
+  }
+
   get targetGoal(): Vec2 {
     return this.goal.target;
   }
@@ -147,7 +158,7 @@ export class CameraRig {
     const previousAspect = this.aspect;
     this.aspect = width / height;
     this.viewportHeight = height;
-    if (this.aspect !== previousAspect && this.bounds.framing) {
+    if (this.aspect !== previousAspect && (this.bounds.framing || this.bounds.fit)) {
       // The framing depends on the aspect: keep the player's relative zoom through a resize / rotation.
       const zoom = this.zoom;
       this.effective = resolveBounds(this.bounds, this.aspect);
@@ -180,6 +191,27 @@ export class CameraRig {
     this.goal.target = this.clampTo(this.goal.target, this.goal.distance);
     if (options.snap) this.snapToGoal();
     this.dirty = true;
+  }
+
+  /**
+   * Re-resolves the viewport-dependent distances after the scene changed its bounds in place (the district sizes them
+   * once its layout exists). Keeps the relative zoom, re-clamps the goal.
+   */
+  refreshBounds(): void {
+    const zoom = this.zoom;
+    this.effective = resolveBounds(this.bounds, this.aspect);
+    this.goal.distance = distanceForZoom(zoom, this.effective);
+    this.goal.target = this.clampTo(this.goal.target, this.goal.distance);
+    this.dirty = true;
+  }
+
+  /**
+   * Looks at ground point `target` (clamped) and, with `fit`, from the distance at which that much of the scene fits the
+   * screen (clamped to the scene's distance range). Without `fit` the zoom is kept.
+   */
+  frame(target: Vec2, fit?: ViewFit, options: { snap?: boolean } = {}): void {
+    if (fit) this.goal.distance = clampDistance(distanceToFitView(fit, this.aspect), this.effective);
+    this.setTarget(target, options);
   }
 
   /** Restores a persisted per-scene view (yaw index + zoom). Clamped to the current bounds. */

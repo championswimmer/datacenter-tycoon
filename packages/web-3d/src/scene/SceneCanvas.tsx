@@ -64,6 +64,7 @@ export default function SceneCanvas({ route, projection, bench = false, showFps 
   const [contextStatus, setContextStatus] = useState<ContextStatus>("ok");
   const rendererRef = useRef<WebGLRenderer | null>(null);
   const fadeRef = useRef<HTMLDivElement>(null);
+  const exitHintRef = useRef<HTMLDivElement>(null);
   const unsubscribeGuard = useRef<(() => void) | null>(null);
   const remounts = useRef<number[]>([]);
   // Every scene gets sensible castShadow/receiveShadow flags (look/shadows.ts) without knowing about the look epic.
@@ -91,6 +92,14 @@ export default function SceneCanvas({ route, projection, bench = false, showFps 
     if (!el) return;
     el.style.opacity = String(opacity);
     el.style.visibility = opacity > 0 ? "visible" : "hidden";
+  }, []);
+
+  // Zooming out past the furthest zoom in the hall leaves for the region: show a hint while the player is overshooting.
+  const onZoomOutProgress = useCallback((progress: number) => {
+    const el = exitHintRef.current;
+    if (!el) return;
+    el.style.opacity = String(Math.min(1, progress * 1.5));
+    el.style.visibility = progress > 0 ? "visible" : "hidden";
   }, []);
 
   const onEngine = useCallback(
@@ -158,6 +167,7 @@ export default function SceneCanvas({ route, projection, bench = false, showFps 
             factories={factories}
             orbitDegPerSec={bench ? BENCH_ORBIT_DEG_PER_SEC : undefined}
             onFade={onFade}
+            onZoomOutProgress={onZoomOutProgress}
             onEngine={onEngine}
             onError={(error) => console.warn("[web-3d] scene error", error)}
           />
@@ -170,6 +180,9 @@ export default function SceneCanvas({ route, projection, bench = false, showFps 
       <LabelsHost model={model} />
       <Audio3dHost model={model} />
       <div ref={fadeRef} className={styles.fade} aria-hidden="true" data-testid="scene-fade" />
+      <div ref={exitHintRef} className={styles.exitHint} aria-hidden="true" data-testid="zoom-out-hint">
+        Keep zooming out to leave the datacenter
+      </div>
       {assets && <LoadingOverlay assets={assets} />}
       {showFps && <output className={styles.fps}>{fps}</output>}
       {contextStatus === "recovering" && (

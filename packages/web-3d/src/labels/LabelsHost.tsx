@@ -9,6 +9,7 @@ import { sceneRouteKey } from "../engine/types.js";
 import { useLookSettings } from "../look/lookSettings.js";
 import { LabelLayer, type LabelSpec, type ScreenRect } from "./labelLayer.js";
 import { districtLabels, hallLabels } from "./labelSources.js";
+import { interactionStore } from "../interaction/interactionStore.js";
 import { getWorldUi } from "../scenes/world/worldUiStore.js";
 import { worldRegionLabelSpecs } from "../scenes/world/worldLabelSpecs.js";
 import type { WorldSceneModule } from "../scenes/world/worldScene.js";
@@ -96,12 +97,14 @@ export function LabelsHost({ model }: { model: RenderModel | undefined }) {
         const layout = module.id === "district" ? (module as unknown as DistrictSceneModule).getLayout() : null;
         const hallDc = module.id === "hall" ? (module as unknown as HallSceneModule).getDatacenter() : null;
         const worldUi = module.id === "world" ? getWorldUi() : null;
-        const data = [model, breachedRef.current, sceneRouteKey(route), layout, hallDc, worldUi, showBarsRef.current];
+        const hover = interactionStore.get().hover;
+        const hoveredLotId = layout && hover?.kind === "infrastructure" ? hover.lotId : null;
+        const data = [model, breachedRef.current, sceneRouteKey(route), layout, hallDc, worldUi, showBarsRef.current, hoveredLotId];
         if (data.some((value, i) => value !== lastData[i])) {
           lastData = data;
           const breached = new Set(breachedRef.current ? breachedRef.current.split(",") : []);
           let specs: LabelSpec[] = [];
-          if (layout) specs = districtLabels(layout, model, breached);
+          if (layout) specs = districtLabels(layout, model, breached, hoveredLotId);
           else if (worldUi) specs = worldRegionLabelSpecs(model, (id) => (module as unknown as WorldSceneModule).getRegionAnchor(id), worldUi, { showBars: showBarsRef.current });
           else if (hallDc) specs = hallLabels(hallDc, model.racksByDatacenter.get(hallDc.id) ?? [], breached.has(String(hallDc.id)));
           layer.setLabels(specs);

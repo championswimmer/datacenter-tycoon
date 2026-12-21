@@ -1,16 +1,21 @@
 /**
- * Deterministic district generator (#130). Pure: `generateDistrict(gameSeed, regionId)` always returns the same tile
- * grid. The result is cosmetic client-side data and is NEVER stored in `GameState`.
+ * Deterministic district generator (#130, plan 057). Pure: `generateDistrict(gameSeed, regionId, grid)` always returns the
+ * same tile grid for the same inputs. The result is client-side data and is NEVER stored in `GameState`.
  *
- * Layout (tile = `ROAD_TILE` = 8 m):
- *  - a campus zone for the player's datacenters in the middle: three bands (hyperscale / warehouse / garage slots, in a
- *    seed-dependent order) separated by roads, each slot fronting the road to its south;
- *  - a road lattice around it (ring roads, seed-dependent spacing), one water edge with a beach, a power plant, a fibre hub;
- *  - the remaining blocks are zoned (park / residential / commercial / industrial) and filled by a small
- *    wave-function-collapse step that picks houses, shops, offices, sheds, plazas and lawns with adjacency rules.
+ * The LAYOUT SKELETON is game logic: `grid` is the region's `Region.grid` (cols × rows of lots with kinds) and the roads
+ * run along its grid lines (`regionGridRoads`). This module only maps that skeleton onto the world and adds cosmetic
+ * dressing around it:
  *
- * World coordinates: x = (col - originCol) * tile, z = (row - originRow) * tile, origin = centre of the campus zone.
+ *  - every lot is one uniform block of `LOT_TILES` (16 × 10 tiles = 128 × 80 m, big enough for the largest datacenter
+ *    shell with every upgrade attachment); lots are separated by one road tile (`LOT_PITCH`), the perimeter included;
+ *  - a margin of `DISTRICT_MARGIN` tiles around the grid is the town: one water edge with a beach, and city blocks
+ *    (park / residential / commercial / industrial) filled by a small wave-function-collapse step, plus trees.
+ *    All of it derives from `hash(gameSeed, regionId)` and never overlaps a lot or a road.
+ *
+ * World coordinates (tile = `ROAD_TILE` = 8 m): x = (col - origin.col) * tile, z = (row - origin.row) * tile, origin = centre
+ * of the lot grid.
  */
+import { regionGridRoads, type RegionLotKind } from "@datacenter-tycoon/game-logic";
 import { ROAD_TILE } from "../../render/dimensions";
 import type { CityBuildingKind } from "../../render/cityBuildings";
 import { hash01 } from "../../render/random";
@@ -18,18 +23,15 @@ import { createRng, districtSeed, type Rng } from "./rng";
 
 export const DISTRICT_TILE = ROAD_TILE;
 
-export type LotClass = "garage" | "warehouse" | "hyperscale";
-export const LOT_CLASSES: readonly LotClass[] = ["garage", "warehouse", "hyperscale"];
-
 /**
- * Campus slot sizes in tiles (including room for the upgrade attachments around the shell at maximum upgrades; a test in
- * `lotModel.test.ts` checks the shell + max attachments fit).
+ * Size of every lot in tiles. Sized for the hyperscale shell plus its maximum upgrade attachments (a test in
+ * `lotModel.test.ts` checks every shell style fits); smaller shells sit centred with cosmetic yard dressing around them.
  */
-export const LOT_TILES: Readonly<Record<LotClass, { w: number; h: number }>> = {
-  garage: { w: 5, h: 6 },
-  warehouse: { w: 8, h: 6 },
-  hyperscale: { w: 16, h: 10 },
-};
+export const LOT_TILES = { w: 16, h: 10 } as const;
+/** Lot + one road tile: the distance between two grid lines. */
+export const LOT_PITCH = { w: LOT_TILES.w + 1, h: LOT_TILES.h + 1 } as const;
+/** Tiles of town around the lot grid on every side. */
+export const DISTRICT_MARGIN = 9;
 
 export interface TileRect {
   col: number;
@@ -38,18 +40,7 @@ export interface TileRect {
   h: number;
 }
 
-export type ZoneName =
-  | "edge"
-  | "road"
-  | "water"
-  | "beach"
-  | "campus"
-  | "park"
-  | "residential"
-  | "commercial"
-  | "industrial"
-  | "power"
-  | "fiber";
+export type ZoneName = "edge" | "road" | "water" | "beach" | "lot" | "park" | "residential" | "commercial" | "industrial";
 
 export type Side = "N" | "E" | "S" | "W";
 
@@ -58,22 +49,48 @@ export interface TileCell {
   row: number;
 }
 
+export interface WorldRect {
+  minX: number;
+  maxX: number;
+  minZ: number;
+  maxZ: number;
+}
+
+/** The part of `RenderRegionGrid` the generator needs (no occupancy: occupancy changes without regenerating the town). */
+export interface DistrictGridInput {
+  cols: number;
+  rows: number;
+  lots: readonly { id: string; col: number; row: number; kind: RegionLotKind }[];
+}
+
+/** One game-logic lot placed in the world. */
+export interface DistrictLotSite {
+  id: string;
+  /** Grid position in lots. */
+  col: number;
+  row: number;
+  kind: RegionLotKind;
+  /** Interior tiles (the road tiles around it are not included). */
+  rect: TileRect;
+  /** World rectangle of the interior. */
+  world: WorldRect;
+  center: { x: number; z: number };
+}
+
+/** A road along one grid line, in tile coordinates (`regionGridRoads` mapped onto the tile grid). */
+export interface DistrictRoadLine {
+  orientation: "horizontal" | "vertical";
+  /** Tile row (horizontal) or tile column (vertical) of the road. */
+  line: number;
+  /** Inclusive tile range along the road. */
+  from: number;
+  to: number;
+  perimeter: boolean;
+}
+
 export interface DistrictBlock {
   rect: TileRect;
   zone: ZoneName;
-}
-
-export interface CampusSlot {
-  /** Stable index within the district's slot list. */
-  index: number;
-  lotClass: LotClass;
-  rect: TileRect;
-  /** Which band (0 = northmost) the slot sits in. */
-  band: number;
-  /** Fill order within its class: lower = filled first (closest to the zone centre). */
-  rank: number;
-  /** Road cell in front of (south of) the slot's centre. */
-  frontage: TileCell;
 }
 
 export interface BuildingPlot {
@@ -88,23 +105,28 @@ export interface BuildingPlot {
 export interface District {
   gameSeed: number;
   regionId: string;
-  /** Hash of (gameSeed, regionId) that drove generation. */
+  /** Hash of (gameSeed, regionId) that drove the cosmetic generation. */
   seed: number;
+  /** Tile grid size (lot grid + margin). */
   cols: number;
   rows: number;
   tile: number;
-  /** Tile coordinates (fractional) of the world origin: the centre of the campus zone. */
+  /** Tile coordinates (fractional) of the world origin: the centre of the lot grid. */
   origin: { col: number; row: number };
+  /** Lot grid size. */
+  grid: { cols: number; rows: number };
+  /** Every lot of the region grid, row-major. */
+  lots: readonly DistrictLotSite[];
+  /** Roads on the grid lines. */
+  roadLines: readonly DistrictRoadLine[];
+  /** Tile rows / columns that are grid-line roads (sorted), for loops and routing. */
+  gridLines: { rows: readonly number[]; cols: readonly number[] };
   /** Row-major zone of every cell. */
   zones: readonly ZoneName[];
   /** `roads[row][col]`. */
   roads: readonly (readonly boolean[])[];
+  /** Cosmetic city blocks of the margin. */
   blocks: readonly DistrictBlock[];
-  campusZone: TileRect;
-  bands: readonly { lotClass: LotClass; rect: TileRect }[];
-  slots: readonly CampusSlot[];
-  powerPlant: { rect: TileRect; entry: TileCell };
-  fiberHub: { rect: TileRect; entry: TileCell };
   water: { side: Side };
   plots: readonly BuildingPlot[];
   /** Plaza / park-path cells (paved ground). */
@@ -138,13 +160,6 @@ export function tileCenterZ(d: Pick<District, "origin" | "tile">, row: number): 
   return (row + 0.5 - d.origin.row - 0.5) * d.tile;
 }
 
-export interface WorldRect {
-  minX: number;
-  maxX: number;
-  minZ: number;
-  maxZ: number;
-}
-
 /** World-space rectangle covered by a tile rectangle. */
 export function rectToWorld(d: Pick<District, "origin" | "tile">, rect: TileRect): WorldRect {
   const minX = (rect.col - d.origin.col - 0.5) * d.tile;
@@ -157,60 +172,15 @@ export function districtWorldRect(d: District): WorldRect {
   return rectToWorld(d, { col: 0, row: 0, w: d.cols, h: d.rows });
 }
 
-// ── generation ───────────────────────────────────────────────────────────────
-
-interface Segment {
-  kind: "gap" | "road";
-  start: number;
-  len: number;
-  /** For gaps in the campus zone: the band index (rows) or -1 (the zone's column gap). */
-  band?: number;
-  zone?: boolean;
+/** World bounds of the lot grid including its perimeter roads. */
+export function lotGridWorldRect(d: District): WorldRect {
+  const m = DISTRICT_MARGIN;
+  return rectToWorld(d, { col: m, row: m, w: d.grid.cols * LOT_PITCH.w + 1, h: d.grid.rows * LOT_PITCH.h + 1 });
 }
 
-/** Interior sizes of blocks going outward from the campus zone; the last one runs to the grid edge. */
-function ringGaps(rng: Rng, total: number): number[] {
-  const gaps: number[] = [];
-  let remaining = total;
-  let first = true;
-  while (remaining > 0) {
-    const g = first ? rng.int(6, 7) : rng.int(4, 7);
-    first = false;
-    if (remaining - g - 1 < 3) {
-      gaps.push(remaining);
-      break;
-    }
-    gaps.push(g);
-    remaining -= g + 1;
-  }
-  return gaps;
-}
-
-function buildAxis(before: readonly number[], zone: readonly { len: number; band: number }[], after: readonly number[]): Segment[] {
-  const segs: Segment[] = [];
-  let pos = 0;
-  const gap = (len: number, extra: Partial<Segment> = {}): void => {
-    segs.push({ kind: "gap", start: pos, len, ...extra });
-    pos += len;
-  };
-  const road = (): void => {
-    segs.push({ kind: "road", start: pos, len: 1 });
-    pos += 1;
-  };
-  // Every gap is followed by a road; the road after the innermost ring gap is the campus zone's boundary road.
-  [...before].reverse().forEach((g) => {
-    gap(g);
-    road();
-  });
-  zone.forEach((z) => {
-    gap(z.len, { zone: true, band: z.band });
-    road();
-  });
-  after.forEach((g, i) => {
-    gap(g);
-    if (i < after.length - 1) road();
-  });
-  return segs;
+/** Tile coordinates of a lot's interior. */
+export function lotTileRect(col: number, row: number): TileRect {
+  return { col: DISTRICT_MARGIN + col * LOT_PITCH.w + 1, row: DISTRICT_MARGIN + row * LOT_PITCH.h + 1, w: LOT_TILES.w, h: LOT_TILES.h };
 }
 
 // Wave-function-collapse tile set for building plots.
@@ -348,197 +318,135 @@ const rectCells = (rect: TileRect): TileCell[] => {
   return out;
 };
 
-const inRect = (rect: TileRect, col: number, row: number): boolean =>
-  col >= rect.col && row >= rect.row && col < rect.col + rect.w && row < rect.row + rect.h;
-
-function shuffled<T>(rng: Rng, items: readonly T[]): T[] {
-  const out = [...items];
-  for (let i = out.length - 1; i > 0; i -= 1) {
-    const j = rng.int(0, i);
-    [out[i], out[j]] = [out[j]!, out[i]!];
+/** Splits `total` tiles into chunks of 7–11 (the last one absorbs the remainder). */
+function chunks(rng: Rng, total: number): number[] {
+  const out: number[] = [];
+  let remaining = total;
+  while (remaining > 0) {
+    const g = rng.int(7, 11);
+    if (remaining - g < 5) {
+      out.push(remaining);
+      break;
+    }
+    out.push(g);
+    remaining -= g;
   }
   return out;
 }
 
-export function generateDistrict(gameSeed: number, regionId: string): District {
+export function generateDistrict(gameSeed: number, regionId: string, gridInput: DistrictGridInput): District {
   const seed = districtSeed(gameSeed, regionId);
   const rng = createRng(seed);
-
-  // 1. Campus zone: three bands in a seed-dependent order.
-  const zoneW = rng.pick([32, 34, 36]);
-  const bandClasses = shuffled(rng, LOT_CLASSES);
+  const M = DISTRICT_MARGIN;
+  const gridCols = Math.max(0, gridInput.cols);
+  const gridRows = Math.max(0, gridInput.rows);
+  const gridW = gridCols * LOT_PITCH.w + 1;
+  const gridH = gridRows * LOT_PITCH.h + 1;
+  const cols = gridW + 2 * M;
+  const rows = gridH + 2 * M;
+  const origin = { col: M + (gridW - 1) / 2, row: M + (gridH - 1) / 2 };
   const waterSide = rng.pick<Side>(["N", "E", "S", "W"]);
-  const plantSide = rng.pick<Side>((["N", "E", "S", "W"] as const).filter((s) => s !== waterSide));
-  const ring = { N: rng.int(7, 9), S: rng.int(7, 9), E: rng.int(8, 10), W: rng.int(8, 10) };
 
-  const rowSegs = buildAxis(
-    ringGaps(rng, ring.N),
-    bandClasses.map((c, band) => ({ len: LOT_TILES[c].h, band })),
-    ringGaps(rng, ring.S),
-  );
-  const colSegs = buildAxis(ringGaps(rng, ring.W), [{ len: zoneW, band: -1 }], ringGaps(rng, ring.E));
-  const rows = rowSegs.reduce((m, s) => Math.max(m, s.start + s.len), 0);
-  const cols = colSegs.reduce((m, s) => Math.max(m, s.start + s.len), 0);
+  // 1. Roads on the grid lines, straight from game logic's `regionGridRoads`.
+  const roads: boolean[][] = Array.from({ length: rows }, () => new Array<boolean>(cols).fill(false));
+  const roadLines: DistrictRoadLine[] = [];
+  const lineRows = new Set<number>();
+  const lineCols = new Set<number>();
+  for (const seg of regionGridRoads({ cols: gridCols, rows: gridRows })) {
+    if (seg.orientation === "horizontal") {
+      const row = M + seg.position * LOT_PITCH.h;
+      const from = M + seg.from * LOT_PITCH.w;
+      const to = M + seg.to * LOT_PITCH.w;
+      for (let c = from; c <= to; c += 1) roads[row]![c] = true;
+      lineRows.add(row);
+      roadLines.push({ orientation: "horizontal", line: row, from, to, perimeter: seg.perimeter });
+    } else {
+      const col = M + seg.position * LOT_PITCH.w;
+      const from = M + seg.from * LOT_PITCH.h;
+      const to = M + seg.to * LOT_PITCH.h;
+      for (let r = from; r <= to; r += 1) roads[r]![col] = true;
+      lineCols.add(col);
+      roadLines.push({ orientation: "vertical", line: col, from, to, perimeter: seg.perimeter });
+    }
+  }
 
-  const zoneCol = colSegs.find((s) => s.zone)!;
-  const bandSegs = rowSegs.filter((s) => s.zone);
-  const campusZone: TileRect = { col: zoneCol.start, row: bandSegs[0]!.start, w: zoneCol.len, h: bandSegs[bandSegs.length - 1]!.start + bandSegs[bandSegs.length - 1]!.len - bandSegs[0]!.start };
-  const origin = { col: campusZone.col + campusZone.w / 2 - 0.5, row: campusZone.row + campusZone.h / 2 - 0.5 };
-
-  // 2. Roads: every road segment is a full row / column of the lattice.
-  const roadRow = new Array<boolean>(rows).fill(false);
-  const roadCol = new Array<boolean>(cols).fill(false);
-  for (const s of rowSegs) if (s.kind === "road") roadRow[s.start] = true;
-  for (const s of colSegs) if (s.kind === "road") roadCol[s.start] = true;
-  const roads: boolean[][] = Array.from({ length: rows }, (_, r) => Array.from({ length: cols }, (_, c) => roadRow[r]! || roadCol[c]!));
-
-  // 3. Water edge with a beach; water cuts the roads.
+  // 2. Zones: roads, lot interiors, then the margin.
   const zones: ZoneName[] = new Array<ZoneName>(rows * cols).fill("edge");
   const at = (c: number, r: number): number => r * cols + c;
+  for (let r = 0; r < rows; r += 1) for (let c = 0; c < cols; c += 1) if (roads[r]![c]) zones[at(c, r)] = "road";
+  const base = { origin, tile: DISTRICT_TILE };
+  const lots: DistrictLotSite[] = gridInput.lots.map((lot) => {
+    const rect = lotTileRect(lot.col, lot.row);
+    for (let r = rect.row; r < rect.row + rect.h; r += 1) for (let c = rect.col; c < rect.col + rect.w; c += 1) zones[at(c, r)] = "lot";
+    const world = rectToWorld(base, rect);
+    return { id: lot.id, col: lot.col, row: lot.row, kind: lot.kind, rect, world, center: { x: (world.minX + world.maxX) / 2, z: (world.minZ + world.maxZ) / 2 } };
+  });
+
+  // 3. Water edge with a beach, inside the margin (the grid and its roads are never touched).
   const along = waterSide === "N" || waterSide === "S" ? cols : rows;
-  const ringOfWater = ring[waterSide];
   const baseDepth = rng.int(2, 3);
   for (let i = 0; i < along; i += 1) {
     const wobble = Math.floor(hash01(seed, i >> 1, 9) * 3) - 1;
-    const depth = Math.max(1, Math.min(baseDepth + wobble, ringOfWater - 3));
+    const depth = Math.max(1, Math.min(baseDepth + wobble, M - 3));
     for (let k = 0; k <= depth; k += 1) {
       const c = waterSide === "W" ? k : waterSide === "E" ? cols - 1 - k : i;
       const r = waterSide === "N" ? k : waterSide === "S" ? rows - 1 - k : i;
-      if (k < depth) {
-        zones[at(c, r)] = "water";
-        roads[r]![c] = false;
-      } else if (!roads[r]![c]) {
-        zones[at(c, r)] = "beach";
-      }
+      if (k < depth) zones[at(c, r)] = "water";
+      else if (zones[at(c, r)] === "edge") zones[at(c, r)] = "beach";
     }
   }
 
-  // 4. Blocks.
+  // 4. City blocks: the four margin bands cut into chunks.
   const blocks: DistrictBlock[] = [];
-  const rowGaps = rowSegs.filter((s) => s.kind === "gap");
-  const colGaps = colSegs.filter((s) => s.kind === "gap");
-  for (const rg of rowGaps) {
-    for (const cg of colGaps) {
-      const campus = cg.zone === true && rg.zone === true;
-      blocks.push({ rect: { col: cg.start, row: rg.start, w: cg.len, h: rg.len }, zone: campus ? "campus" : "residential" });
+  const addBand = (band: "N" | "S" | "W" | "E"): void => {
+    const horizontal = band === "N" || band === "S";
+    const total = horizontal ? cols : gridH;
+    let cursor = horizontal ? 0 : M;
+    for (const len of chunks(rng, total)) {
+      const rect: TileRect =
+        band === "N" ? { col: cursor, row: 0, w: len, h: M } :
+        band === "S" ? { col: cursor, row: M + gridH, w: len, h: M } :
+        band === "W" ? { col: 0, row: cursor, w: M, h: len } :
+        { col: M + gridW, row: cursor, w: M, h: len };
+      blocks.push({ rect, zone: "residential" });
+      cursor += len;
     }
-  }
-  for (const b of blocks) {
-    if (b.zone !== "campus") continue;
-    for (const cell of rectCells(b.rect)) zones[at(cell.col, cell.row)] = "campus";
-  }
+  };
+  (["N", "S", "W", "E"] as const).forEach(addBand);
 
-  const waterCount = (rect: TileRect): number => rectCells(rect).filter((c) => zones[at(c.col, c.row)] === "water" || zones[at(c.col, c.row)] === "beach").length;
-  const zoneCenter = { col: campusZone.col + campusZone.w / 2, row: campusZone.row + campusZone.h / 2 };
   const centreOf = (r: TileRect): { col: number; row: number } => ({ col: r.col + r.w / 2, row: r.row + r.h / 2 });
-  const sideOf = (r: TileRect): Side | null => {
-    if (r.row + r.h <= campusZone.row) return "N";
-    if (r.row >= campusZone.row + campusZone.h) return "S";
-    if (r.col + r.w <= campusZone.col) return "W";
-    if (r.col >= campusZone.col + campusZone.w) return "E";
-    return null;
+  const waterCount = (rect: TileRect): number => {
+    let n = 0;
+    for (let r = rect.row; r < rect.row + rect.h; r += 1) for (let c = rect.col; c < rect.col + rect.w; c += 1) if (zones[at(c, r)] === "water" || zones[at(c, r)] === "beach") n += 1;
+    return n;
   };
-  // Special sites front the road to their south, so they cannot sit in the last row of blocks.
-  const dry = blocks.filter((b) => b.zone !== "campus" && waterCount(b.rect) === 0 && b.rect.row + b.rect.h < rows);
-
-  // 5. Power plant and fibre hub, bottom-aligned so they front the road to their south.
-  const plantBlocks = dry
-    .filter((b) => b.rect.h >= 6 && b.rect.w >= 9 && (sideOf(b.rect) === plantSide || sideOf(b.rect) === null))
-    .sort((a, b) => b.rect.w * b.rect.h - a.rect.w * a.rect.h || a.rect.row - b.rect.row || a.rect.col - b.rect.col);
-  const plantBlock = plantBlocks[rng.int(0, Math.min(1, plantBlocks.length - 1))] ?? dry.slice().sort((a, b) => b.rect.w * b.rect.h - a.rect.w * a.rect.h)[0]!;
-  const plantW = Math.min(plantBlock.rect.w, rng.int(9, 11));
-  const plantH = Math.min(plantBlock.rect.h, 6);
-  const plantRect: TileRect = {
-    col: plantBlock.rect.col + rng.int(0, plantBlock.rect.w - plantW),
-    row: plantBlock.rect.row + plantBlock.rect.h - plantH,
-    w: plantW,
-    h: plantH,
-  };
-  const fiberBlocks = dry
-    .filter((b) => b !== plantBlock && b.rect.h >= 4 && b.rect.w >= 4)
-    .sort((a, b) => {
-      const da = Math.hypot(centreOf(a.rect).col - zoneCenter.col, centreOf(a.rect).row - zoneCenter.row);
-      const db = Math.hypot(centreOf(b.rect).col - zoneCenter.col, centreOf(b.rect).row - zoneCenter.row);
-      return da - db || a.rect.row - b.rect.row || a.rect.col - b.rect.col;
-    });
-  const fiberBlock = fiberBlocks[rng.int(0, Math.min(3, fiberBlocks.length - 1))]!;
-  const fiberRect: TileRect = {
-    col: fiberBlock.rect.col + rng.int(0, fiberBlock.rect.w - 3),
-    row: fiberBlock.rect.row + fiberBlock.rect.h - 3,
-    w: 3,
-    h: 3,
-  };
-  for (const cell of rectCells(plantRect)) zones[at(cell.col, cell.row)] = "power";
-  for (const cell of rectCells(fiberRect)) zones[at(cell.col, cell.row)] = "fiber";
-  plantBlock.zone = "power";
-  fiberBlock.zone = "fiber";
-
-  // 6. Zone the other blocks.
-  const plantCentre = centreOf(plantRect);
+  const station = lots.find((l) => l.kind === "power_station");
+  const stationCentre = station ? centreOf(station.rect) : null;
+  const gridCentre = { col: origin.col + 0.5, row: origin.row + 0.5 };
   for (const b of blocks) {
-    if (b.zone === "campus" || b.zone === "power" || b.zone === "fiber") continue;
-    const wc = waterCount(b.rect);
-    if (wc > b.rect.w * b.rect.h * 0.5) {
+    if (waterCount(b.rect) > b.rect.w * b.rect.h * 0.5) {
       b.zone = "park"; // mostly shore: a lakeside park
       continue;
     }
     const c = centreOf(b.rect);
-    const distCampus = Math.hypot(c.col - zoneCenter.col, c.row - zoneCenter.row);
-    const distPlant = Math.hypot(c.col - plantCentre.col, c.row - plantCentre.row);
+    const distStation = stationCentre ? Math.hypot(c.col - stationCentre.col, c.row - stationCentre.row) : Infinity;
     const roll = rng.next();
     if (roll < 0.16) b.zone = "park";
-    else if (distPlant < 16 && roll < 0.6) b.zone = "industrial";
-    else if (distCampus < 24 && roll < 0.75) b.zone = "commercial";
+    else if (distStation < 22 && roll < 0.65) b.zone = "industrial";
+    else if (Math.hypot(c.col - gridCentre.col, (c.row - gridCentre.row) * 1.6) < 60 && roll < 0.7) b.zone = "commercial";
     else b.zone = "residential";
   }
-  if (!blocks.some((b) => b.zone === "park")) {
-    const candidate = blocks
-      .filter((b) => b.zone === "residential" || b.zone === "commercial")
-      .sort((a, b) => Math.abs(b.rect.w * b.rect.h - 30) - Math.abs(a.rect.w * a.rect.h - 30) || a.rect.row - b.rect.row || a.rect.col - b.rect.col)
-      .pop();
+  if (!blocks.some((b) => b.zone === "park") && blocks.length > 0) {
+    const candidate = blocks.filter((b) => b.zone === "residential" || b.zone === "commercial").sort((a, b) => a.rect.row - b.rect.row || a.rect.col - b.rect.col).pop();
     if (candidate) candidate.zone = "park";
   }
   for (const b of blocks) {
-    if (b.zone === "campus" || b.zone === "power" || b.zone === "fiber") continue;
-    for (const cell of rectCells(b.rect)) {
-      const z = zones[at(cell.col, cell.row)];
-      if (z !== "water" && z !== "beach") zones[at(cell.col, cell.row)] = b.zone;
+    for (let r = b.rect.row; r < b.rect.row + b.rect.h; r += 1) {
+      for (let c = b.rect.col; c < b.rect.col + b.rect.w; c += 1) if (zones[at(c, r)] === "edge") zones[at(c, r)] = b.zone;
     }
   }
 
-  // 7. Campus bands and slots.
-  const bands = bandSegs.map((s, i) => ({ lotClass: bandClasses[i]!, rect: { col: campusZone.col, row: s.start, w: campusZone.w, h: s.len } }));
-  const slots: CampusSlot[] = [];
-  bands.forEach((band, bandIndex) => {
-    const size = LOT_TILES[band.lotClass];
-    const count = Math.floor(band.rect.w / size.w);
-    const offset = Math.floor((band.rect.w - count * size.w) / 2);
-    for (let j = 0; j < count; j += 1) {
-      const rect: TileRect = { col: band.rect.col + offset + j * size.w, row: band.rect.row, w: size.w, h: size.h };
-      slots.push({
-        index: slots.length,
-        lotClass: band.lotClass,
-        rect,
-        band: bandIndex,
-        rank: 0,
-        frontage: { col: rect.col + Math.floor(rect.w / 2), row: rect.row + rect.h },
-      });
-    }
-  });
-  for (const lotClass of LOT_CLASSES) {
-    slots
-      .filter((s) => s.lotClass === lotClass)
-      .sort((a, b) => {
-        const da = Math.hypot(centreOf(a.rect).col - zoneCenter.col, (centreOf(a.rect).row - zoneCenter.row) * 2);
-        const db = Math.hypot(centreOf(b.rect).col - zoneCenter.col, (centreOf(b.rect).row - zoneCenter.row) * 2);
-        return da - db || a.index - b.index;
-      })
-      .forEach((s, rank) => {
-        s.rank = rank;
-      });
-  }
-
-  // 8. Fill blocks: WFC for the city, trees, plazas.
+  // 5. Fill the blocks: WFC for the city, trees, plazas.
   const T = DISTRICT_TILE;
   const worldX = (c: number): number => (c - origin.col) * T;
   const worldZ = (r: number): number => (r - origin.row) * T;
@@ -558,25 +466,24 @@ export function generateDistrict(gameSeed: number, regionId: string): District {
   const KINDS: Record<number, CityBuildingKind> = { [HOUSE]: "house", [SHOP]: "shop", [OFFICE]: "office", [INDUSTRIAL]: "industrial" };
   for (const b of blocks) {
     const zone = b.zone;
-    if (zone === "campus" || zone === "power" || zone === "fiber") continue;
-    const blockedWater = (c: number, r: number): boolean => zones[at(c, r)] === "water" || zones[at(c, r)] === "beach" || inRect(plantRect, c, r) || inRect(fiberRect, c, r);
+    const blocked = (c: number, r: number): boolean => zones[at(c, r)] === "water" || zones[at(c, r)] === "beach";
     if (zone === "park") {
       for (const cell of rectCells(b.rect)) {
-        if (blockedWater(cell.col, cell.row)) continue;
+        if (blocked(cell.col, cell.row)) continue;
         const roll = hash01(seed, cell.col, cell.row, 31);
         const centre = Math.abs(cell.col - (b.rect.col + (b.rect.w - 1) / 2)) < 1 && Math.abs(cell.row - (b.rect.row + (b.rect.h - 1) / 2)) < 1;
         if (centre || roll < 0.12) plazas.push(cell);
-        else addTrees(cell.col, cell.row, roll < 0.7 ? 3 : 2, 40);
+        else addTrees(cell.col, cell.row, roll < 0.7 ? 2 : 1, 40);
       }
       continue;
     }
-    const tiles = collapseBlock(b.rect, blockedWater, nearRoad, zone as "residential" | "commercial" | "industrial", createRng(hash01(seed, b.rect.col, b.rect.row, 77) * 4294967296));
+    const tiles = collapseBlock(b.rect, blocked, nearRoad, zone as "residential" | "commercial" | "industrial", createRng(hash01(seed, b.rect.col, b.rect.row, 77) * 4294967296));
     for (let i = 0; i < tiles.length; i += 1) {
       const t = tiles[i]!;
       if (t < 0) continue;
       const col = b.rect.col + (i % b.rect.w);
       const row = b.rect.row + Math.floor(i / b.rect.w);
-      if (t === LAWN) addTrees(col, row, 1 + Math.floor(hash01(seed, col, row, 5) * 3), 50);
+      if (t === LAWN) addTrees(col, row, 1 + Math.floor(hash01(seed, col, row, 5) * 2), 50);
       else if (t === GARDEN) addTrees(col, row, 1, 60);
       else if (t === PLAZA) plazas.push({ col, row });
       else {
@@ -594,18 +501,18 @@ export function generateDistrict(gameSeed: number, regionId: string): District {
     }
   }
   // Forest along the dry grid edges (as in the cover art).
+  const plotCells = new Set(plots.map((p) => p.row * cols + p.col));
   for (let r = 0; r < rows; r += 1) {
     for (let c = 0; c < cols; c += 1) {
       const edgeDist = Math.min(c, r, cols - 1 - c, rows - 1 - r);
-      if (edgeDist > 1 || roads[r]![c]) continue;
+      if (edgeDist > 1) continue;
       const z = zones[at(c, r)];
-      if (z === "water" || z === "beach" || z === "campus" || z === "power" || z === "fiber") continue;
-      if (plots.some((p) => p.col === c && p.row === r)) continue;
-      addTrees(c, r, edgeDist === 0 ? 3 : 2, 90);
+      if (z === "water" || z === "beach" || z === "road" || z === "lot") continue;
+      if (plotCells.has(at(c, r))) continue;
+      addTrees(c, r, edgeDist === 0 ? 2 : 1, 90);
     }
   }
 
-  const frontEntry = (rect: TileRect): TileCell => ({ col: rect.col + Math.floor(rect.w / 2), row: rect.row + rect.h });
   const district: District = {
     gameSeed,
     regionId,
@@ -614,14 +521,13 @@ export function generateDistrict(gameSeed: number, regionId: string): District {
     rows,
     tile: T,
     origin,
+    grid: { cols: gridCols, rows: gridRows },
+    lots,
+    roadLines,
+    gridLines: { rows: [...lineRows].sort((a, b) => a - b), cols: [...lineCols].sort((a, b) => a - b) },
     zones,
     roads,
     blocks,
-    campusZone,
-    bands,
-    slots,
-    powerPlant: { rect: plantRect, entry: frontEntry(plantRect) },
-    fiberHub: { rect: fiberRect, entry: frontEntry(fiberRect) },
     water: { side: waterSide },
     plots,
     plazas,
@@ -639,19 +545,23 @@ function signatureOf(d: District): string {
   };
   mix(d.cols);
   mix(d.rows);
-  const codes: Record<string, number> = { edge: 0, road: 1, water: 2, beach: 3, campus: 4, park: 5, residential: 6, commercial: 7, industrial: 8, power: 9, fiber: 10 };
-  d.zones.forEach((z, i) => mix(codes[z]! * 31 + (d.roads[Math.floor(i / d.cols)]![i % d.cols] ? 7 : 0)));
+  const codes: Record<string, number> = { edge: 0, road: 1, water: 2, beach: 3, lot: 4, park: 5, residential: 6, commercial: 7, industrial: 8 };
+  d.zones.forEach((z) => mix(codes[z]!));
   for (const p of d.plots) {
     mix(p.col * 977 + p.row);
     mix(p.variant * 5 + p.quarterTurns);
     mix(p.kind.length);
   }
-  for (const s of d.slots) mix(s.rect.col * 131 + s.rect.row + s.index);
+  for (const lot of d.lots) {
+    mix(lot.col * 131 + lot.row);
+    mix(lot.kind.length);
+  }
   mix(d.trees.length);
   return (h >>> 0).toString(16).padStart(8, "0");
 }
 
 /** One-line description used in tests and debugging. */
 export function describeDistrict(d: District): string {
-  return `${d.regionId} ${d.cols}x${d.rows} water=${d.water.side} plant=${d.powerPlant.rect.col},${d.powerPlant.rect.row} bands=${d.bands.map((b) => b.lotClass[0]).join("")} plots=${d.plots.length} trees=${d.trees.length} sig=${d.signature}`;
+  const kinds = d.lots.filter((l) => l.kind !== "buildable").map((l) => `${l.kind[0]}${l.col},${l.row}`).join(" ");
+  return `${d.regionId} ${d.cols}x${d.rows} grid=${d.grid.cols}x${d.grid.rows} water=${d.water.side} infra=[${kinds}] plots=${d.plots.length} trees=${d.trees.length} sig=${d.signature}`;
 }

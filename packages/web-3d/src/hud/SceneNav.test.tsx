@@ -1,6 +1,6 @@
 import { createGameStore } from "@datacenter-tycoon/web/store/gameStore";
 import { StoreProvider } from "@datacenter-tycoon/web/store/storeContext";
-import { render, screen } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { createHallState, HALL_DC } from "../scenes/hall/hallTestFixture.js";
 import { SceneNav, sceneTitle } from "./SceneNav.js";
@@ -16,6 +16,21 @@ function renderNav(route: SceneRoute) {
   );
   return state;
 }
+
+describe("SceneNav projection toggle", () => {
+  it("is offered on the world map only", () => {
+    renderNav({ scene: "world" });
+    expect(screen.getByRole("button", { name: "Perspective" })).toBeTruthy();
+  });
+
+  it("does not exist in the region view or the datacenter hall (always orthographic)", () => {
+    renderNav({ scene: "district", regionId: "eu_west" });
+    expect(screen.queryByRole("button", { name: /perspective|orthographic/i })).toBeNull();
+    cleanup();
+    renderNav({ scene: "hall", datacenterId: HALL_DC });
+    expect(screen.queryByRole("button", { name: /perspective|orthographic/i })).toBeNull();
+  });
+});
 
 describe("SceneNav titles", () => {
   it("names the hall after the datacenter's display name, not its id", () => {

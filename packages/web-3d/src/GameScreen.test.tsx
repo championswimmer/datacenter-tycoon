@@ -97,13 +97,20 @@ describe("GameScreen", () => {
     expect(routeOf()).toEqual({ scene: "world" });
   });
 
-  it("the HUD offers a way back to the world and a projection toggle that reaches the canvas", async () => {
-    window.location.hash = "#/region/us_east";
+  it("the world map offers a projection toggle that reaches the canvas; the region view has none", async () => {
+    window.location.hash = "#/world";
     renderGame();
     await waitFor(() => expect(screen.getByTestId("scene-canvas")).toBeTruthy());
     expect(screen.getByTestId("scene-canvas").getAttribute("data-projection")).toBe("perspective");
     fireEvent.click(screen.getByRole("button", { name: "Perspective" }));
     expect(screen.getByTestId("scene-canvas").getAttribute("data-projection")).toBe("orthographic");
+  });
+
+  it("the HUD offers a way back to the world from the region view, without any projection toggle", async () => {
+    window.location.hash = "#/region/us_east";
+    renderGame();
+    await waitFor(() => expect(screen.getByTestId("scene-canvas")).toBeTruthy());
+    expect(screen.queryByRole("button", { name: /perspective|orthographic/i })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "← World" }));
     expect(window.location.hash).toBe("#/world");
   });

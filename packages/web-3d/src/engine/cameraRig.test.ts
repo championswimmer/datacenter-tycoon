@@ -1,7 +1,7 @@
 import { PerspectiveCamera, Vector3 } from "three";
 import { describe, expect, it } from "vitest";
 import { CAMERA_BASE_YAW_DEG, NORTH_UP_YAW_DEG, yawDegForSteps } from "./cameraMath.js";
-import { CameraRig } from "./cameraRig.js";
+import { CAMERA_FAR_ORTHOGRAPHIC, CameraRig } from "./cameraRig.js";
 import type { SceneBounds } from "./types.js";
 
 const bounds: SceneBounds = {
@@ -308,5 +308,56 @@ describe("CameraRig under prefers-reduced-motion (#160)", () => {
     rig.setReducedMotion(false);
     rig.rotateSteps(1);
     expect(rig.update(1 / 60)).toBe(true);
+  });
+});
+
+describe("content-fit scenes (the district)", () => {
+  const fitBounds: SceneBounds = {
+    minX: -600,
+    maxX: 600,
+    minZ: -300,
+    maxZ: 300,
+    minDistance: 30,
+    maxDistance: 380,
+    defaultDistance: 135,
+    fit: { halfWidth: 560, halfHeight: 400 },
+  };
+
+  it("derives its distances from the viewport, keeps the relative zoom through a resize, and sees the content on a narrow phone", () => {
+    const rig = new CameraRig(fitBounds, "orthographic");
+    rig.setViewport(1440, 900);
+    rig.setBounds(fitBounds, { reset: true, snap: true });
+    const desktop = rig.resolvedBounds.maxDistance;
+    expect(rig.distanceGoal).toBeCloseTo(desktop, 6);
+    rig.zoomBy(4);
+    rig.setViewport(390, 844);
+    expect(rig.resolvedBounds.maxDistance).toBeGreaterThan(desktop * 2);
+    expect(rig.zoom).toBeCloseTo(4, 6);
+    // The orthographic far plane reaches a phone's whole-content distance (the perspective world camera keeps the shorter one).
+    expect(rig.resolvedBounds.maxDistance * 1.5).toBeLessThan(CAMERA_FAR_ORTHOGRAPHIC);
+    expect(rig.orthographic.far).toBe(CAMERA_FAR_ORTHOGRAPHIC);
+    expect(rig.perspective.far).toBeLessThan(CAMERA_FAR_ORTHOGRAPHIC);
+  });
+
+  it("re-resolves after the scene changed its bounds in place, and frames a point at the distance that fits what the scene asked for", () => {
+    const live: SceneBounds = { ...fitBounds };
+    delete live.fit; // before the layout exists the scene only has its fallback distances
+    const rig = new CameraRig(live, "orthographic");
+    rig.setViewport(1440, 900);
+    rig.setBounds(live, { reset: true, snap: true });
+    expect(rig.resolvedBounds.maxDistance).toBe(380);
+    live.fit = fitBounds.fit!;
+    rig.refreshBounds();
+    expect(rig.resolvedBounds.maxDistance).toBeGreaterThan(1000);
+    rig.frame([100, -50], { halfWidth: 80, halfHeight: 60 }, { snap: true });
+    expect(rig.getState().target).toEqual([100, -50]);
+    const half = rig.getState().distance * Math.tan((30 * Math.PI) / 360);
+    expect(half).toBeCloseTo(60, 6); // height-limited on a landscape screen: the screen is exactly 60 tall
+    // A request wider than the scene allows is clamped to the furthest zoom-out; a zoom-less focus keeps the zoom.
+    rig.frame([0, 0], { halfWidth: 1e6, halfHeight: 1e6 }, { snap: true });
+    expect(rig.atFurthestZoom).toBe(true);
+    const keep = rig.distanceGoal;
+    rig.frame([10, 10], undefined, { snap: true });
+    expect(rig.distanceGoal).toBe(keep);
   });
 });

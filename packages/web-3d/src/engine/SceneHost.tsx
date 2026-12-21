@@ -17,6 +17,8 @@ export interface SceneHostProps {
   /** Benchmark mode: free-orbiting camera. */
   orbitDegPerSec?: number;
   onFade?: (opacity: number) => void;
+  /** 0..1 progress of a zoom-out past the furthest zoom towards leaving the scene (hint), 0 when idle. */
+  onZoomOutProgress?: (progress: number) => void;
   onEngine?: (engine: Engine | null) => void;
   onError?: (error: unknown) => void;
 }
@@ -35,6 +37,7 @@ export function SceneHost({
   model,
   orbitDegPerSec,
   onFade,
+  onZoomOutProgress,
   onEngine,
   onError,
 }: SceneHostProps) {
@@ -46,8 +49,8 @@ export function SceneHost({
   const engineRef = useRef<Engine | null>(null);
 
   // Latest callbacks/props without re-creating the engine.
-  const latest = useRef({ route, projection, model, onFade, onEngine, onError, size });
-  latest.current = { route, projection, model, onFade, onEngine, onError, size };
+  const latest = useRef({ route, projection, model, onFade, onZoomOutProgress, onEngine, onError, size });
+  latest.current = { route, projection, model, onFade, onZoomOutProgress, onEngine, onError, size };
 
   useEffect(() => {
     const engine = new Engine({
@@ -63,6 +66,7 @@ export function SceneHost({
         invalidate();
       },
       onFade: (opacity) => latest.current.onFade?.(opacity),
+      onZoomOutProgress: (progress) => latest.current.onZoomOutProgress?.(progress),
       onError: (error) => latest.current.onError?.(error),
     });
     engineRef.current = engine;

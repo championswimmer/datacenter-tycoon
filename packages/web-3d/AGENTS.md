@@ -52,8 +52,10 @@ management dialogs from `@datacenter-tycoon/web` through that package's `exports
   canonical infrastructure resolvers / query views. `npm run audit:query-boundary` scans `packages/web-3d/src`.
 - Import game logic as `@datacenter-tycoon/game-logic`, shared web modules as `@datacenter-tycoon/web/<subpath>` — never
   relative paths across packages.
-- Cosmetic procedural content (district layout, trees, traffic) derives from `hash(seed, …)` in the client and never
-  enters `GameState`.
+- The region **lot grid, roads and regional infrastructure** (power station, network switch, substation, cooling plant) and
+  which lot each datacenter occupies are game logic (`Region.grid`, `Datacenter.lotId`, `regionLotViews`, `regionGridRoads`,
+  plan 057): render them, never regenerate them. Only **cosmetic dressing** (trees, parks, houses, water, traffic, steam)
+  derives from `hash(seed, …)` in the client and never enters `GameState`.
 - **Thousands of racks must never become React nodes.** Scenes are imperative three.js in plain TypeScript
   (`SceneController` / `SceneSync`, `InstancedMesh`); React/R3F is a thin mount + HUD layer.
 - Render on demand (`<Canvas frameloop="demand">`); call `invalidate()` on state change, camera move or active animation.
@@ -115,7 +117,7 @@ packages/web-3d/src/
 │   ├── routes.ts, transition.ts                            # hash routes, dolly + fade (#96)
 │   └── SceneHost.tsx, LoadingOverlay.tsx                   # the thin React layer
 ├── scenes/world/          # world map scene (#123): `world.glb` land, region dioramas, pins, overlays, `worldUiStore`
-├── scenes/district/       # city district scene (#129): generator, campus lots, links, traffic + steam; HUD panel in hud/district/
+├── scenes/district/       # city district scene (#129, plan 057): grid-driven generator, lots, links, traffic + steam; HUD panel in hud/district/
 ├── scenes/hall/           # datacenter hall scene (#134): layout, floor, coolant pipes, racks, cutaway, staff, overlays
 ├── hud/                   # overlay HUD: pointer-events none container, `auto` panels (shared TopBar, dialogs, scene nav, HUD menu, `HudDialog` panels for the shared 2D pages, rack inspector, placement/move hosts, 3D tutorial steps, hall overlay switcher in `hud/hall/`)
 ├── interaction/           # picking (hallPicking.ts, scene `pick()`), interaction store (hover/selection/placement/move), highlight frames + ghost, routePick
@@ -151,6 +153,26 @@ packages/web-3d/src/
   restores it the canvas is remounted with a fresh renderer (no page reload; at most 3 per minute, then a Reload prompt).
 - **Camera**: ~30° FOV, 45° pitch, yaw = `baseYawDeg` + k·90° (index 0..3, base 45° = the classic diagonal for district and
   hall), damped; target and distance are clamped to per-scene `SceneBounds`; orthographic keeps the perspective framing.
+  **Projection**: the region view (district) and the datacenter hall are **always orthographic** (`projectionForScene`
+  in `engine/types.ts`): no toggle, setting or URL param, and a stored `perspective` preference never applies there. Only the
+  world map honours the persisted perspective / orthographic choice (HUD toggle + Display settings). **Zoom-out exit**: in
+  the hall, a deliberate overshoot past the furthest zoom (wheel, trackpad pinch or two-finger pinch; accumulated
+  threshold + hold + idle reset + post-navigation lockout, all in `engine/zoomOutExit.ts`) navigates to the hall's region
+  through the module's `parentRoute()` and the normal scene navigation; a hint pill shows while overshooting.
+  **Arrival framing:** when a scene opens, the engine asks the module's `focus(arrival)` (`SceneModule.focus`, `{ from }` = the
+  route that was showing) where to look and, with `fit`, how much to frame (`SceneFocus { x, z, fit? }`); it re-resolves the
+  viewport-dependent bounds first (`rig.refreshBounds()`: a scene may size its bounds in place once its layout exists) and then
+  `rig.frame(target, fit)`. The district uses it for the whole lot grid by default, and for the **lot of the datacenter you came
+  from** when `from` is a hall (zoom-out exit, the back button, any hall → region move; `from` is not part of the hash route, so
+  the hash stays `#/region/<id>`). `SceneBounds.fit` (screen half extents, `diagonalViewFit`) makes the resolved `defaultDistance`
+  AND `maxDistance` the distance at which that content fits the viewport (portrait phones included; the orthographic far plane is
+  16 km for that), and pan room shrinks with zoom (`clampTargetForFit`: nothing at the furthest zoom-out, the whole rectangle
+  once zoomed ~20 % in).
+  **Zoom settle:** for 700 ms after a scene swap (and throughout its dolly) zoom gestures are ignored, and a gesture still arriving
+  keeps being ignored until it pauses for 250 ms (`ZOOM_SETTLE_MS` / `ZOOM_QUIET_MS` in `engine.ts`): the tail of the wheel / trackpad
+  momentum that zoomed out of the hall must not carry on zooming the lot framing of the region it lands in. The district scene's
+  `overview` option (wired to "a rack move is in progress" in `defaultScenes.ts`) makes it ignore `arrival.from` and frame the whole
+  grid, because a move needs every destination in view.
   **The world map is north-up**: its bounds set `baseYawDeg: 0` + `yawLocked` (north at the top, west on the left, same 45°
   pitch), so Q/E, the touch twist and any persisted yaw are ignored there. Its `framing` derives the zoom-1 and max-zoom-out
   distances from the viewport aspect (all eight regions fit 1280×800 and 390×844) and `clampTargetForView` keeps the view's
@@ -229,14 +251,33 @@ When the EFFECTIVE cooling type (`RenderDatacenter.infrastructure.coolingType`) 
 
 ## District scene (`src/scenes/district`, #129)
 
-- `districtGenerator.ts` (pure, seeded by `hash(gameSeed, regionId)`, never in `GameState`), `districtLayout.ts` (`layoutDistrict`,
-  `pickDistrict`, `lotAtPoint`), `infrastructureLinks.ts` (canonical views → feeds / yards / fibre), `lotModel.ts` (lot sizing,
-  `attachmentParamsFor`), `terrain.ts` + `landmarks.ts`, `campus.ts`, `traffic.ts`, `steam.ts`, `districtScene.ts`.
-- World origin = centre of the campus zone; 1 tile = 8 m. Slot sizes are `LOT_TILES`; changing a shell or attachment size may
-  require changing them (a test fails when a shell + max attachments no longer fit).
-- Placement is stable: lots depend only on (builtAtTick, id) order and spec class; never reorder or re-seed the generator without
-  updating its inline snapshot on purpose.
-- Ambient life: `districtQuality` (`quality.ts`) is the setting hook (`"low"` disables traffic and steam).
+- **Pipeline** (plan 057): `RenderRegion.grid` (game-logic `regionLotViews`: cols, rows, lots with kind + `occupantDatacenterId`) and `RenderDatacenter.lotId` →
+  `districtGenerator.ts` (`generateDistrict(seed, regionId, grid)`, pure, cosmetic data never in `GameState`) → `districtLayout.ts` (`layoutDistrict`, `pickDistrict`) →
+  `terrain.ts` (static: ground, grid-line roads, town, infrastructure props) + `campus.ts` (datacenters, free lots, yards) + `infrastructureLinks.ts` (+ `roadRouting.ts`, `infraProps.ts`) → `districtScene.ts`.
+- **The skeleton is game logic.** Every lot of `Region.grid` is one uniform block of `LOT_TILES` (16 × 10 tiles = 128 × 80 m: the largest shell with all upgrade attachments; a test checks every style fits) with one road tile between lots
+  (`LOT_PITCH`); roads are drawn on every `regionGridRoads` line (perimeter included) with the `render/roads.ts` tile set. A datacenter stands on **its persisted `lotId`**, centred
+  (`lotOrigin`), with a cosmetic yard (`buildYards`: car park, trees, never inside `lotReservedRect`); free buildable lots are meadow + woodland, the default one (`defaultLotForNewDatacenter`
+  order, first of `freeLots`) also has the "BUILD HERE" sign; infrastructure lots render `render/infrastructureLots.ts` props (48 m square at the road side of the lot, merged into ONE mesh).
+  A datacenter whose `lotId` is not in the grid is not drawn (cannot happen with game-logic saves; never fall back to an invented slot).
+- **Cosmetic dressing** only fills the `DISTRICT_MARGIN` (9 tiles) town ring around the grid (water edge + beach, WFC houses/shops/offices, parks, trees) and the lawn of infrastructure lots; it never overlaps lots or roads.
+  `districtGenerator.test.ts` has an inline snapshot of every region: update it on purpose when the generator changes.
+- **Links** (`infrastructureLinks.ts`): `powerTrunks` power station → every substation (always drawn: the lots exist), `powerFeeds` nearest substation → each datacenter with `gridImportKw > 0`,
+  fibre members chain + first member → nearest network switch; all attach at the props' `anchors.feed` and route over the grid roads (`findRoadPath`). `traffic.ts` loops are the grid lines (one or two lots).
+- **Picking / building:** `pickDistrict` → `{datacenter | freeLot | infrastructure}`; `ScenePick` is `buildLot{regionId, lotId}` / `infrastructure{regionId, lotId, infrastructureKind}`.
+  `routePick` → `requestBuildDatacenter(regionId, lotId)` → `DistrictPanel` → `NewDatacenterModal lotId`. An infrastructure lot only shows its name (hover; on touch the tap keeps `hover`, see `InteractionController.onSelect`).
+- World origin = centre of the lot grid; 1 tile = 8 m. Placement is stable: it depends only on `lotId`.
+- Ambient life: `districtQuality` (`quality.ts`) is the setting hook (`"low"` disables traffic and steam and thins every group tagged `userData.thin` (town trees / buildings, free-lot woodland, yards) to `LOW_TIER_DENSITY`
+  of its instances; instance lists are pre-shuffled so a prefix is a uniform sample).
+- **Camera:** a region is ~1.2 km wide. `syncBounds` sets `bounds.fit = districtGridFit(layout)` (the lot grid + perimeter roads, padded for the HUD and
+  buildings), so the default view and the furthest zoom-out both show the whole grid at any screen size (a phone portrait sees ~0.3 px/m: lots are
+  ~40 px); the close-up limit is `minDistance` 30 (≈ 8 m of ground on screen). `districtFocus(layout, arrival)` is the grid centre + grid fit, or the
+  arrival lot's centre + a fit of that lot with its road ring when `arrival.from` is a hall of a datacenter in this layout. The ground skirt beyond the
+  town is 2.6 km so the phone's tall view never shows the sky.
+- **Yard** (`campus.ts buildYards`): a lot is far larger than a garage / warehouse, so each datacenter gets a plot (the ground it reserves for upgrades
+  + 8 m) with a low hedge on the sides that do not touch the lot edge, a car park in front (or beside, or none for a hyperscale campus that reserves
+  the whole lot) and a driveway ramping up the kerb to the road; trees fill the rest of the lot outside the plot. The default free lot's "BUILD HERE"
+  sign is drawn ×3 (`SIGN_SCALE`) so it reads from the whole-grid view.
+- **Phone tier budget:** the default view shows the whole grid, so the low tier draws every road tile and the whole town at once: low tier uses flat road tiles (`assembleRoadGrid({ detail: "low" })`; a tier change rebuilds the terrain on the next model update) and `LOW_TIER_DENSITY = 0.12`. `perf:budgets` district / 5k / low: ~345k of 400k triangles.
 
 ## The look (`src/look`, #148)
 
@@ -294,7 +335,7 @@ client needs another shared module.
 | Route | Scene | Module | What is in it |
 |---|---|---|---|
 | `#/world` | World map | `scenes/world/worldScene.ts` | Low-poly land from `public/models/world.glb`, one diorama per catalog region, pins and datacenter markers, data overlays (power cost, wages, tax, remaining pools), selection rings, region labels |
-| `#/region/<id>` | City district | `scenes/district/districtScene.ts` | Seeded city + campus lots per region, owned datacenters as shells with attachments, infrastructure links, traffic, steam |
+| `#/region/<id>` | City district | `scenes/district/districtScene.ts` | Region lot grid from game logic (roads on grid lines, infrastructure lots, datacenters on their lotId) in a seeded town, infrastructure links, traffic, steam |
 | `#/dc/<id>` | Datacenter hall | `scenes/hall/hallScene.ts` | Cut-away hall, racks as instanced meshes (SceneSync), staff, equipment, health/power/thermal/network overlays |
 
 All scenes are `SceneModule`s registered in `engine/scenes/defaultScenes.ts`. They read **only** the `RenderModel`
@@ -363,6 +404,7 @@ How the pieces fit:
 - **Taps on the world map** (`scenes/world/regionHit.ts`): after the exact hit-cylinder ray, a tap within 28 CSS px of a pin selects that region
   (`SceneModule.pick` gets the canvas size as a 4th argument). Label taps have one path only: `labels/labelHit.ts` `pickRegionLabel` (DOM based, run first by the interaction controller). Double-tap works on both because the pick key is the region id.
 - **The sim pauses while the tutorial is open** (`@datacenter-tycoon/web/store/pauseWhileOpen`, used by 2D `Shell` and 3D `Hud`) and the previous speed returns on close.
+- **New games start paused** (web `createFreshSession`); after the first rack the shared `StartTimelineNudge` appears in flow under the top bar (inside `topPanel`, so `--hud-top` includes it and nothing is covered) and ▶ pulses. e2e flows that expect time to pass after a fresh start must press ▶ (or the nudge's Start button) first.
 - **Touch audit** (`e2e/touch/mobile-audit.spec.ts`, 3D; `mobile-audit-2d.spec.ts`, 2D start screen + tutorial; helpers in `e2e/support/touch.ts`): at 390×844 and 360×640, with real
   touch input (raw `Input.dispatchTouchEvent` drags, `page.touchscreen.tap`), every screen is checked for (1) every control hit by `elementFromPoint` at its centre, (2) every scroll
   container (vertical and horizontal rows) swiped to its last pixel, (3) every control on screen and tappable at some scroll position, (4) no clipped page. Add new screens/dialogs to the
@@ -401,7 +443,7 @@ Example: a "water tower" for the district.
 3. **Test it** in `src/render/waterTower.test.ts` next to the builder: vertex budget, bounding box matches the requested size, deterministic for the same seed,
    `usesOnlyRegisteredMaterials` from `materials.ts` (`sizeOf` / `boxOf` / `fingerprint` live in `testUtils.ts`; copy a case from `props.test.ts`).
 4. **Export** it from `src/render/index.ts` and add it to `gallery.ts` (`buildGallery()` lays every builder out in labelled rows; its test checks the gallery renders).
-5. **Use it in a scene** (e.g. `scenes/district/landmarks.ts` or the campus builder): add the mesh to the scene's group, use `InstancedMesh` via `instancesFrom` if there will be many.
+5. **Use it in a scene** (e.g. `scenes/district/infraProps.ts` or the campus builder): add the mesh to the scene's group, use `InstancedMesh` via `instancesFrom` if there will be many.
    Meshes get shadow flags automatically; use `userData.look = { cast: false }` for things that should not cast (see "The look").
 6. **Mind the budgets.** Run `npm run perf:budgets -w @datacenter-tycoon/web-3d -- --fixtures=1000` and, if the look of a scene changed on purpose, regenerate the
    visual baselines in Docker and look at the diff images before committing them.

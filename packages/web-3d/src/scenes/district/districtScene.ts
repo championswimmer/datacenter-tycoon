@@ -1,23 +1,25 @@
 /**
  * The city district scene module (#129): a per-region campus view. Plain TypeScript behind the `SceneModule` contract.
  *
- *   terrain      generated once per (game seed, region)             (#130)
+ *   terrain      generated once per (game seed, region, lot grid)    (#130, plan 057)
  *   campuses     one baked shell + attachments per datacenter lot   (#131)
  *   links        power network + fibre conduits                      (#132)
  *   ambient      GPU traffic + cooling-tower steam                   (#133)
  *
- * Everything gameplay-derived comes from the `RenderModel` (effective infrastructure, fabric members). The district
- * layout itself is cosmetic and never stored in `GameState`.
+ * The lot grid, the roads, the infrastructure lots and which lot each datacenter stands on come from game logic (the
+ * `RenderModel`'s `RenderRegion.grid` and `RenderDatacenter.lotId`); everything else (town, trees, yards, traffic) is
+ * cosmetic and never stored in `GameState`.
  */
-import { Box3, Frustum, Group, Matrix4, Raycaster, Vector2, type Camera } from "three";
+import { Box3, Frustum, Group, Matrix4, Raycaster, Vector2, type Camera, type InstancedMesh } from "three";
 import { disposeObject3D } from "../../engine/disposal";
-import type { SceneModule } from "../../engine/sceneModule";
+import { diagonalViewFit } from "../../engine/cameraMath";
+import type { SceneArrival, SceneFocus, SceneModule } from "../../engine/sceneModule";
 import type { ScenePick } from "../../engine/scenePick";
-import type { SceneBounds, SceneRoute } from "../../engine/types";
+import type { SceneBounds, SceneRoute, ViewFit } from "../../engine/types";
 import type { RenderBuilding, RenderModel } from "../../model/types";
 import { AnimationClock } from "../../sync/animationClock";
-import { buildAvailableMarker, buildCampus, buildFreeSlots, buildOverflowGround } from "./campus";
-import { districtWorldRect, generateDistrict, type District } from "./districtGenerator";
+import { buildAvailableMarker, buildCampus, buildFreeLots, buildYards } from "./campus";
+import { DISTRICT_TILE, generateDistrict, type District, type DistrictGridInput, type WorldRect } from "./districtGenerator";
 import { districtQuality, type DistrictQuality } from "./quality";
 import { layoutDistrict, pickDistrict, type DatacenterLotInput, type DistrictLayout, type DistrictPick } from "./districtLayout";
 import { linksSignature, planInfrastructureLinks, powerNetworkPolylines, type LinkBuilding } from "./infrastructureLinks";
@@ -29,14 +31,19 @@ import { createTraffic, findRoadLoops, planTraffic, type Traffic } from "./traff
 export interface DistrictSceneOptions {
   /** Wall-clock source for the animation clock (tests). */
   now?: () => number;
+  /**
+   * While this returns `true` the district always opens on the whole lot grid, even when the player comes from a hall: a rack
+   * move across the map needs every destination in view (wired to "a move is in progress" by the default scene registry).
+   */
+  overview?: () => boolean;
 }
 
 export interface DistrictSceneModule extends SceneModule<RenderModel> {
   /** Current generated district / layout (after the first `update`). */
   getDistrict(): District | null;
   getLayout(): DistrictLayout | null;
-  /** The camera's starting point (see `districtFocus`), null until the layout exists. */
-  focus(): { x: number; z: number } | null;
+  /** The camera's starting framing (see `districtFocus`), null until the layout exists. */
+  focus(arrival?: SceneArrival): SceneFocus | null;
   /** Resolve a screen point (NDC) to what is there; the same path a click takes. */
   pickAt(ndcX: number, ndcY: number, camera: Camera): DistrictPick | null;
   /** Same as `SceneModule.pick`, non-optional: the datacenter campus / "build here" lot under a screen point. */
@@ -45,48 +52,43 @@ export interface DistrictSceneModule extends SceneModule<RenderModel> {
   getAmbient(): { traffic: Traffic | null; steam: Steam | null; running: boolean };
 }
 
-/**
- * Where the district camera starts: the middle of the player's datacenter lots, or the free "build here" lot when there
- * are none yet. (The district origin is usually empty land: before this, the first view showed no campus at all.)
- */
-export function districtFocus(layout: DistrictLayout): { x: number; z: number } {
-  if (layout.lots.length === 0) return { x: layout.available.center.x, z: layout.available.center.z };
-  let minX = Infinity;
-  let maxX = -Infinity;
-  let minZ = Infinity;
-  let maxZ = -Infinity;
-  for (const lot of layout.lots) {
-    minX = Math.min(minX, lot.rect.minX);
-    maxX = Math.max(maxX, lot.rect.maxX);
-    minZ = Math.min(minZ, lot.rect.minZ);
-    maxZ = Math.max(maxZ, lot.rect.maxZ);
-  }
-  const centre = { x: (minX + maxX) / 2, z: (minZ + maxZ) / 2 };
-  if (maxX - minX <= FOCUS_MAX_SPAN && maxZ - minZ <= FOCUS_MAX_SPAN) return centre;
-  // Campuses too far apart for one default view: the middle of them is empty land, so start on the lot nearest to it.
-  let best = layout.lots[0]!.rect;
-  let bestDistance = Infinity;
-  for (const lot of layout.lots) {
-    const x = (lot.rect.minX + lot.rect.maxX) / 2;
-    const z = (lot.rect.minZ + lot.rect.maxZ) / 2;
-    const distance = Math.hypot(x - centre.x, z - centre.z);
-    if (distance < bestDistance) {
-      bestDistance = distance;
-      best = lot.rect;
-    }
-  }
-  return { x: (best.minX + best.maxX) / 2, z: (best.minZ + best.maxZ) / 2 };
+/** Tallest thing the default framings leave room for above the ground (cooling towers, the hyperscale roof, trees). */
+const FRAME_HEIGHT = 40;
+/** Breathing room around what the district camera frames: the top bar and the bottom panels overlap the screen edges. */
+const FRAME_PADDING = { width: 1.06, height: 1.16 } as const;
+/** The lot framing shows the lot plus the road tiles around it. */
+const LOT_FRAME_ROAD = 2 * DISTRICT_TILE;
+
+function paddedFit(rect: WorldRect, extra: number): ViewFit {
+  const fit = diagonalViewFit(rect.maxX - rect.minX + extra, rect.maxZ - rect.minZ + extra, FRAME_HEIGHT);
+  return { halfWidth: fit.halfWidth * FRAME_PADDING.width, halfHeight: fit.halfHeight * FRAME_PADDING.height };
 }
 
-/** Widest spread of lots (world units) that the default district view still shows together. */
-const FOCUS_MAX_SPAN = 110;
+const centreOf = (rect: WorldRect): { x: number; z: number } => ({ x: (rect.minX + rect.maxX) / 2, z: (rect.minZ + rect.maxZ) / 2 });
+
+/** The whole lot grid (with its perimeter roads) fits the screen: the camera's furthest zoom-out and its default. */
+export function districtGridFit(layout: Pick<DistrictLayout, "lotGrid">): ViewFit {
+  return paddedFit(layout.lotGrid, 0);
+}
+
+/**
+ * Where the district camera starts: the middle of the whole lot grid, zoomed so all of it fits. Arriving from a datacenter's
+ * hall (zooming out of it, or the back button) it frames the lot that datacenter stands on instead, so the player lands
+ * where they were.
+ */
+export function districtFocus(layout: DistrictLayout, arrival?: SceneArrival): SceneFocus {
+  const from = arrival?.from;
+  const lot = from?.scene === "hall" ? layout.lotByDatacenter.get(from.datacenterId) : undefined;
+  if (lot) return { ...centreOf(lot.rect), fit: paddedFit(lot.rect, LOT_FRAME_ROAD) };
+  return { ...centreOf(layout.lotGrid), fit: districtGridFit(layout) };
+}
 
 const DEFAULT_BOUNDS: SceneBounds = {
   minX: -220,
   maxX: 220,
   minZ: -200,
   maxZ: 200,
-  minDistance: 25,
+  minDistance: 30,
   maxDistance: 380,
   defaultDistance: 135,
 };
@@ -100,12 +102,17 @@ export function boxOnScreen(camera: Camera, box: Box3, frustum = new Frustum(), 
   return frustum.intersectsBox(box);
 }
 
+/** What the static terrain depends on besides the seed: the lot grid's size and kinds (never its occupancy). */
+function gridKey(grid: DistrictGridInput): string {
+  return `${grid.cols}x${grid.rows}:${grid.lots.map((lot) => `${lot.kind[0]}${lot.kind.length}`).join("")}`;
+}
+
 const NEVER_TICKS = { get: () => 0, subscribe: () => () => undefined };
 
 function lotInput(model: RenderModel, id: string): DatacenterLotInput | null {
   const dc = model.datacenters.get(id as never);
   if (!dc) return null;
-  return { id: String(dc.id), specId: String(dc.specId), builtAtTick: dc.builtAtTick, grid: { rows: dc.grid.rows, positionsPerRow: dc.grid.positionsPerRow } };
+  return { id: String(dc.id), specId: String(dc.specId), builtAtTick: dc.builtAtTick, lotId: dc.lotId, grid: { rows: dc.grid.rows, positionsPerRow: dc.grid.positionsPerRow } };
 }
 
 export function createDistrictScene(options: DistrictSceneOptions = {}): DistrictSceneModule {
@@ -134,13 +141,16 @@ export function createDistrictScene(options: DistrictSceneOptions = {}): Distric
   ambient.name = "ambient";
   const campusRoot = new Group();
   campusRoot.name = "campuses";
+  const yardRoot = new Group();
+  yardRoot.name = "yards";
   const markerRoot = new Group();
   markerRoot.name = "lot-markers";
   const linkRoot = new Group();
   linkRoot.name = "links";
-  root.add(campusRoot, markerRoot, linkRoot, ambient);
+  root.add(campusRoot, yardRoot, markerRoot, linkRoot, ambient);
   const campuses = new Map<string, { building: RenderBuilding; key: string; group: Group; steam: SteamEmitter[] }>();
   let markerSig = "";
+  let yardSig = "";
   let linkSig = "";
   let unsubscribers: (() => void)[] = [];
 
@@ -153,6 +163,7 @@ export function createDistrictScene(options: DistrictSceneOptions = {}): Distric
     terrainGroup = null;
     clear(campusRoot);
     clear(markerRoot);
+    clear(yardRoot);
     clear(linkRoot);
     traffic?.dispose();
     steam?.dispose();
@@ -161,6 +172,7 @@ export function createDistrictScene(options: DistrictSceneOptions = {}): Distric
     steam = null;
     campuses.clear();
     markerSig = "";
+    yardSig = "";
     linkSig = "";
     steamSig = "";
     district = null;
@@ -168,20 +180,21 @@ export function createDistrictScene(options: DistrictSceneOptions = {}): Distric
     builtKey = "";
   };
 
-  const buildStatic = (model: RenderModel): void => {
+  const buildStatic = (model: RenderModel, grid: DistrictGridInput, key: string): void => {
     resetContent();
-    district = generateDistrict(model.seed, regionId!);
-    const terrain = buildTerrain(district);
+    district = generateDistrict(model.seed, regionId!, grid);
+    const terrain = buildTerrain(district, { lowDetail: districtQuality.get() === "low" });
     terrainGroup = terrain.group;
     terrainSteam = terrain.steam;
     applyTierShadows(districtQuality.get());
     root.add(terrainGroup);
+    applyTierDensity();
     const plan = planTraffic(district.seed, findRoadLoops(district));
     if (plan.length) {
       traffic = createTraffic(plan);
       ambient.add(traffic.group);
     }
-    builtKey = `${model.seed}:${regionId}`;
+    builtKey = key;
   };
 
   const syncCampuses = (model: RenderModel): void => {
@@ -191,7 +204,7 @@ export function createDistrictScene(options: DistrictSceneOptions = {}): Distric
       const building = model.buildings.get(lot.datacenterId as never);
       if (!building) continue;
       wanted.add(lot.datacenterId);
-      const key = `${lot.slotIndex}:${lot.origin.x.toFixed(2)}:${lot.origin.z.toFixed(2)}`;
+      const key = `${lot.lotId}:${lot.origin.x.toFixed(2)}:${lot.origin.z.toFixed(2)}`;
       const existing = campuses.get(lot.datacenterId);
       if (existing && existing.building === building && existing.key === key) continue;
       if (existing) disposeObject3D(existing.group);
@@ -208,13 +221,24 @@ export function createDistrictScene(options: DistrictSceneOptions = {}): Distric
 
   const syncMarkers = (): void => {
     if (!layout) return;
-    const sig = `${layout.overflowRoads.length}:${layout.extent.maxZ.toFixed(1)}:${layout.available.slotIndex}:${layout.available.center.x.toFixed(1)}:${layout.freeSlots.map((s) => s.slotIndex).join(",")}`;
+    const sig = layout.freeLots.map((l) => l.lotId).join(",");
     if (sig === markerSig) return;
     markerSig = sig;
     clear(markerRoot);
-    markerRoot.add(buildFreeSlots(layout.freeSlots.filter((s) => s.slotIndex !== layout!.available.slotIndex), district!.seed));
-    markerRoot.add(buildAvailableMarker(layout.available));
-    markerRoot.add(buildOverflowGround(layout.overflowRoads, layout.extent, districtWorldRect(district!).maxZ));
+    markerRoot.add(buildFreeLots(layout.freeLots.slice(1), district!.seed));
+    if (layout.available) markerRoot.add(buildAvailableMarker(layout.available));
+    applyTierDensity();
+  };
+
+  /** Cosmetic yards (car parks, trees) around the datacenters; rebuilt only when a lot's occupant or style changes. */
+  const syncYards = (): void => {
+    if (!layout || !district) return;
+    const sig = layout.lots.map((l) => `${l.lotId}:${l.style}`).join(",");
+    if (sig === yardSig) return;
+    yardSig = sig;
+    clear(yardRoot);
+    yardRoot.add(buildYards(layout.lots, district.seed));
+    applyTierDensity();
   };
 
   const syncLinks = (model: RenderModel): void => {
@@ -230,7 +254,7 @@ export function createDistrictScene(options: DistrictSceneOptions = {}): Distric
     if (sig === linkSig) return;
     linkSig = sig;
     clear(linkRoot);
-    linkRoot.add(buildPowerNetwork(powerNetworkPolylines(district, links.powerFeeds)));
+    linkRoot.add(buildPowerNetwork(powerNetworkPolylines(district, [...links.powerTrunks, ...links.powerFeeds])));
     linkRoot.add(buildFiberLinks(links.fiberLinks));
   };
 
@@ -258,6 +282,9 @@ export function createDistrictScene(options: DistrictSceneOptions = {}): Distric
     bounds.maxX = layout.extent.maxX + margin;
     bounds.minZ = layout.extent.minZ - margin;
     bounds.maxZ = layout.extent.maxZ + margin;
+    // The region is ~1.2 km wide: the default view and the furthest zoom-out frame the whole lot grid (the rig resolves the
+    // distances from the viewport), and the close-up limit leaves room to see one datacenter's detail.
+    bounds.fit = districtGridFit(layout);
   };
 
   const ambientActive = (camera: Camera | undefined): { traffic: boolean; steam: boolean } => {
@@ -279,8 +306,29 @@ export function createDistrictScene(options: DistrictSceneOptions = {}): Distric
     }
   };
 
+  /** Low tier: thin every group tagged `userData.thin` (town trees and buildings, free-lot woodland, yards) to its share. */
+  const applyTierDensity = (quality: DistrictQuality = districtQuality.get()): void => {
+    root.traverse((object) => {
+      const thin = object.userData.thin as number | undefined;
+      if (thin === undefined) return;
+      object.traverse((child) => {
+        const mesh = child as InstancedMesh;
+        if (!mesh.isInstancedMesh) return;
+        mesh.userData.fullCount ??= mesh.count;
+        const full = mesh.userData.fullCount as number;
+        mesh.count = quality === "low" ? Math.ceil(full * thin) : full;
+      });
+    });
+  };
+
   const applyQuality = (quality: DistrictQuality = districtQuality.get()): void => {
+    // Road tiles come in two detail levels: crossing the low-tier boundary rebuilds the terrain on the next model update.
+    if (builtKey && builtKey.endsWith(":low") !== (quality === "low")) {
+      builtKey = "";
+      ctx?.wake?.();
+    }
     applyTierShadows(quality);
+    applyTierDensity(quality);
     ctx?.invalidate();
   };
 
@@ -295,7 +343,8 @@ export function createDistrictScene(options: DistrictSceneOptions = {}): Distric
   const pick = (ndcX: number, ndcY: number, camera: Camera): ScenePick | null => {
     const hit = pickAt(ndcX, ndcY, camera);
     if (hit?.kind === "datacenter") return { kind: "datacenter", datacenterId: hit.datacenterId };
-    if (hit?.kind === "available" && regionId) return { kind: "buildLot", regionId };
+    if (hit?.kind === "freeLot" && regionId) return { kind: "buildLot", regionId, lotId: hit.lotId };
+    if (hit?.kind === "infrastructure" && regionId) return { kind: "infrastructure", regionId, lotId: hit.lotId, infrastructureKind: hit.infrastructureKind };
     return null;
   };
 
@@ -306,7 +355,7 @@ export function createDistrictScene(options: DistrictSceneOptions = {}): Distric
     pick,
     getDistrict: () => district,
     getLayout: () => layout,
-    focus: () => (layout ? districtFocus(layout) : null),
+    focus: (arrival) => (layout ? districtFocus(layout, options.overview?.() ? undefined : arrival) : null),
     pickAt,
     getAmbient: () => ({ traffic, steam, running: clock.running }),
     mount(context, route: SceneRoute) {
@@ -315,6 +364,7 @@ export function createDistrictScene(options: DistrictSceneOptions = {}): Distric
       if (regionId !== route.regionId) {
         resetContent();
         Object.assign(bounds, DEFAULT_BOUNDS);
+        delete bounds.fit;
       }
       regionId = route.regionId;
       active = true;
@@ -329,16 +379,20 @@ export function createDistrictScene(options: DistrictSceneOptions = {}): Distric
     },
     update(model) {
       if (!model || !regionId) return false;
-      if (`${model.seed}:${regionId}` !== builtKey) buildStatic(model);
       const region = model.regions.get(regionId as never);
+      if (!region) return false;
+      const grid: DistrictGridInput = region.grid;
+      const key = `${model.seed}:${regionId}:${gridKey(grid)}:${districtQuality.get() === "low" ? "low" : "full"}`;
+      if (key !== builtKey) buildStatic(model, grid, key);
       const inputs: DatacenterLotInput[] = [];
-      for (const id of region?.datacenterIds ?? []) {
+      for (const id of region.datacenterIds) {
         const input = lotInput(model, String(id));
         if (input) inputs.push(input);
       }
       layout = layoutDistrict(district!, inputs);
       syncCampuses(model);
       syncMarkers();
+      syncYards();
       syncLinks(model);
       syncSteam();
       syncBounds();

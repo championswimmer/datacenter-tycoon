@@ -12,15 +12,28 @@ export interface DistrictPanelProps {
 
 /**
  * Small panel for the district scene (#131): region name, datacenter count and a button that opens the existing
- * `NewDatacenterModal` for this region. Tapping the "BUILD HERE" lot in the scene opens the same dialog.
+ * `NewDatacenterModal` for this region. Tapping a free lot in the scene opens the same dialog with that lot selected.
  */
 export function DistrictPanel({ regionId }: DistrictPanelProps) {
   const region = useSelector((state) => selectRegionById(state, regionId as RegionId));
   const datacenterCount = useSelector((state) => selectAllDatacenters(state).filter((dc) => String(dc.regionId) === regionId).length);
   const [building, setBuilding] = useState(false);
+  /** The lot the player picked in the scene; `undefined` lets the dialog preselect the default lot. */
+  const [lotId, setLotId] = useState<string | undefined>(undefined);
 
-  useEffect(() => onBuildDatacenterRequest((id) => id === regionId && setBuilding(true)), [regionId]);
-  useEffect(() => setBuilding(false), [regionId]);
+  useEffect(
+    () =>
+      onBuildDatacenterRequest((id, lot) => {
+        if (id !== regionId) return;
+        setLotId(lot);
+        setBuilding(true);
+      }),
+    [regionId],
+  );
+  useEffect(() => {
+    setBuilding(false);
+    setLotId(undefined);
+  }, [regionId]);
 
   return (
     <>
@@ -29,11 +42,18 @@ export function DistrictPanel({ regionId }: DistrictPanelProps) {
         <p className={styles.meta}>
           {datacenterCount} {datacenterCount === 1 ? "datacenter" : "datacenters"} here
         </p>
-        <button type="button" className={styles.button} onClick={() => setBuilding(true)}>
+        <button
+          type="button"
+          className={styles.button}
+          onClick={() => {
+            setLotId(undefined);
+            setBuilding(true);
+          }}
+        >
           + Build datacenter here
         </button>
       </section>
-      {building && <NewDatacenterModal regionId={regionId as RegionId} onClose={() => setBuilding(false)} />}
+      {building && <NewDatacenterModal regionId={regionId as RegionId} {...(lotId ? { lotId } : {})} onClose={() => setBuilding(false)} />}
     </>
   );
 }

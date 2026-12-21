@@ -7,7 +7,7 @@ import type { Camera, Group } from "three";
 import type { AssetLoader } from "./assetLoader.js";
 import type { Emitter, ScreenSelectEvent } from "./inputEvents.js";
 import type { ScenePick } from "./scenePick.js";
-import type { SceneBounds, SceneId, SceneRoute } from "./types.js";
+import type { SceneBounds, SceneId, SceneRoute, ViewFit } from "./types.js";
 
 export interface SceneContext {
   readonly sceneId: SceneId;
@@ -25,6 +25,19 @@ export interface SceneContext {
   getCamera?(): Camera;
   /** Navigate to another scene (writes the hash route; the engine runs the transition). */
   navigate?(route: SceneRoute): void;
+}
+
+/** Where a scene wants the camera when it opens (world x/z), and optionally how much of it the view should frame. */
+export interface SceneFocus {
+  x: number;
+  z: number;
+  /** Screen-space extents to fit (`diagonalViewFit`): the engine zooms to the distance that frames them. Omitted: keep the zoom. */
+  fit?: ViewFit;
+}
+
+/** How the scene was reached: the route that was showing before (`null` for the first scene), e.g. the hall a district is entered from. */
+export interface SceneArrival {
+  from: SceneRoute | null;
 }
 
 export interface SceneModule<TModel = unknown> {
@@ -51,6 +64,11 @@ export interface SceneModule<TModel = unknown> {
    */
   frame?(dt: number): boolean | void;
   /**
+   * The scene one level up that zooming out past the furthest zoom leads to (the hall → its region), or `null` when
+   * there is none (yet). Only scenes that offer the zoom-out exit implement it.
+   */
+  parentRoute?(): SceneRoute | null;
+  /**
    * Resolves a screen point (NDC) to what is there (#141): ground-plane ray → grid cell → entity, no BVH. Used by the
    * interaction layer for hover, selection and placement. Must be O(1) in the number of racks. `viewport` is the canvas size in
    * CSS px for scenes that forgive taps in screen space (the world map's region pins and labels).
@@ -59,9 +77,11 @@ export interface SceneModule<TModel = unknown> {
   /**
    * Where the camera should look when the scene opens (world x/z), or `null` while that is not known yet (the layout is
    * built from the first model update). The engine polls it each frame after a scene swap until it answers, then moves the
-   * camera target there once, unless the player already moved the camera. Scenes centred on the origin omit it.
+   * camera there once (target, and the zoom when `fit` is given), unless the player already moved the camera. `arrival`
+   * says where the player came from, so a district can frame the lot of the datacenter they just left. Scenes centred on
+   * the origin omit it.
    */
-  focus?(): { x: number; z: number } | null;
+  focus?(arrival?: SceneArrival): SceneFocus | null;
   /** Called when the scene stops being active (root is detached by the controller). */
   unmount?(): void;
   /** Free GPU resources. The controller also runs `disposeObject3D(root)` afterwards as a safety net. */

@@ -16,6 +16,17 @@ export function districtSeed(gameSeed: number, regionId: string): number {
   return hash32(gameSeed | 0, hashString(regionId), 0xd157);
 }
 
+/** Deterministic shuffle (Fisher-Yates on a seeded stream). Used so that a prefix of an instance list is a uniform sample. */
+export function shuffledBy<T>(items: readonly T[], seed: number): T[] {
+  const rng = createRng(seed);
+  const out = [...items];
+  for (let i = out.length - 1; i > 0; i -= 1) {
+    const j = rng.int(0, i);
+    [out[i], out[j]] = [out[j]!, out[i]!];
+  }
+  return out;
+}
+
 export interface Rng {
   /** Float in [0, 1). */
   next(): number;

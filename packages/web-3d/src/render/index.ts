@@ -20,6 +20,7 @@ export * from "./shells";
 export * from "./attachments";
 export * from "./trees";
 export * from "./cityBuildings";
+export * from "./infrastructureLots";
 export * from "./vehicles";
 export * from "./workers";
 export * from "./gallery";

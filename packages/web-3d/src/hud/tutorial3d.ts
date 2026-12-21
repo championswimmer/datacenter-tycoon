@@ -20,7 +20,7 @@ export const TUTORIAL_3D_STEPS: readonly TutorialStep[] = [
     id: "camera",
     title: "Moving around",
     illustration: "racks",
-    body: `The game is a little isometric world you can look at from any side.\n\nMouse and keyboard\n${bullets(DESKTOP_CONTROLS)}\n\nTouch\n${bullets(TOUCH_CONTROLS)}\n\nThe bar at the top shows your cash, income and the date, and holds the speed controls (⏸ ▶ ▶▶ ▶▶▶). Use the buttons on the left to open Datacenters, Contracts, Finances and the event Log at any time.`,
+    body: `The game is a little isometric world you can look at from any side.\n\nMouse and keyboard\n${bullets(DESKTOP_CONTROLS)}\n\nTouch\n${bullets(TOUCH_CONTROLS)}\n\nThe bar at the top shows your cash, income and the date, and holds the speed controls (⏸ ▶ ▶▶ ▶▶▶). A new game starts paused, so look around and build at your own pace; press ▶ when you are ready for time to start. Use the buttons on the left to open Datacenters, Contracts, Finances and the event Log at any time.`,
   },
   {
     id: "world",
@@ -44,7 +44,7 @@ export const TUTORIAL_3D_STEPS: readonly TutorialStep[] = [
     id: "first-contract",
     title: "Accept your first contract",
     illustration: "contract",
-    body: `Racks only earn money when a contract uses their capacity.\n\n1. Open 📋 Contracts from the left-hand buttons.\n2. Pick an offer in the Market whose vCPU, RAM, storage and GPU needs fit your racks, and accept it.\n3. Let time run (▶). Each month the contract pays revenue; if you cannot keep up it is breached and you pay a penalty.\n\nNot enough capacity? Go back to the hall and install more racks first.`,
+    body: `Racks only earn money when a contract uses their capacity.\n\n1. Open 📋 Contracts from the left-hand buttons.\n2. Pick an offer in the Market whose vCPU, RAM, storage and GPU needs fit your racks, and accept it.\n3. Press ▶ to start the clock if the game is still paused (new games start paused). Each month the contract pays revenue; if you cannot keep up it is breached and you pay a penalty.\n\nNot enough capacity? Go back to the hall and install more racks first.`,
   },
   shared("racks"),
   shared("money"),
