@@ -152,6 +152,11 @@ export class Engine<TModel = unknown> {
     this.options.invalidate();
   }
 
+  /** Asks for one more rendered frame (DOM layers that follow `frameDone` use it after a setting changed). */
+  requestFrame(): void {
+    this.options.invalidate();
+  }
+
   resize(width: number, height: number): void {
     this.rig.setViewport(width, height);
     this.rig.apply();

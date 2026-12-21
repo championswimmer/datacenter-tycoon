@@ -1,11 +1,12 @@
 import { useEffect, useRef } from "react";
 import { useSelector } from "@datacenter-tycoon/web/store/storeContext";
 import { selectActiveContracts } from "@datacenter-tycoon/web/store/selectors";
-import { subscribeActiveEngine } from "../interaction/engineRegistry.js";
+import { getActiveEngine, subscribeActiveEngine } from "../interaction/engineRegistry.js";
 import type { RenderModel } from "../model/types.js";
 import type { DistrictSceneModule } from "../scenes/district/districtScene.js";
 import type { HallSceneModule } from "../scenes/hall/hallScene.js";
 import { sceneRouteKey } from "../engine/types.js";
+import { useLookSettings } from "../look/lookSettings.js";
 import { LabelLayer, type LabelSpec, type ScreenRect } from "./labelLayer.js";
 import { districtLabels, hallLabels } from "./labelSources.js";
 import { getWorldUi } from "../scenes/world/worldUiStore.js";
@@ -46,6 +47,13 @@ export function LabelsHost({ model }: { model: RenderModel | undefined }) {
   );
   const breachedRef = useRef(breachedKey);
   breachedRef.current = breachedKey;
+  const showBars = useLookSettings().regionBars;
+  const showBarsRef = useRef(showBars);
+  showBarsRef.current = showBars;
+  // The label set is rebuilt on the next rendered frame; the render loop is on-demand, so ask for one.
+  useEffect(() => {
+    getActiveEngine()?.requestFrame();
+  }, [showBars]);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -88,13 +96,13 @@ export function LabelsHost({ model }: { model: RenderModel | undefined }) {
         const layout = module.id === "district" ? (module as unknown as DistrictSceneModule).getLayout() : null;
         const hallDc = module.id === "hall" ? (module as unknown as HallSceneModule).getDatacenter() : null;
         const worldUi = module.id === "world" ? getWorldUi() : null;
-        const data = [model, breachedRef.current, sceneRouteKey(route), layout, hallDc, worldUi];
+        const data = [model, breachedRef.current, sceneRouteKey(route), layout, hallDc, worldUi, showBarsRef.current];
         if (data.some((value, i) => value !== lastData[i])) {
           lastData = data;
           const breached = new Set(breachedRef.current ? breachedRef.current.split(",") : []);
           let specs: LabelSpec[] = [];
           if (layout) specs = districtLabels(layout, model, breached);
-          else if (worldUi) specs = worldRegionLabelSpecs(model, (id) => (module as unknown as WorldSceneModule).getRegionAnchor(id), worldUi);
+          else if (worldUi) specs = worldRegionLabelSpecs(model, (id) => (module as unknown as WorldSceneModule).getRegionAnchor(id), worldUi, { showBars: showBarsRef.current });
           else if (hallDc) specs = hallLabels(hallDc, model.racksByDatacenter.get(hallDc.id) ?? [], breached.has(String(hallDc.id)));
           layer.setLabels(specs);
         }

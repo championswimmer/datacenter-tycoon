@@ -39,7 +39,7 @@ export function ContractHints() {
   }, [highlightedId, highlighted]);
 
   return (
-    <div className={styles.hints} data-testid="contract-hints">
+    <div className={styles.hints} data-testid="contract-hints" data-hud-occluder="">
       <button type="button" className={styles.chip} aria-expanded={open} onClick={() => setOpen((v) => !v)}>
         Contract hints {highlighted ? "●" : ""}
       </button>

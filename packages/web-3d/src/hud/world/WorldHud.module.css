@@ -218,6 +218,9 @@
   left: 50%;
   bottom: calc(max(8px, var(--safe-area-bottom, 0px)) + var(--hud-bottom-offset, 0px));
   transform: translateX(-50%);
+  /* An absolutely positioned box at left: 50% only gets half the width to wrap into: ask for the content width instead,
+     so the chips wrap only when the screen is really full (they used to stack two per row on a phone). */
+  width: max-content;
   max-width: calc(100vw - 16px);
 }
 
@@ -247,6 +250,28 @@
   color: var(--fg-0, #fff);
   font-size: var(--text-sm, 13px);
   box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.85), var(--shadow-panel, 0 4px 12px rgba(0, 0, 0, 0.4));
+}
+
+/* Region metric bars legend (#180): one compact strip under the chips. */
+.barsLegend {
+  min-width: 0;
+  max-width: min(420px, calc(100vw - 16px));
+  padding: 6px 10px;
+  gap: 2px;
+  font-size: 12px;
+}
+
+.barsLegendRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.barsRamp {
+  flex: 0 0 44px;
+  height: 8px;
+  border-radius: 4px;
+  box-shadow: 0 0 0 1px rgba(20, 48, 79, 0.35);
 }
 
 .legendTitle {
@@ -333,6 +358,14 @@
 
   .openHintTouch {
     display: inline;
+  }
+}
+
+/* Short phones (360×640): the legend keeps its one-line meaning and drops the tag key, so the overlay panel stays clear of
+   the contract hints chip above it. */
+@media (max-width: 767px) and (max-height: 700px) {
+  .barsLegend .legendNote {
+    display: none;
   }
 }
 

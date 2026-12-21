@@ -4,6 +4,7 @@ import { selectMarketContractViews, selectRegions } from "@datacenter-tycoon/web
 import { StoreProvider } from "@datacenter-tycoon/web/store/storeContext";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { getLookSettings, setLookSettingsForTests, LookSettingsStore } from "../../look/lookSettings.js";
 import { getWorldUi, resetWorldUi, setWorldUi } from "../../scenes/world/worldUiStore.js";
 import { WorldHud } from "./WorldHud.js";
 
@@ -45,6 +46,57 @@ describe("overlay switcher and legend (#126)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Tax" }));
     fireEvent.click(screen.getByRole("button", { name: "Map" }));
     expect(getWorldUi().overlay).toBe("none");
+  });
+});
+
+describe("region metric bars toggle and legend (#180)", () => {
+  const useStore = (regionBars?: boolean): LookSettingsStore => {
+    const data = new Map<string, string>();
+    if (regionBars !== undefined) data.set("dctycoon.web3d.look.v1", JSON.stringify({ regionBars }));
+    const storage = { getItem: (k: string) => data.get(k) ?? null, setItem: (k: string, v: string) => void data.set(k, v) };
+    const store = new LookSettingsStore(storage, { coarsePointer: false });
+    setLookSettingsForTests(store);
+    return store;
+  };
+  afterEach(() => setLookSettingsForTests(null));
+
+  it("has a pressed 'Region metric bars' switch that flips the persisted setting and shows / hides the legend", () => {
+    const store = useStore();
+    renderHud();
+    const toggle = screen.getByTestId("region-bars-toggle");
+    expect(toggle.getAttribute("aria-label")).toBe("Region metric bars");
+    expect(toggle.getAttribute("aria-pressed")).toBe("true"); // on by default on a desktop
+    const legend = screen.getByTestId("bars-legend");
+    expect(legend.textContent).toMatch(/Longer = higher/);
+    expect(legend.textContent).toMatch(/green = better/);
+    expect(legend.textContent).toMatch(/red = worse/);
+    expect(screen.getByTestId("bars-legend-key").textContent).toBe("P$ power cost · W$ wages · Tx tax · Pw power left · St staff left");
+
+    fireEvent.click(toggle);
+    expect(store.get().regionBars).toBe(false);
+    expect(toggle.getAttribute("aria-pressed")).toBe("false");
+    expect(screen.queryByTestId("bars-legend")).toBeNull();
+    fireEvent.click(toggle);
+    expect(store.get().regionBars).toBe(true);
+    expect(getLookSettings()).toBe(store);
+    expect(screen.getByTestId("bars-legend")).toBeTruthy();
+  });
+
+  it("starts off when the stored preference says so, next to the overlay legend when one is active", () => {
+    useStore(false);
+    renderHud();
+    expect(screen.getByTestId("region-bars-toggle").getAttribute("aria-pressed")).toBe("false");
+    expect(screen.queryByTestId("bars-legend")).toBeNull();
+    fireEvent.click(screen.getByTestId("region-bars-toggle"));
+    fireEvent.click(screen.getByRole("button", { name: "Tax" }));
+    expect(screen.getByTestId("overlay-legend")).toBeTruthy();
+    expect(screen.getByTestId("bars-legend")).toBeTruthy();
+  });
+
+  it("marks the switcher as a label occluder so region labels never slide under it", () => {
+    useStore();
+    renderHud();
+    expect(screen.getByTestId("overlay-switcher").hasAttribute("data-hud-occluder")).toBe(true);
   });
 });
 

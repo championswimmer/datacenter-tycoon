@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LookSettingsStore, setLookSettingsForTests, type LookSettings } from "../../look/lookSettings.js";
 import { SettingsMenu, SettingsPanel } from "./SettingsMenu.js";
 
-const settings: LookSettings = { quality: "auto", autoTier: "medium", dayNight: true };
+const settings: LookSettings = { quality: "auto", autoTier: "medium", dayNight: true, regionBars: true };
 
 describe("SettingsPanel", () => {
   const noop = () => undefined;

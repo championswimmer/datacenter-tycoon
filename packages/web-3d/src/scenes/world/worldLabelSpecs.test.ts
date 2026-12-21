@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { projectRenderModel } from "../../model/renderModel";
 import { buildDatacenter, createTestGame } from "../../testing/gameStates";
-import { overlayModeInfo } from "./overlayModes";
+import { OVERLAY_MODES, overlayModeInfo } from "./overlayModes";
 import { worldRegionLabelSpecs } from "./worldLabelSpecs";
 
 const anchor = (id: string) => (id === "nowhere" ? null : { x: 1, y: 2, z: 3 });
@@ -46,5 +46,42 @@ describe("world region labels (#125, #145)", () => {
 
   it("skips regions the scene has no site for", () => {
     expect(worldRegionLabelSpecs(model, () => null, base)).toHaveLength(0);
+  });
+});
+
+describe("world region metric bars (#180)", () => {
+  const state = buildDatacenter(createTestGame(), "dc-1", "garage", "me_central" as never);
+  const model = projectRenderModel(state);
+
+  it("adds no bars unless asked", () => {
+    expect(worldRegionLabelSpecs(model, anchor, base).every((s) => s.bars === undefined)).toBe(true);
+  });
+
+  it("emits one bar row per overlay metric for every region, from the same numbers as the overlays", () => {
+    const specs = worldRegionLabelSpecs(model, anchor, base, { showBars: true });
+    for (const spec of specs) {
+      expect(spec.bars!.map((b) => b.id)).toEqual(OVERLAY_MODES.map((m) => m.id));
+      expect(spec.bars!.every((b) => b.length > 0 && b.length <= 1 && b.title.length > 0 && b.short.length > 0)).toBe(true);
+    }
+    const dubai = specs.find((s) => s.id === "region:me_central")!;
+    const info = overlayModeInfo("taxRate")!;
+    expect(dubai.bars!.find((b) => b.id === "taxRate")!.title).toBe(`${info.label}: ${info.format(info.value(model.regions.get("me_central" as never)!))}`);
+  });
+
+  it("emphasises only the row of the active overlay, and none with the overlay off", () => {
+    const emphasised = (overlay: "none" | "powerCost" | "staffRemaining") =>
+      worldRegionLabelSpecs(model, anchor, { ...base, overlay }, { showBars: true })[0]!.bars!.filter((b) => b.emphasis).map((b) => b.id);
+    expect(emphasised("none")).toEqual([]);
+    expect(emphasised("powerCost")).toEqual(["powerCost"]);
+    expect(emphasised("staffRemaining")).toEqual(["staffRemaining"]);
+  });
+
+  it("follows live changes: building a datacenter uses power and staff, which shortens the remaining bars", () => {
+    const empty = projectRenderModel(createTestGame());
+    const bars = (m: typeof model, id: string) => worldRegionLabelSpecs(m, anchor, base, { showBars: true }).find((s) => s.id === id)!.bars!;
+    const before = bars(empty, "region:me_central").find((b) => b.id === "powerRemaining")!;
+    const after = bars(model, "region:me_central").find((b) => b.id === "powerRemaining")!;
+    expect(after.title).not.toBe(before.title);
+    expect(after.length).toBeLessThanOrEqual(before.length);
   });
 });

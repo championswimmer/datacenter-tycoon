@@ -23,12 +23,23 @@ export interface LookSettings {
   autoTier: QualityTier;
   /** Cosmetic day/night cycle (#152). */
   dayNight: boolean;
+  /** World map: metric bars under each region's name (#180). */
+  regionBars: boolean;
 }
 
 type StorageLike = Pick<Storage, "getItem" | "setItem">;
 
+/**
+ * Region metric bars default: on for desktops and tablets, off on phones. At 390 px the whole world is ~390 px wide, so
+ * eight 60 px tall labels cannot sit apart: with bars on, five of the eight lose their city name (the screenshot QA in plan
+ * 056). A phone player turns them on with the "Bars" chip, and they appear on the labels that have room as they zoom in.
+ */
+export function defaultRegionBars(hints: DeviceHints): boolean {
+  return !(hints.coarsePointer && hints.narrowViewport === true);
+}
+
 export function defaultLookSettings(hints: DeviceHints = readDeviceHints()): LookSettings {
-  return { quality: "auto", autoTier: initialTierFor(hints), dayNight: true };
+  return { quality: "auto", autoTier: initialTierFor(hints), dayNight: true, regionBars: defaultRegionBars(hints) };
 }
 
 /** Parses stored JSON defensively; unknown or malformed fields fall back to the defaults. */
@@ -44,6 +55,7 @@ export function parseLookSettings(raw: string | null | undefined, hints: DeviceH
       quality: isQualityPreference(parsed.quality) ? parsed.quality : defaults.quality,
       autoTier,
       dayNight: typeof parsed.dayNight === "boolean" ? parsed.dayNight : defaults.dayNight,
+      regionBars: typeof parsed.regionBars === "boolean" ? parsed.regionBars : defaults.regionBars,
     };
   } catch {
     return defaults;
@@ -97,7 +109,10 @@ export class LookSettingsStore {
     if (patch.quality !== undefined) this.override = undefined;
     const next = { ...this.persisted, ...patch };
     const changed =
-      next.quality !== this.persisted.quality || next.autoTier !== this.persisted.autoTier || next.dayNight !== this.persisted.dayNight;
+      next.quality !== this.persisted.quality ||
+      next.autoTier !== this.persisted.autoTier ||
+      next.dayNight !== this.persisted.dayNight ||
+      next.regionBars !== this.persisted.regionBars;
     if (changed) {
       this.persisted = next;
       try {
@@ -116,7 +131,7 @@ export class LookSettingsStore {
 
   private refresh(): void {
     const view = this.override ? { ...this.persisted, quality: this.override } : this.persisted;
-    if (view.quality === this.view.quality && view.autoTier === this.view.autoTier && view.dayNight === this.view.dayNight) return;
+    if (view.quality === this.view.quality && view.autoTier === this.view.autoTier && view.dayNight === this.view.dayNight && view.regionBars === this.view.regionBars) return;
     this.view = view;
     for (const listener of [...this.listeners]) listener(view);
   }
