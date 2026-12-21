@@ -21,3 +21,65 @@
 .label[data-kind="datacenter"] { font-weight: 600; letter-spacing: 0.02em; }
 .label[data-tone="warn"] { background: rgba(120, 78, 0, 0.88); }
 .label[data-tone="danger"] { background: rgba(140, 24, 24, 0.9); }
+
+/* Region metric bars (#179): a block of 4–6 px bars under the text. Sizes mirror BARS_BLOCK_* in labelLayer.ts:
+   72 px block + 2 × 8 px padding = 88 px wide; 8 px per row + 3 px of breathing room. */
+.label[data-bars="1"] {
+  border-radius: 12px;
+  padding: 2px 8px 3px;
+  text-align: center;
+  background: rgba(20, 48, 79, 0.9); /* --fg-0 navy: a little more opaque than the plain label so the bars read over land */
+}
+
+.label [data-part="bars"] {
+  width: 72px;
+  margin: 3px auto 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.label [data-part="bar"] {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  height: 8px;
+}
+
+.label [data-part="glyph"] {
+  flex: 0 0 15px;
+  text-align: left;
+  font-size: 8px;
+  line-height: 8px;
+  font-weight: 700;
+  letter-spacing: 0;
+  color: rgba(255, 255, 255, 0.78);
+  text-shadow: none;
+}
+
+.label [data-part="glyph"]::before {
+  content: attr(data-g);
+}
+
+.label [data-part="track"] {
+  flex: 1;
+  height: 5px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.2);
+  overflow: hidden;
+}
+
+.label [data-part="track"] > i {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+}
+
+/* The row of the active data overlay: a little thicker, with a bright glyph and a ring. */
+.label [data-part="bar"][data-active] [data-part="glyph"] {
+  color: #fff;
+}
+
+.label [data-part="bar"][data-active] [data-part="track"] {
+  height: 7px;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.9);
+}

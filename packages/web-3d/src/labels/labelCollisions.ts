@@ -7,6 +7,9 @@
  *   in place: the full text, then the compact text (e.g. the code without the city name);
  *   then one label height up (full, compact), then the compact text below its anchor, two up, two down.
  *   Staying next to the pin is preferred over keeping the long text.
+ * A label with a bar block (#179) tries, in this order: full text with bars → compact text with bars (both only at the
+ * `barsNudges`, so a tall label does not float far away from its pin) → compact text *without* bars at every nudge above
+ * → hidden. The bars are dropped before the label is.
  * A label that fits none of them is hidden; the lower-priority label always yields to the higher-priority one.
  */
 export interface LabelBox {
@@ -19,6 +22,8 @@ export interface LabelBox {
   height: number;
   /** Box width of the compact text; omit when the label has no shorter form. */
   compactWidth?: number;
+  /** Extra size of the bar block under the text; omit when the label has no bars. The box grows by `height`, and is at least `width` wide. */
+  bars?: { width: number; height: number };
   priority?: number;
 }
 
@@ -29,6 +34,11 @@ export interface ResolvedLabel {
   x: number;
   y: number;
   compact: boolean;
+  /** Whether the bar block is shown (always false for a label without bars). */
+  bars: boolean;
+  /** The box size the label was placed with (text and, when shown, bars). */
+  boxWidth: number;
+  boxHeight: number;
 }
 
 export interface ResolveOptions {
@@ -42,6 +52,8 @@ export interface ResolveOptions {
   fullNudges?: readonly number[];
   /** Nudges tried for the compact text (it may also drop below its anchor). Default `[0, 1, -1, 2, -2]`. */
   compactNudges?: readonly number[];
+  /** Nudges (in label heights, positive = up) at which the bar variants are tried. Default `[0, 1]`. */
+  barsNudges?: readonly number[];
 }
 
 interface Rect {
@@ -60,30 +72,50 @@ export function resolveLabelOverlaps(boxes: readonly LabelBox[], options: Resolv
   const gap = options.gap ?? 3;
   const fullNudges = options.fullNudges ?? [0, 1];
   const compactNudges = options.compactNudges ?? [0, 1, -1, 2, -2];
+  const barsNudges = options.barsNudges ?? [0, 1];
   const order = boxes.map((box, index) => index).sort((a, b) => (boxes[b]!.priority ?? 0) - (boxes[a]!.priority ?? 0) || a - b);
   const placed: Rect[] = [];
-  const result: ResolvedLabel[] = boxes.map((box) => ({ id: box.id, visible: false, x: box.x, y: box.y, compact: false }));
+  const result: ResolvedLabel[] = boxes.map((box) => ({ id: box.id, visible: false, x: box.x, y: box.y, compact: false, bars: false, boxWidth: box.width, boxHeight: box.height }));
 
   for (const index of order) {
     const box = boxes[index]!;
     const hasCompact = box.compactWidth !== undefined && box.compactWidth < box.width;
     // Staying next to the pin beats keeping the long text: at every nudge distance try the full text, then the compact one.
-    const candidates: { width: number; compact: boolean; nudge: number; rank: number }[] = [];
-    fullNudges.forEach((nudge, rank) => candidates.push({ width: box.width, compact: false, nudge, rank }));
-    if (hasCompact) compactNudges.forEach((nudge, rank) => candidates.push({ width: box.compactWidth!, compact: true, nudge, rank }));
-    candidates.sort((a, b) => a.rank - b.rank || Number(a.compact) - Number(b.compact));
+    const candidates: { width: number; height: number; compact: boolean; bars: boolean; nudge: number; rank: number }[] = [];
+    const add = (compact: boolean, withBars: boolean, nudges: readonly number[]): void => {
+      const text = compact ? box.compactWidth! : box.width;
+      const width = withBars ? Math.max(text, box.bars!.width) : text;
+      const height = withBars ? box.height + box.bars!.height : box.height;
+      nudges.forEach((nudge, rank) => candidates.push({ width, height, compact, bars: withBars, nudge, rank }));
+    };
+    if (box.bars) {
+      // Bar variants first (rank-major, full before compact), then the label without its bars.
+      add(false, true, fullNudges.filter((n) => barsNudges.includes(n)));
+      if (hasCompact) add(true, true, compactNudges.filter((n) => barsNudges.includes(n)));
+      const barsFirst = candidates.length;
+      if (hasCompact) add(true, false, compactNudges);
+      else add(false, false, fullNudges);
+      const withBars = candidates.slice(0, barsFirst).sort((a, b) => a.rank - b.rank || Number(a.compact) - Number(b.compact));
+      const without = candidates.slice(barsFirst).sort((a, b) => a.rank - b.rank);
+      candidates.length = 0;
+      candidates.push(...withBars, ...without);
+    } else {
+      add(false, false, fullNudges);
+      if (hasCompact) add(true, false, compactNudges);
+      candidates.sort((a, b) => a.rank - b.rank || Number(a.compact) - Number(b.compact));
+    }
     for (const candidate of candidates) {
       // Keep the box inside the viewport horizontally: shift it, never let it hang off the edge.
       const half = candidate.width / 2;
       const minCentre = margin + half;
       const maxCentre = options.width - margin - half;
       const x = minCentre > maxCentre ? options.width / 2 : Math.min(Math.max(box.x, minCentre), maxCentre);
-      const y = box.y - candidate.nudge * (box.height + gap);
-      if (y - box.height < margin || y > options.height - margin) continue; // outside the viewport
-      const rect: Rect = { left: x - half - gap / 2, right: x + half + gap / 2, top: y - box.height - gap / 2, bottom: y + gap / 2 };
+      const y = box.y - candidate.nudge * (candidate.height + gap);
+      if (y - candidate.height < margin || y > options.height - margin) continue; // outside the viewport
+      const rect: Rect = { left: x - half - gap / 2, right: x + half + gap / 2, top: y - candidate.height - gap / 2, bottom: y + gap / 2 };
       if (placed.some((other) => overlaps(rect, other))) continue;
       placed.push(rect);
-      result[index] = { id: box.id, visible: true, x, y, compact: candidate.compact };
+      result[index] = { id: box.id, visible: true, x, y, compact: candidate.compact, bars: candidate.bars, boxWidth: candidate.width, boxHeight: candidate.height };
       break;
     }
   }

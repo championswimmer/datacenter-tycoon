@@ -93,4 +93,54 @@ describe("resolveLabelOverlaps", () => {
   it("estimates wider boxes for longer text", () => {
     expect(estimateLabelWidth("DUB · Dublin")).toBeGreaterThan(estimateLabelWidth("DUB"));
   });
+
+  describe("bar blocks (#179)", () => {
+    const bars = { width: 80, height: 36 };
+    const withBars = (id: string, x: number, y: number, over: Partial<LabelBox> = {}): LabelBox => box(id, x, y, { bars, ...over });
+
+    it("keeps the bars and the full text when nothing is in the way, and reports the grown box", () => {
+      const [out] = resolveLabelOverlaps([withBars("a", 200, 300)], view);
+      expect(out).toMatchObject({ visible: true, compact: false, bars: true, boxWidth: 100, boxHeight: 22 + 36, x: 200, y: 300 });
+    });
+
+    it("is at least as wide as the bar block when the text is shorter", () => {
+      const [out] = resolveLabelOverlaps([withBars("a", 200, 300, { width: 50, compactWidth: 30 })], view);
+      expect(out!.boxWidth).toBe(80);
+    });
+
+    it("uses the taller box for collisions: a neighbour that only touches the bars has to give way", () => {
+      // "low" sits just above "high"'s text line: clear of a 22 px text box, inside the 58 px text + bars box.
+      const high = withBars("high", 200, 300, { priority: 9 });
+      const low = box("low", 200, 255, { priority: 1 });
+      const plain = resolveLabelOverlaps([{ ...high, bars: undefined }, low], view);
+      expect(plain[1]).toMatchObject({ visible: true, y: 255, compact: false });
+      const tall = resolveLabelOverlaps([high, low], view);
+      expect(tall[0]).toMatchObject({ y: 300, bars: true, boxHeight: 58 });
+      expect(tall[1]!.compact || tall[1]!.y !== 255 || !tall[1]!.visible).toBe(true);
+    });
+
+    it("ladder: full + bars → compact + bars → compact without bars → hidden", () => {
+      const blocker = (id: string, x: number, y: number, w: number, h = 22): LabelBox => box(id, x, y, { width: w, height: h, compactWidth: undefined, priority: 99 });
+      const target = withBars("t", 300, 300, { width: 160, compactWidth: 70, priority: 1 });
+      const at = (blockers: LabelBox[]) => resolveLabelOverlaps([...blockers, target], view).find((l) => l.id === "t")!;
+      expect(at([])).toMatchObject({ visible: true, compact: false, bars: true });
+      // Block the wide full-width box on both nudges (right half of it), leaving the narrow compact box clear.
+      const rightHalf = [blocker("b0", 390, 300, 60, 58), blocker("b1", 390, 237, 60, 58)];
+      expect(at(rightHalf)).toMatchObject({ visible: true, compact: true, bars: true });
+      // Now also block the compact + bars boxes (80 wide x 58): only the 22 px text-only box fits.
+      const wideBars = [blocker("c0", 300, 290, 80, 20), blocker("c1", 300, 227, 80, 20)];
+      const dropped = at(wideBars);
+      expect(dropped.visible).toBe(true);
+      expect(dropped.bars).toBe(false);
+      expect(dropped.compact).toBe(true);
+      // Nothing fits at all: hidden.
+      const everything = [blocker("w", 300, 590, 790, 580)];
+      expect(at(everything).visible).toBe(false);
+    });
+
+    it("a label without bars is unchanged by the bars machinery", () => {
+      const plain = resolveLabelOverlaps([box("a", 100, 100), box("b", 105, 100, { priority: 1 })], view);
+      expect(plain.every((l) => l.bars === false)).toBe(true);
+    });
+  });
 });

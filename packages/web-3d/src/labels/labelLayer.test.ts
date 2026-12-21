@@ -1,6 +1,6 @@
 import { PerspectiveCamera } from "three";
 import { beforeEach, describe, expect, it } from "vitest";
-import { LabelLayer, projectLabels, type LabelPlacement, type LabelSpec } from "./labelLayer";
+import { barsBlockHeight, LabelLayer, projectLabels, type LabelBar, type LabelPlacement, type LabelSpec } from "./labelLayer";
 
 function camera(): PerspectiveCamera {
   const cam = new PerspectiveCamera(30, 16 / 9, 1, 2000);
@@ -167,5 +167,131 @@ describe("LabelLayer: hit-test attribute", () => {
     expect(ids().filter(Boolean).sort()).toEqual(["region:a", "region:b"]);
     layer.setLabels([{ id: "region:b", kind: "region", text: "B", x: 1, y: 0, z: 0 }]);
     expect(ids().filter(Boolean)).toEqual(["region:b"]);
+  });
+});
+
+describe("LabelLayer bar blocks (#179)", () => {
+  const bar = (id: string, length: number, over: Partial<LabelBar> = {}): LabelBar => ({ id, short: id.slice(0, 2).toUpperCase(), length, color: "rgb(58, 178, 84)", title: `${id}: ${Math.round(length * 100)}`, ...over });
+  const withBars = (id: string, x: number, bars: readonly LabelBar[], over: Partial<LabelSpec> = {}): LabelSpec => ({
+    id,
+    kind: "region",
+    text: "AAA · Alpha city",
+    compactText: "AAA",
+    x,
+    y: 2,
+    z: 0,
+    priority: 5,
+    avoidOverlap: true,
+    bars,
+    ...over,
+  });
+  const rows = (el: HTMLElement): HTMLElement[] => [...el.querySelectorAll<HTMLElement>('[data-part="bar"]')];
+  const fillOf = (row: HTMLElement): HTMLElement => row.querySelector("i")!;
+
+  it("builds the rows once per pooled element and updates them in place without touching the text", () => {
+    const layer = new LabelLayer(container, { capacity: 2 });
+    const cam = camera();
+    layer.setLabels([withBars("a", 0, [bar("power", 0.4), bar("wage", 1, { color: "red" })])]);
+    layer.update(cam, 1600, 900);
+    const el = layer.elements[0]!;
+    const first = rows(el);
+    expect(first).toHaveLength(2);
+    expect(el.textContent).toBe("AAA · Alpha city"); // the glyphs are CSS-drawn (data-g): no stray text in the label
+    expect(fillOf(first[0]!).style.width).toBe("40%");
+    expect(fillOf(first[1]!).style.background).toBe("red");
+    expect(first[1]!.title).toBe("wage: 100");
+    expect(el.title).toBe("power: 40\nwage: 100");
+    expect(el.dataset.bars).toBe("1");
+
+    const writes = layer.domWrites;
+    layer.setLabels([withBars("a", 0, [bar("power", 0.4), bar("wage", 1, { color: "red" })])]); // identical data: nothing to do
+    layer.update(cam, 1600, 900);
+    expect(layer.domWrites).toBe(writes);
+
+    layer.setLabels([withBars("a", 0, [bar("power", 0.7), bar("wage", 1, { color: "red" })])]);
+    layer.update(cam, 1600, 900);
+    expect(rows(el)).toEqual(first); // same row elements
+    expect(fillOf(first[0]!).style.width).toBe("70%");
+    expect(layer.domWrites - writes).toBeLessThanOrEqual(3); // the width and the title, not a rebuild
+    expect(el.children).toHaveLength(2); // text + bar block
+  });
+
+  it("emphasises one row and collapses extra rows when the bar set shrinks, then removes the block", () => {
+    const layer = new LabelLayer(container, { capacity: 1 });
+    const cam = camera();
+    layer.setLabels([withBars("a", 0, [bar("a1", 0.5, { emphasis: true }), bar("a2", 0.5), bar("a3", 0.5)])]);
+    layer.update(cam, 1600, 900);
+    const el = layer.elements[0]!;
+    expect(rows(el).map((r) => r.dataset.active)).toEqual(["1", undefined, undefined]);
+    layer.setLabels([withBars("a", 0, [bar("a1", 0.5)])]);
+    layer.update(cam, 1600, 900);
+    expect(rows(el).map((r) => r.style.display)).toEqual(["", "none", "none"]);
+    expect(rows(el)[0]!.dataset.active).toBeUndefined();
+    layer.setLabels([withBars("a", 0, [])]);
+    layer.update(cam, 1600, 900);
+    expect(el.dataset.bars).toBeUndefined();
+    expect(el.title).toBe("");
+  });
+
+  it("the collision size includes the bars: a neighbour right above the text line forces the ladder down", () => {
+    const cam = camera();
+    const barsFour = [bar("p", 0.5), bar("w", 0.5), bar("t", 0.5), bar("s", 0.5)];
+    const layer = new LabelLayer(container, { capacity: 2 });
+    // "b" is anchored a text-line above "a" (about 25 px at this zoom): overlapping a's bar block, not a's text.
+    const pair = (aBars: readonly LabelBar[]): LabelSpec[] => [
+      withBars("a", 0, aBars, { priority: 9 }),
+      { id: "b", kind: "region", text: "BBB · Beta city", compactText: "BBB", x: 0, y: 2.9, z: 0, priority: 5, avoidOverlap: true },
+    ];
+    layer.setLabels(pair([]));
+    layer.update(cam, 1600, 900);
+    const [, plainB] = layer.elements;
+    const plainTransform = plainB!.style.transform;
+    layer.setLabels(pair(barsFour));
+    layer.update(cam, 1600, 900);
+    const [a, b] = layer.elements;
+    expect(a!.dataset.bars).toBe("1"); // the higher-priority label keeps its bars
+    expect(b!.style.transform === plainTransform && b!.textContent === "BBB · Beta city").toBe(false); // and the neighbour had to give way
+  });
+
+  it("ladder in the layer: compact text with bars, then compact text without bars, then hidden", () => {
+    const cam = camera();
+    const barsThree = [bar("p", 0.5), bar("w", 0.5), bar("t", 0.5)];
+    const blocker = (x: number, y: number, z: number): LabelSpec => ({ id: `blk${x}${y}`, kind: "region", text: "BLOCKER BLOCKER BLOCKER", x, y, z, priority: 99, avoidOverlap: true });
+    const layer = new LabelLayer(container, { capacity: 8 });
+    layer.setLabels([withBars("a", 0, barsThree, { priority: 1 })]);
+    layer.update(cam, 1600, 900);
+    const el = layer.elements[0]!;
+    expect(el.dataset.bars).toBe("1");
+    expect(el.textContent).toBe("AAA · Alpha city");
+    // A blocker on the same pin: the label has to move or shrink, but is still drawn.
+    layer.setLabels([blocker(0, 2, 0), withBars("a", 0, barsThree, { priority: 1 })]);
+    layer.update(cam, 1600, 900);
+    const tight = layer.elements[layer.labels.findIndex((l) => l.id === "a")]!;
+    expect(tight.style.display).toBe("");
+    // Wall of blockers all around: bars dropped before the label is hidden (when it still fits at all).
+    layer.setLabels([
+      blocker(0, 2, 0),
+      blocker(0, 3, 0),
+      blocker(0, 4, 0),
+      blocker(0, 1, 0),
+      blocker(0, 0, 0),
+      withBars("a", 0, barsThree, { priority: 1 }),
+    ]);
+    layer.update(cam, 1600, 900);
+    const idx = layer.labels.findIndex((l) => l.id === "a");
+    const crowded = layer.elements[idx]!;
+    if (crowded.style.display !== "none") expect(crowded.dataset.bars === "1" && crowded.textContent === "AAA · Alpha city").toBe(false);
+    else expect(layer.visibleCount).toBeLessThan(layer.labels.length);
+  });
+
+  it("projectLabels clips the taller box (text + bars) against a HUD panel", () => {
+    const cam = camera();
+    const out: LabelPlacement[] = [];
+    const centre = { x: 0, y: 0, z: 0 };
+    const occluder = { left: 0, top: 0, right: 1600, bottom: 450 - 30 }; // ends 30 px above the anchor
+    projectLabels([centre], cam, 1600, 900, [occluder], out);
+    expect(out[0]!.visible).toBe(true); // a 24 px text label clears it
+    projectLabels([{ ...centre, bars: [bar("p", 1), bar("w", 1), bar("t", 1)] }], cam, 1600, 900, [occluder], out);
+    expect(out[0]!.visible).toBe(false); // with its bars it would run under it
   });
 });

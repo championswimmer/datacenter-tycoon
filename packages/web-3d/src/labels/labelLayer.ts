@@ -10,10 +10,34 @@
  *   (< 1 ms for thousands of labels) and DOM writes only happen for labels whose rounded screen position changed.
  */
 import { Vector3, type Camera } from "three";
-import { estimateLabelWidth, resolveLabelOverlaps, type LabelBox } from "./labelCollisions";
+import { estimateLabelWidth, resolveLabelOverlaps, type LabelBox, type ResolvedLabel } from "./labelCollisions";
 
 export type LabelKind = "region" | "datacenter" | "alert";
 export type LabelTone = "info" | "warn" | "danger";
+
+/** One horizontal bar row under a label's text (#179). */
+export interface LabelBar {
+  /** Stable row identity (the metric id). */
+  id: string;
+  /** Tiny tag at the start of the row (`P$`, `Tx`, …): colour is never the only signal. */
+  short: string;
+  /** 0…1 of the full bar width. */
+  length: number;
+  /** CSS colour of the bar. */
+  color: string;
+  /** Tooltip / accessible text of the row ("Tax rate: 21%"). */
+  title: string;
+  /** Draw the row stronger than the others (the active data overlay). */
+  emphasis?: boolean;
+}
+
+/** Size of the bar block, in CSS px. Mirrors `.bars` in `Labels.module.css`: change them together. */
+export const BARS_BLOCK_WIDTH = 88;
+const BARS_ROW_PITCH = 8;
+const BARS_BLOCK_PADDING = 3;
+export function barsBlockHeight(rows: number): number {
+  return rows > 0 ? rows * BARS_ROW_PITCH + BARS_BLOCK_PADDING : 0;
+}
 
 export interface LabelSpec {
   /** Stable identity: the same id keeps its DOM element between data updates. */
@@ -34,6 +58,11 @@ export interface LabelSpec {
   avoidOverlap?: boolean;
   /** Shorter text (e.g. the code without the city) used when the full label would collide. */
   compactText?: string;
+  /**
+   * Bar rows drawn under the text. Updated in place; when space is tight the layer drops them (before it hides the
+   * label) — see `resolveLabelOverlaps`. Needs `avoidOverlap` to be collision aware.
+   */
+  bars?: readonly LabelBar[];
 }
 
 export interface ScreenRect {
@@ -59,7 +88,7 @@ const LABEL_BOX_HEIGHT = 22;
 
 /** Projects `specs` to `out` (resized as needed) and applies the clip rules. Pure math: no DOM. */
 export function projectLabels(
-  specs: readonly Pick<LabelSpec, "x" | "y" | "z">[],
+  specs: readonly (Pick<LabelSpec, "x" | "y" | "z"> & { bars?: readonly unknown[] })[],
   camera: Camera,
   width: number,
   height: number,
@@ -74,12 +103,13 @@ export function projectLabels(
     scratch.set(spec.x, spec.y, spec.z).project(camera);
     const x = (scratch.x * 0.5 + 0.5) * width;
     const y = (-scratch.y * 0.5 + 0.5) * height;
+    const boxHeight = LABEL_HEIGHT + barsBlockHeight(spec.bars?.length ?? 0);
     let visible = scratch.z > -1 && scratch.z < 1 && x >= margin && x <= width - margin && y >= margin && y <= height - margin;
     if (visible) {
       for (let k = 0; k < occluders.length; k++) {
         const r = occluders[k]!;
         // The label box sits above its anchor (≈ LABEL_WIDTH × LABEL_HEIGHT): hide it if that box touches the occluder.
-        if (x + LABEL_HALF_WIDTH >= r.left && x - LABEL_HALF_WIDTH <= r.right && y >= r.top && y - LABEL_HEIGHT <= r.bottom) {
+        if (x + LABEL_HALF_WIDTH >= r.left && x - LABEL_HALF_WIDTH <= r.right && y >= r.top && y - boxHeight <= r.bottom) {
           visible = false;
           break;
         }
@@ -92,8 +122,37 @@ export function projectLabels(
   out.length = specs.length;
 }
 
+/** Identity of a bar set for change detection. */
+function barsKey(bars: readonly LabelBar[] | undefined): string {
+  if (!bars || bars.length === 0) return "";
+  let key = "";
+  for (const bar of bars) key += `${bar.id}:${bar.short}:${Math.round(bar.length * 100)}:${bar.color}:${bar.emphasis ? 1 : 0}:${bar.title};`;
+  return key;
+}
+
+interface BarRow {
+  row: HTMLElement;
+  glyph: HTMLElement;
+  fill: HTMLElement;
+  short: string;
+  width: number;
+  color: string;
+  title: string;
+  emphasis: boolean;
+  shown: boolean;
+}
+
 interface PooledLabel {
   el: HTMLElement;
+  /** The text node holder (the element itself would also hold the bar block). */
+  textEl: HTMLElement;
+  /** Bar block, built lazily the first time the label gets bars, then reused. */
+  barsEl: HTMLElement | null;
+  rows: BarRow[];
+  /** Signature of the bars last written, so an unchanged set costs nothing. */
+  barsKey: string;
+  /** The bar block is currently displayed (it is dropped when space is tight). */
+  barsShown: boolean;
   id: string | null;
   text: string;
   className: string;
@@ -134,8 +193,10 @@ export class LabelLayer {
       el.style.left = "0";
       el.style.top = "0";
       el.style.willChange = "transform";
+      const textEl = doc.createElement("span");
+      el.appendChild(textEl);
       container.appendChild(el);
-      this.pool.push({ el, id: null, text: "", className: "", shown: false, px: NaN, py: NaN, shownText: "" });
+      this.pool.push({ el, textEl, barsEl: null, rows: [], barsKey: "", barsShown: false, id: null, text: "", className: "", shown: false, px: NaN, py: NaN, shownText: "" });
     }
   }
 
@@ -166,7 +227,7 @@ export class LabelLayer {
   /** Replaces the label set. Cheap no-op when the (id, text, tone) content and positions are unchanged. */
   setLabels(specs: readonly LabelSpec[]): void {
     const chosen = specs.length > this.pool.length ? [...specs].sort((a, b) => (b.priority ?? 0) - (a.priority ?? 0)).slice(0, this.pool.length) : specs;
-    const key = chosen.map((s) => `${s.id}|${s.kind}|${s.text}|${s.tone ?? ""}|${s.compactText ?? ""}|${s.avoidOverlap ? 1 : 0}|${s.x.toFixed(2)},${s.y.toFixed(2)},${s.z.toFixed(2)}`).join("\n");
+    const key = chosen.map((s) => `${s.id}|${s.kind}|${s.text}|${s.tone ?? ""}|${s.compactText ?? ""}|${s.avoidOverlap ? 1 : 0}|${barsKey(s.bars)}|${s.x.toFixed(2)},${s.y.toFixed(2)},${s.z.toFixed(2)}`).join("\n");
     if (key === this.dataKey) return;
     this.dataKey = key;
     this.active = [...chosen];
@@ -186,11 +247,12 @@ export class LabelLayer {
       label.id = spec.id;
       if (label.el.dataset.labelId !== spec.id) label.el.dataset.labelId = spec.id; // for hit-testing (labelHit.ts)
       if (label.text !== spec.text) {
-        label.el.textContent = spec.text;
+        label.textEl.textContent = spec.text;
         label.text = spec.text;
         label.shownText = spec.text;
         this.domWrites++;
       }
+      this.writeBars(label, spec.bars);
       const variant = `${spec.kind}:${spec.tone ?? "info"}`;
       if (label.className !== variant) {
         label.el.className = this.baseClass;
@@ -233,7 +295,7 @@ export class LabelLayer {
         placement.y = resolved.y;
         const wanted = resolved.compact ? this.active[i]!.compactText ?? label.text : label.text;
         if (label.shownText !== wanted) {
-          label.el.textContent = wanted;
+          label.textEl.textContent = wanted;
           label.shownText = wanted;
           this.domWrites++;
         }
@@ -242,6 +304,7 @@ export class LabelLayer {
         if (label.shown) this.hide(label);
         continue;
       }
+      this.showBars(label, resolved ? resolved.bars : true);
       const px = Math.round(placement.x);
       const py = Math.round(placement.y);
       if (!label.shown) {
@@ -259,8 +322,8 @@ export class LabelLayer {
   }
 
   /** Collision avoidance for the labels that opted in (`avoidOverlap`) and are currently on screen; keyed by active index. */
-  private resolveCollisions(width: number, height: number): Map<number, { visible: boolean; x: number; y: number; compact: boolean }> {
-    const out = new Map<number, { visible: boolean; x: number; y: number; compact: boolean }>();
+  private resolveCollisions(width: number, height: number): Map<number, ResolvedLabel> {
+    const out = new Map<number, ResolvedLabel>();
     const boxes: LabelBox[] = [];
     const indices: number[] = [];
     this.active.forEach((spec, i) => {
@@ -268,7 +331,7 @@ export class LabelLayer {
       if (!spec.avoidOverlap) return;
       if (!placement.visible) {
         // Hidden by the clip rules: restore the full text for when it comes back.
-        out.set(i, { visible: false, x: placement.x, y: placement.y, compact: false });
+        out.set(i, { id: spec.id, visible: false, x: placement.x, y: placement.y, compact: false, bars: true, boxWidth: 0, boxHeight: 0 });
         return;
       }
       boxes.push({
@@ -278,16 +341,105 @@ export class LabelLayer {
         width: estimateLabelWidth(spec.text),
         height: LABEL_BOX_HEIGHT,
         compactWidth: spec.compactText !== undefined ? estimateLabelWidth(spec.compactText) : undefined,
+        bars: spec.bars && spec.bars.length > 0 ? { width: BARS_BLOCK_WIDTH, height: barsBlockHeight(spec.bars.length) } : undefined,
         priority: spec.priority,
       });
       indices.push(i);
     });
     if (boxes.length > 0) {
       resolveLabelOverlaps(boxes, { width, height }).forEach((resolved, k) => {
-        out.set(indices[k]!, { visible: resolved.visible, x: resolved.x, y: resolved.y, compact: resolved.compact });
+        out.set(indices[k]!, resolved);
       });
     }
     return out;
+  }
+
+  /** Writes the bar rows of one label in place (rows are built once per pooled element; only changed values are written). */
+  private writeBars(label: PooledLabel, bars: readonly LabelBar[] | undefined): void {
+    const key = barsKey(bars);
+    if (key === label.barsKey) return;
+    label.barsKey = key;
+    const list = bars ?? [];
+    if (list.length === 0) {
+      if (label.barsShown) this.showBars(label, false);
+      for (const row of label.rows) if (row.shown) this.setRowShown(row, false);
+      if (label.el.title) label.el.removeAttribute("title");
+      return;
+    }
+    const doc = label.el.ownerDocument;
+    if (!label.barsEl) {
+      label.barsEl = doc.createElement("div");
+      label.barsEl.dataset.part = "bars";
+      label.barsEl.style.display = "none";
+      label.el.appendChild(label.barsEl);
+      this.domWrites++;
+    }
+    while (label.rows.length < list.length) {
+      const row = doc.createElement("div");
+      row.dataset.part = "bar";
+      const glyph = doc.createElement("span");
+      glyph.dataset.part = "glyph";
+      const track = doc.createElement("span");
+      track.dataset.part = "track";
+      const fill = doc.createElement("i");
+      track.appendChild(fill);
+      row.append(glyph, track);
+      label.barsEl.appendChild(row);
+      label.rows.push({ row, glyph, fill, short: "", width: -1, color: "", title: "", emphasis: false, shown: true });
+      this.domWrites++;
+    }
+    list.forEach((bar, k) => {
+      const row = label.rows[k]!;
+      if (!row.shown) this.setRowShown(row, true);
+      if (row.short !== bar.short) {
+        row.glyph.dataset.g = bar.short;
+        row.short = bar.short;
+        this.domWrites++;
+      }
+      const width = Math.round(Math.min(1, Math.max(0, bar.length)) * 100);
+      if (row.width !== width) {
+        row.fill.style.width = `${width}%`;
+        row.width = width;
+        this.domWrites++;
+      }
+      if (row.color !== bar.color) {
+        row.fill.style.background = bar.color;
+        row.color = bar.color;
+        this.domWrites++;
+      }
+      if (row.title !== bar.title) {
+        row.row.title = bar.title;
+        row.title = bar.title;
+        this.domWrites++;
+      }
+      const emphasis = bar.emphasis === true;
+      if (row.emphasis !== emphasis) {
+        if (emphasis) row.row.dataset.active = "1";
+        else delete row.row.dataset.active;
+        row.emphasis = emphasis;
+        this.domWrites++;
+      }
+    });
+    for (let k = list.length; k < label.rows.length; k++) if (label.rows[k]!.shown) this.setRowShown(label.rows[k]!, false);
+    label.el.title = list.map((bar) => bar.title).join("\n");
+    this.domWrites++;
+  }
+
+  private setRowShown(row: BarRow, shown: boolean): void {
+    row.row.style.display = shown ? "" : "none";
+    row.shown = shown;
+    this.domWrites++;
+  }
+
+  /** Shows or hides the bar block of a label (the collision ladder drops it before hiding the label). */
+  private showBars(label: PooledLabel, wanted: boolean): void {
+    const show = wanted && label.rows.some((row) => row.shown);
+    if (show === label.barsShown) return;
+    label.barsShown = show;
+    if (label.barsEl) label.barsEl.style.display = show ? "" : "none";
+    if (show) label.el.dataset.bars = "1";
+    else delete label.el.dataset.bars;
+    this.domWrites++;
   }
 
   dispose(): void {
