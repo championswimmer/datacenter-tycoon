@@ -10,12 +10,13 @@ the numbers it produces say nothing about real GPUs: see "Real-device test scrip
 | Visual regression: one screenshot per scene (world, district, hall) and per hall overlay | `npm run test:visual -w @datacenter-tycoon/web-3d` | `visual/scenes.spec.ts`, baselines in `visual/__screenshots__/` |
 | Same, in the official Playwright Docker image (the baseline platform; use this to create/update baselines) | `npm run test:visual:docker -w @datacenter-tycoon/web-3d [-- --update-snapshots]` | `scripts/visual-docker.sh` |
 | Region metric bars on the world map: bars, the switch, and the touch audit (swipe pans over a label, tap on a label selects its region, the sheet scrolls) | `npx playwright test region-bars` (from `packages/web-3d`; `WEB3D_PREVIEW_PORT=<port>` avoids a preview already on 4174) | `region-bars.spec.ts` |
+| Phone touch audit: every screen at 390×844 and 360×640 with real touch input (tap targets, swipe-to-last-item, no clipped page); 3D game screens + the 2D start screen / tutorial | `npx playwright test touch` (from `packages/web-3d`; needs `npm run build:web` too) | `touch/mobile-audit.spec.ts`, `touch/mobile-audit-2d.spec.ts`, helpers in `support/touch.ts` |
 | Keyboard-only full build loop (start screen → build DC → place racks → inspect → accept contract) | `npx playwright test a11y` (from `packages/web-3d`) | `a11y/keyboard.spec.ts` |
 | Perf budgets (draw calls, triangles, leak check) per scene and quality tier at 1k / 5k racks | `npm run perf:budgets -w @datacenter-tycoon/web-3d` | `scripts/perf-budgets.ts` |
 | Download budgets | `npm run bundle:budgets -w @datacenter-tycoon/web-3d` (after a build) | `scripts/bundle-budgets.mjs` |
 | Assembled Pages site (`/` + `/3d/`) | `bash scripts/assemble-pages.sh` (repo root) | `scripts/check-pages-layout.mjs` |
 
-Build first (`npm run build:logic && npm run build:web3d`): the specs run against `vite preview` on port 4174, under the
+Build first (`npm run build:logic && npm run build:web3d`, plus `npm run build:web` for the 2D touch audit): the specs run against `vite preview` on port 4174, under the
 production base `/3d/`. Baselines are only valid when generated in Docker (fonts and rasteriser differ per platform); a
 local non-Docker run is fine for debugging but will not match them. Updating a baseline is a deliberate act: say why in the
 commit message. The world shot uses the scene's default camera, so a deliberate change to world framing needs a new world baseline.

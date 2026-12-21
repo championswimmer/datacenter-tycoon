@@ -334,6 +334,30 @@ How the pieces fit:
   yourself. Anything that eases, bobs, blinks or animates cosmetically must check it (camera rig, transitions, `AnimationClock`, rack drop-in, sun and tilt-shift already do).
 - Tests: `SelectionList.test.tsx` (jsdom build loop), `e2e/a11y/keyboard.spec.ts` (headless Chromium, no pointer).
 
+## Phones and touch (second QA pass)
+
+- **The page is `overflow: hidden`** (the canvas owns every gesture), so anything taller than the viewport needs its own scroll container. The start screen
+  lives in `App.module.css` `.startScroll` (fixed, `overflow-y: auto`, `overscroll-behavior: contain`); a card taller than a phone used to be clipped with no way to
+  reach Play / Load. New full-page screens must do the same. Never put `overflow: hidden` + `min-height` on a full-page card without a scrolling ancestor.
+- **Start screen layout** is token-driven (`--start-root-align`, `--start-panel-*`, `--start-banner-*` in `sunny.css`; defaults in `StartScreen.module.css` keep 2D
+  identical): a compact card under the cover-art logo at ≥ 768 px (fits 1280×800 with the "2D version" link on screen), a short banner strip with the whole logo on phones.
+  When overriding tokens that `:root.web3d-theme, .web3d-theme` also sets, use `:root.web3d-theme` inside the media query (specificity).
+- **Top bar on phones:** `Hud` passes `compact={phone}` to the shared `TopBar` (≈ 100 px: cash, net/mo, date, speed controls; company, total revenue, revenue / opex per
+  month and reliability behind the ▾ toggle, in flow). 2D keeps the original bar.
+- **One scroll area per dialog:** `HudDialog`'s body sets `--embed-height: auto; --embed-overflow: visible; --embed-flex: none`; shared pages (`ContractsPage`,
+  `DatacenterView`, `PowerView`, `FinancesPage`) read them (`overflow: var(--embed-overflow, …)`) and flow at natural height inside the body instead of pinning a header and
+  scrolling an inner area. Horizontal-only scrollers (tab bars, chip rows) must set `overflow-y: hidden`. New shared pages with an inner scroller must read the same tokens.
+- **Shared modals under the HUD:** `Hud.module.css` keeps every `[role="presentation"]` backdrop below the top bar and caps phone sheets to what is left; the session notice
+  (`App.tsx`) hides while an `aria-modal` dialog is open (`useModalDialogOpen`). Phone bottom sheets (region panel, rack inspector) use `z-index: 3` so they cover the
+  bottom-left cluster instead of hiding behind it.
+- **Taps on the world map** (`scenes/world/regionHit.ts`): after the exact hit-cylinder ray, a tap within 28 CSS px of a pin or on a region label's pill selects that region
+  (`SceneModule.pick` gets the canvas size as a 4th argument). Other scenes ignore it.
+- **The sim pauses while the tutorial is open** (`@datacenter-tycoon/web/store/pauseWhileOpen`, used by 2D `Shell` and 3D `Hud`) and the previous speed returns on close.
+- **Touch audit** (`e2e/touch/mobile-audit.spec.ts`, 3D; `mobile-audit-2d.spec.ts`, 2D start screen + tutorial; helpers in `e2e/support/touch.ts`): at 390×844 and 360×640, with real
+  touch input (raw `Input.dispatchTouchEvent` drags, `page.touchscreen.tap`), every screen is checked for (1) every control hit by `elementFromPoint` at its centre, (2) every scroll
+  container (vertical and horizontal rows) swiped to its last pixel, (3) every control on screen and tappable at some scroll position, (4) no clipped page. Add new screens/dialogs to the
+  spec. It needs both builds (`npm run build:logic && npm run build:web3d && npm run build:web`); `npx playwright test e2e/touch` from `packages/web-3d` runs it (the config starts both previews).
+
 ## Deploy (#161)
 
 - Production: 2D at `/`, 3D at `/3d/` of the same GitHub Pages site. `vite.config.ts` uses base `/3d/` for `build` and `preview`, `/` for `dev`
