@@ -425,3 +425,36 @@ func TestConcurrentSubmissionsSameRun(t *testing.T) {
 		t.Fatal("no creator")
 	}
 }
+
+func TestBuildDatacenterOptionalLotID(t *testing.T) {
+	prefix := `{"playerId":"p","clientRunId":"r","parentHeadHash":null,"actions":[{"type":"BuildDatacenter","specId":"garage","dcId":"dc-1","regionId":"us_east"`
+	// lotId is optional: present values are kept, omission leaves the key out entirely.
+	s, err := ParseVerifiedRunCheckpointSubmission(decode(t, prefix+`,"lotId":"us_east:1:2"}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, _ := json.Marshal(s.Actions[0])
+	if string(b) != `{"dcId":"dc-1","lotId":"us_east:1:2","regionId":"us_east","specId":"garage","type":"BuildDatacenter"}` {
+		t.Fatal(string(b))
+	}
+	s, err = ParseVerifiedRunCheckpointSubmission(decode(t, prefix+`}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, has := s.Actions[0]["lotId"]; has {
+		t.Fatalf("omitted lotId must stay omitted: %v", s.Actions[0])
+	}
+	// Present-but-invalid is still rejected, and other actions do not accept lotId.
+	if got := validationMsg(t, prefix+`,"lotId":null}]}`); got != "actions[0].lotId must be a string." {
+		t.Fatal(got)
+	}
+	if got := validationMsg(t, prefix+`,"lotId":5}]}`); got != "actions[0].lotId must be a string." {
+		t.Fatal(got)
+	}
+	if got := validationMsg(t, prefix+`,"lotId":"`+strings.Repeat("l", 129)+`"}]}`); got != "actions[0].lotId must be at most 128 characters." {
+		t.Fatal(got)
+	}
+	if got := validationMsg(t, `{"playerId":"p","clientRunId":"r","parentHeadHash":null,"actions":[{"type":"CancelContract","contractId":"c","lotId":"x"}]}`); got != "Unsupported field(s): lotId" {
+		t.Fatal(got)
+	}
+}

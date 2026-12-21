@@ -78,12 +78,14 @@ function parseAction(value: unknown, index: number): LeaderboardVerificationActi
 
   switch (type) {
     case "BuildDatacenter":
-      assertOnlyKeys(record, ["type", "specId", "dcId", "regionId"]);
+      assertOnlyKeys(record, ["type", "specId", "dcId", "regionId", "lotId"]);
       return {
         type,
         specId: parseBoundedString(record.specId, `actions[${index}].specId`),
         dcId: parseBoundedString(record.dcId, `actions[${index}].dcId`),
         regionId: parseBoundedString(record.regionId, `actions[${index}].regionId`),
+        // Optional region lot (plan 057). Omitted key = auto-pick; an explicit null/undefined-with-key is still rejected.
+        ...("lotId" in record ? { lotId: parseBoundedString(record.lotId, `actions[${index}].lotId`) } : {}),
       } as LeaderboardVerificationAction;
     case "PlaceRack":
       assertOnlyKeys(record, ["type", "dcId", "specId", "row", "position", "placementId"]);

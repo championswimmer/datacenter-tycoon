@@ -32,18 +32,27 @@ const (
 type actionField struct {
 	name string
 	kind fieldKind
+	// optional fields may be omitted; when the key is present it is validated like a required one
+	// (so an explicit null is still rejected, matching the TS validator).
+	optional bool
+}
+
+func req(name string, kind fieldKind) actionField { return actionField{name: name, kind: kind} }
+
+func opt(name string, kind fieldKind) actionField {
+	return actionField{name: name, kind: kind, optional: true}
 }
 
 var actionSchemas = map[string][]actionField{
-	"BuildDatacenter":     {{"specId", fString}, {"dcId", fString}, {"regionId", fString}},
-	"PlaceRack":           {{"dcId", fString}, {"specId", fString}, {"row", fInt}, {"position", fInt}, {"placementId", fString}},
-	"RemoveRack":          {{"dcId", fString}, {"placementId", fString}},
-	"MoveRack":            {{"dcId", fString}, {"placementId", fString}, {"targetDcId", fString}, {"row", fInt}, {"position", fInt}},
-	"AcceptContract":      {{"contractId", fString}, {"dcId", fString}},
-	"CancelContract":      {{"contractId", fString}},
-	"FabricLink":          {{"sourceDcId", fString}, {"targetDcId", fString}},
-	"UpgradeDatacenter":   {{"dcId", fString}, {"trackId", fString}, {"targetNodeId", fString}},
-	"SetMaintenanceStaff": {{"dcId", fString}, {"maintenanceStaff", fInt}},
+	"BuildDatacenter":     {req("specId", fString), req("dcId", fString), req("regionId", fString), opt("lotId", fString)},
+	"PlaceRack":           {req("dcId", fString), req("specId", fString), req("row", fInt), req("position", fInt), req("placementId", fString)},
+	"RemoveRack":          {req("dcId", fString), req("placementId", fString)},
+	"MoveRack":            {req("dcId", fString), req("placementId", fString), req("targetDcId", fString), req("row", fInt), req("position", fInt)},
+	"AcceptContract":      {req("contractId", fString), req("dcId", fString)},
+	"CancelContract":      {req("contractId", fString)},
+	"FabricLink":          {req("sourceDcId", fString), req("targetDcId", fString)},
+	"UpgradeDatacenter":   {req("dcId", fString), req("trackId", fString), req("targetNodeId", fString)},
+	"SetMaintenanceStaff": {req("dcId", fString), req("maintenanceStaff", fInt)},
 	"Subtick":             nil,
 	"Tick":                nil,
 }
@@ -167,7 +176,10 @@ func parseAction(value any, index int) (Action, error) {
 	}
 	out := Action{"type": typ}
 	for _, f := range schema {
-		v, _ := record.Get(f.name)
+		v, present := record.Get(f.name)
+		if f.optional && !present {
+			continue
+		}
 		field := fmt.Sprintf("actions[%d].%s", index, f.name)
 		switch f.kind {
 		case fString:
