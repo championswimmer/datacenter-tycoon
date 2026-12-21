@@ -9,7 +9,27 @@ import { buildShowcase } from "./support/showcase";
  */
 const state = buildShowcase();
 
-const BARS = '[data-testid="label-layer"] [data-bars="1"]';
+const BARS = '[data-testid="label-layer"] [data-bars="1"]:visible';
+
+/** Centre of the first visible bar block that nothing (a HUD chip, a panel) covers: where a finger can really tap it. */
+async function freeBarsCentre(page: Page): Promise<{ x: number; y: number; city: string }> {
+  const found = await page.evaluate(() => {
+    for (const el of document.querySelectorAll<HTMLElement>('[data-testid="label-layer"] [data-bars="1"]')) {
+      if (el.style.display === "none") continue;
+      const block = el.querySelector<HTMLElement>('[data-part="bars"]')!;
+      const r = block.getBoundingClientRect();
+      if (r.width === 0 || r.left < 0 || r.right > innerWidth || r.top < 0 || r.bottom > innerHeight) continue;
+      const x = r.left + r.width / 2;
+      const y = r.top + r.height / 2;
+      const top = document.elementFromPoint(x, y);
+      if (!top || top.closest('button, a, [data-hud-occluder], [data-testid^="hud-panel-"], [role="dialog"]')) continue;
+      return { x, y, city: (el.firstElementChild!.textContent ?? "").split("·")[1]?.trim() ?? "" };
+    }
+    return null;
+  });
+  if (!found) throw new Error("no bar block is free to tap");
+  return found;
+}
 
 async function openWorld(page: Page, baseURL: string): Promise<void> {
   await installSave(page.context(), state);
@@ -69,10 +89,8 @@ test.describe("desktop", () => {
   test("clicking a label with bars selects its region", async ({ page, baseURL }) => {
     await openWorld(page, baseURL!);
     await expect.poll(() => page.locator(BARS).count()).toBeGreaterThan(0);
-    const label = page.locator(BARS).first();
-    const city = (await label.locator("> span").first().textContent())!.split("·")[1]!.trim();
-    const box = (await label.locator('[data-part="bars"]').boundingBox())!;
-    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    const { x, y, city } = await freeBarsCentre(page);
+    await page.mouse.click(x, y);
     await expect(page.getByTestId("region-panel-host")).toBeVisible();
     await expect(page.getByTestId("region-panel-host")).toContainText(city);
   });
@@ -91,26 +109,24 @@ test.describe("phone, touch emulation (390×844)", () => {
     await zoomTo(page, 2.2); // zoomed in there is room for the bars
     await expect.poll(() => page.locator(BARS).count()).toBeGreaterThan(0);
 
-    const label = page.locator(BARS).first();
-    const city = (await label.locator("> span").first().textContent())!.split("·")[1]!.trim();
-    const bars = (await label.locator('[data-part="bars"]').boundingBox())!;
-    const centre = { x: bars.x + bars.width / 2, y: bars.y + bars.height / 2 };
+    const { x, y } = await freeBarsCentre(page);
+    const centre = { x, y };
 
     // A swipe that starts on the label pans the camera: the label is not an obstacle for the gesture.
     const cdp = await page.context().newCDPSession(page);
     const before = await page.evaluate(() => window.__web3d!.engine.rig.camera.position.toArray());
-    await swipe(cdp, centre, { x: centre.x - 60, y: centre.y + 40 });
+    await swipe(cdp, centre, { x: centre.x + 50, y: centre.y - 30 }); // towards the screen centre: the label stays in view
     await page.waitForTimeout(500);
     const after = await page.evaluate(() => window.__web3d!.engine.rig.camera.position.toArray());
     expect(after.some((v, i) => Math.abs(v - before[i]!) > 0.01)).toBe(true);
 
     // A tap on the label (not on the pin) opens that region's sheet.
-    const moved = (await page.locator(BARS).first().locator('[data-part="bars"]').boundingBox())!;
-    await page.touchscreen.tap(moved.x + moved.width / 2, moved.y + moved.height / 2);
+    const moved = await freeBarsCentre(page);
+    await page.touchscreen.tap(moved.x, moved.y);
     const sheet = page.getByTestId("region-panel-host");
     await expect(sheet).toBeVisible();
-    expect((await sheet.textContent())!.length).toBeGreaterThan(20);
-    void city;
+    expect(moved.city.length).toBeGreaterThan(0);
+    await expect(sheet).toContainText(moved.city);
 
     // The sheet scrolls with a touch swipe (when it has more content than fits).
     const scroller = await sheet.evaluateHandle((host) => {
@@ -125,6 +141,10 @@ test.describe("phone, touch emulation (390×844)", () => {
         const r = (el as HTMLElement).getBoundingClientRect();
         return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
       });
+      // The sheet ignores pointers for a moment after it opens (so the opening tap cannot hit it): wait until it takes them.
+      await expect
+        .poll(() => scroller.evaluate((el) => { const r = (el as HTMLElement).getBoundingClientRect(); return (el as HTMLElement).contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); }))
+        .toBe(true);
       const top0 = await scroller.evaluate((el) => (el as HTMLElement).scrollTop);
       await swipe(cdp, rect, { x: rect.x, y: rect.y - 120 });
       await page.waitForTimeout(400);
