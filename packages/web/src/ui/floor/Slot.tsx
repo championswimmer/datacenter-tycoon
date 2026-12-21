@@ -20,6 +20,8 @@ export interface SlotProps {
   slotLabel?:        string;
   /** Liquid-cooled floor: add the decorative pipe branch (coupling on racks, capped stub when empty). */
   plumbed?:          boolean;
+  /** Windowed floors place each rendered slot on its own grid column (1 is the row label) so skipped slots leave their tracks. */
+  gridColumn?:       number;
 }
 
 export const Slot = memo(function Slot({
@@ -37,12 +39,14 @@ export const Slot = memo(function Slot({
   layoutMode = "desktop",
   slotLabel,
   plumbed = false,
+  gridColumn,
 }: SlotProps) {
   const className = [
     styles.slot,
     layoutMode === "phone" ? styles.phone : "",
     slotLabel ? styles.phoneLabeled : "",
   ].join(" ");
+  const style = gridColumn === undefined ? undefined : { gridColumn };
   const branch = plumbed ? (
     <span
       className={styles.pipeBranch}
@@ -55,7 +59,13 @@ export const Slot = memo(function Slot({
   const slotAriaLabel = `Empty slot row ${String.fromCharCode(65 + row)} position ${position + 1} — click to install rack`;
   if (placement && spec && maintenanceView) {
     return (
-      <div className={className} data-slot-label={slotLabel}>
+      <div
+        className={className}
+        style={style}
+        data-slot-row={row}
+        data-slot-position={position}
+        data-slot-label={slotLabel}
+      >
         <RackTile
           placement={placement}
           maintenanceView={maintenanceView}
@@ -75,6 +85,9 @@ export const Slot = memo(function Slot({
   return (
     <button
       className={className}
+      style={style}
+      data-slot-row={row}
+      data-slot-position={position}
       data-slot-label={slotLabel}
       onClick={() => onOpenPicker(row, position)}
       onKeyDown={e => { if (e.key === "Enter" || e.key === " ") onOpenPicker(row, position); }}
