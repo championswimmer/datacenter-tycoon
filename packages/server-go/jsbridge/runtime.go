@@ -11,7 +11,9 @@ import (
 	"fmt"
 	"runtime"
 	"sync"
+	"time"
 
+	"github.com/championswimmer/datacenter-tycoon/server-go/internal/telemetry"
 	"github.com/dop251/goja"
 )
 
@@ -153,7 +155,9 @@ func (r *Runtime) call(name string, args ...string) (goja.Value, *vm, error) {
 	for i, a := range args {
 		jsArgs[i] = v.rt.ToValue(a)
 	}
+	start := time.Now()
 	res, err := v.fn[name](goja.Undefined(), jsArgs...)
+	telemetry.RecordGameLogicDuration(name, time.Since(start), err)
 	return res, v, err
 }
 

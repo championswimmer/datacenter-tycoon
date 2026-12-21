@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -61,6 +62,7 @@ func (a *app) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			if rec == http.ErrAbortHandler {
 				panic(rec)
 			}
+			slog.ErrorContext(r.Context(), "panic recovered in handler", "panic.type", fmt.Sprintf("%T", rec))
 			writeError(w, r, panicToError(rec))
 		}
 	}()
