@@ -48,10 +48,32 @@ test("zooming out past the hall's furthest zoom leaves for its region; a single 
   await page.waitForTimeout(800);
   expect(new URL(page.url()).hash).toBe(`#/dc/${SHOWCASE_HALL_ID}`);
   // A sustained push: navigates to the region.
-  for (let i = 0; i < 25; i++) {
-    await page.mouse.wheel(0, 100);
-    await page.waitForTimeout(40);
-  }
+  // The ticks come from a timer inside the page, not from one Playwright round trip each: on a slow runner (software GL,
+  // one core) the round trips drift further apart than the detector's idle reset and the streak never builds up.
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        const target = document.querySelector("canvas")!;
+        const start = location.hash;
+        const rect = target.getBoundingClientRect();
+        const began = performance.now();
+        const timer = setInterval(() => {
+          target.dispatchEvent(
+            new WheelEvent("wheel", {
+              deltaY: 100,
+              clientX: rect.x + rect.width / 2,
+              clientY: rect.y + rect.height / 2,
+              bubbles: true,
+              cancelable: true,
+            }),
+          );
+          if (location.hash !== start || performance.now() - began > 8000) {
+            clearInterval(timer);
+            resolve();
+          }
+        }, 30);
+      }),
+  );
   await expect.poll(() => new URL(page.url()).hash, { timeout: 10_000 }).toBe(`#/region/${regionId}`);
   await waitForDistrict(page);
   // No bounce back into the hall.
