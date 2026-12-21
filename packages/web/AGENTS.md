@@ -35,6 +35,13 @@
 - **`TopBar compact`** is the 3D client's phone layout (two short rows, secondary stats behind a toggle); the default layout is unchanged.
 - **`usePauseWhileOpen(open)`** (`store/pauseWhileOpen.ts`) pauses the sim while a blocking first-run modal (the tutorial) is open and restores the previous speed after.
 
+## Code splitting (#48)
+
+- Pages and dialogs that are not on the first-paint path (start screen → shell → DC floor) are lazy chunks: define them with `lazyWithPreload` from `src/ui/lazy.tsx` (`React.lazy` plus `.preload()`), wrap them in `<Suspense>` (`PanelFallback` for pages, `null` for click-opened dialogs) and register `.preload` with `useIdlePrefetch` so they are fetched while idle. Route pages and the tutorial live in `ui/shell/lazyViews.ts`.
+- Never import a lazy component statically anywhere else (that folds it back into the entry chunk). Keep the first-paint path eager.
+- `npm run perf:budgets -w @datacenter-tycoon/web` checks the largest asset *and* the initial-load JS/CSS; see `docs/performance.md`.
+- Tests that open a lazy view must `await findBy…` (or `waitFor`) instead of `getBy…`.
+
 ## Shared exports (consumed by `@datacenter-tycoon/web-3d`)
 
 `package.json#exports` exposes **source** subpaths so the 3D client (`packages/web-3d`) reuses the store, selectors, persistence, online sync, audio, router, session hook and dialogs instead of duplicating them:

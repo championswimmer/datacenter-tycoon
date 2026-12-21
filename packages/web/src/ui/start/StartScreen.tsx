@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import type { Difficulty } from "@datacenter-tycoon/game-logic";
 import type { StoredPlayerIdentity } from "../../store/playerIdentity.js";
 import { formatGameDateShort, tickToGameDate } from "../../store/gameTime.js";
@@ -9,8 +10,12 @@ import type {
 import type { SaveInfo } from "../../store/persist.js";
 import gameBannerUrl from "@assets/images/game-banner-001.jpg";
 import gameBannerMobileUrl from "@assets/images/game-banner-001-mobile.jpg";
-import { LeaderboardDialog } from "./LeaderboardDialog.js";
+import { lazyWithPreload, useIdlePrefetch } from "../lazy.js";
 import styles from "./StartScreen.module.css";
+
+// The online leaderboard dialog is opened on demand: own chunk, prefetched while idle (#48).
+const LeaderboardDialog = lazyWithPreload(() => import("./LeaderboardDialog.js").then((m) => ({ default: m.LeaderboardDialog })));
+const START_IDLE_PREFETCH = [LeaderboardDialog.preload];
 
 interface StartScreenProps {
   hasSavedGame: boolean;
@@ -79,6 +84,7 @@ export function StartScreen({
   onRetryLeaderboard,
   alternateClient,
 }: StartScreenProps) {
+  useIdlePrefetch(START_IDLE_PREFETCH);
   const latestSaveDate = latestSave
     ? timestampFormatter.format(new Date(latestSave.updatedAt))
     : null;
@@ -262,6 +268,7 @@ export function StartScreen({
       </section>
 
       {isLeaderboardOpen && (
+        <Suspense fallback={null}>
         <LeaderboardDialog
           activeMetric={activeLeaderboardMetric}
           activeVisibility={activeLeaderboardVisibility}
@@ -273,6 +280,7 @@ export function StartScreen({
           onSelectVisibility={onSelectLeaderboardVisibility}
           onRetry={onRetryLeaderboard}
         />
+        </Suspense>
       )}
     </main>
   );

@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect, useRef, type SetStateAction } from "react";
+import { Suspense, useState, useCallback, useEffect, useRef, type SetStateAction } from "react";
 import { useSelector, useTickDriver, useGameDispatch } from "../../store/storeContext.js";
 import { selectAllDatacenters } from "../../store/selectors.js";
 import { useRoute, navigate, navigateToDc, navigateToFinances, navigateToMap } from "../../router/hashRouter.js";
@@ -12,10 +12,8 @@ import { DatacenterList } from "../left-rail/DatacenterList.js";
 import { DatacenterView } from "../dc-view/DatacenterView.js";
 import { EmptyState } from "../dc-view/EmptyState.js";
 import { LogFeed } from "../log/LogFeed.js";
-import { ContractsPage } from "../contracts/ContractsPage.js";
-import { TutorialModal } from "../help/TutorialModal.js";
-import { MapView } from "../map/MapView.js";
-import { FinancesPage } from "../finances/FinancesPage.js";
+import { PanelFallback, useIdlePrefetch } from "../lazy.js";
+import { ContractsPage, FinancesPage, MapView, SHELL_IDLE_PREFETCH, TutorialModal } from "./lazyViews.js";
 import styles from "./Shell.module.css";
 
 interface ShellProps {
@@ -46,6 +44,12 @@ export function Shell({ shouldAutoOpenTutorial = false }: ShellProps) {
 
   const route       = useRoute();
   const datacenters = useSelector(selectAllDatacenters);
+  const hasNoDatacenters = datacenters.length === 0;
+  useIdlePrefetch(SHELL_IDLE_PREFETCH);
+  // A fresh game's first click is "build a datacenter" -> the map: fetch it right away, not on idle.
+  useEffect(() => {
+    if (hasNoDatacenters) void MapView.preload();
+  }, [hasNoDatacenters]);
   const routeKey = route.view === "dc" ? `${route.view}:${route.dcId}:${route.tab}` : route.view;
 
   // Keep the current route valid as sessions change.
@@ -228,7 +232,9 @@ export function Shell({ shouldAutoOpenTutorial = false }: ShellProps) {
 
       {/* ── Modals (rendered above the grid so they overlay everything) ── */}
       {showTutorial && (
-        <TutorialModal onClose={closeTutorial} />
+        <Suspense fallback={null}>
+          <TutorialModal onClose={closeTutorial} />
+        </Suspense>
       )}
     </div>
   );
@@ -244,17 +250,17 @@ interface MainContentProps {
 
 function MainContent({ route, datacenters, onNewDatacenter }: MainContentProps) {
   switch (route.view) {
+    case "contracts":
+    case "map":
+    case "finances":
+      return (
+        <Suspense fallback={<PanelFallback />}>
+          <LazyPage view={route.view} />
+        </Suspense>
+      );
+
     case "dc":
       return <DatacenterView dcId={route.dcId} tab={route.tab} />;
-
-    case "contracts":
-      return <ContractsPage />;
-
-    case "map":
-      return <MapView />;
-
-    case "finances":
-      return <FinancesPage />;
 
     case "log":
       return <GlobalPlaceholder icon="📜" title="Full Event Log" phase="Phase 9" />;
@@ -266,6 +272,17 @@ function MainContent({ route, datacenters, onNewDatacenter }: MainContentProps) 
         return null;
       }
       return <EmptyState onNewDatacenter={onNewDatacenter} />;
+  }
+}
+
+function LazyPage({ view }: { view: "contracts" | "map" | "finances" }) {
+  switch (view) {
+    case "contracts":
+      return <ContractsPage />;
+    case "map":
+      return <MapView />;
+    case "finances":
+      return <FinancesPage />;
   }
 }
 
