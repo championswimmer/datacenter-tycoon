@@ -73,3 +73,14 @@ func TestOutcomeClassification(t *testing.T) {
 		}
 	}
 }
+
+func TestLogsEndpointAloneEnablesTelemetry(t *testing.T) {
+	if !Enabled(func(k string) string {
+		if k == "OTEL_EXPORTER_OTLP_LOGS_ENDPOINT" {
+			return "http://localhost:4318/v1/logs"
+		}
+		return ""
+	}) {
+		t.Fatal("a logs endpoint must enable telemetry")
+	}
+}

@@ -1,11 +1,17 @@
 package jsbridge
 
 import (
+	"context"
 	"encoding/json"
 	"os"
 	"strings"
 	"sync"
 	"testing"
+
+	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/attribute"
+	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
+	"go.opentelemetry.io/otel/sdk/metric/metricdata"
 )
 
 type golden struct {
@@ -153,4 +159,43 @@ func TestConcurrentUse(t *testing.T) {
 		}()
 	}
 	wg.Wait()
+}
+
+func TestBundleCallsRecordDurationHistogram(t *testing.T) {
+	reader := sdkmetric.NewManualReader()
+	prev := otel.GetMeterProvider()
+	otel.SetMeterProvider(sdkmetric.NewMeterProvider(sdkmetric.WithReader(reader)))
+	t.Cleanup(func() { otel.SetMeterProvider(prev) })
+
+	g := loadGolden(t)
+	rt := newRT(t)
+	if _, err := rt.Genesis(g.Desc); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := rt.TotalCapacity(map[string]float64{"computeCapacity": 1}); err != nil {
+		t.Fatal(err)
+	}
+
+	var rm metricdata.ResourceMetrics
+	if err := reader.Collect(context.Background(), &rm); err != nil {
+		t.Fatal(err)
+	}
+	counts := map[string]uint64{}
+	for _, sm := range rm.ScopeMetrics {
+		for _, m := range sm.Metrics {
+			if m.Name != "dctycoon.game_logic.duration" {
+				continue
+			}
+			if m.Unit != "s" {
+				t.Errorf("unit = %q", m.Unit)
+			}
+			for _, p := range m.Data.(metricdata.Histogram[float64]).DataPoints {
+				fn, _ := p.Attributes.Value(attribute.Key("function"))
+				counts[fn.AsString()] += p.Count
+			}
+		}
+	}
+	if counts["genesis"] != 1 || counts["totalCapacity"] != 1 {
+		t.Errorf("per-function observations = %v, want genesis=1 totalCapacity=1", counts)
+	}
 }
