@@ -86,4 +86,10 @@
   .powerSplitGrid {
     grid-template-columns: 1fr;
   }
+
+  /* opex card + sparkline: the 240 px sparkline column pushed the page 130 px wider than a 360 px phone */
+  .bottom {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-4);
+  }
 }

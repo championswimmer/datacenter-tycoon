@@ -27,7 +27,20 @@
 }
 
 .topPanel {
+  --topbar-z: var(--z-toast, 300);
   pointer-events: none;
+}
+
+/* Every shared modal (new datacenter, move rack, upgrade review, reset…) draws its own full-screen backdrop, which covers the
+   top bar, and on phones its card is a bottom sheet as tall as the screen: the card's header (title, close button) ended up
+   under the bar. Keep backdrops below the bar and cap the card to what is left. */
+.hud [role="presentation"] {
+  padding-top: calc(var(--hud-top, 56px) + 4px);
+}
+@media (max-width: 767px) {
+  .hud [role="presentation"] > [role="dialog"] {
+    max-height: 100%;
+  }
 }
 .topPanel > * > * {
   pointer-events: auto;

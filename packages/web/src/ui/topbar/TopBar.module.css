@@ -1,7 +1,9 @@
 .container {
   position: relative;
   flex-shrink: 0;
-  z-index: var(--z-toast);
+  /* Above drawers and overlays, below modal dialogs: on a phone a full-height sheet (the tutorial) used to have its header and
+     close button under the bar. The 3D client keeps the bar above its dialog backdrops (`--topbar-z`, so speed stays reachable). */
+  z-index: var(--topbar-z, calc(var(--z-modal) - 1));
 }
 
 .bar {

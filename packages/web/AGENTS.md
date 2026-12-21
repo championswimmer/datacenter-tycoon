@@ -30,6 +30,11 @@
 - Phone navigation panels should become overlay drawers or bottom sheets that use `var(--safe-area-*)` padding and `var(--mobile-bottom-sheet-max-height)` / `var(--mobile-drawer-max-width)` instead of fixed desktop widths.
 - Scroll-heavy drawers and modal bodies should own their own scrolling and include visible affordances such as inset shadows or grab handles so phone users can tell when content continues offscreen.
 
+- **Money text goes through `src/store/formatMoney.ts`** (`formatMoney` abbreviated, `formatMoneyExact` full): the sign comes before the currency symbol (`-$9,888.79`, never `$-9,888.79`). Do not hand-roll `` `$${n.toLocaleString()}` `` in a component; `Intl.NumberFormat` currency formatters are fine.
+- **Embedded pages:** page-level scroll containers read `--embed-height` / `--embed-overflow` / `--embed-flex` (unset in 2D) so a host that owns the scroll area (the 3D dialog body) can make them flow at natural height. Horizontal-only scrollers set `overflow-y: hidden`.
+- **`TopBar compact`** is the 3D client's phone layout (two short rows, secondary stats behind a toggle); the default layout is unchanged.
+- **`usePauseWhileOpen(open)`** (`store/pauseWhileOpen.ts`) pauses the sim while a blocking first-run modal (the tutorial) is open and restores the previous speed after.
+
 ## Shared exports (consumed by `@datacenter-tycoon/web-3d`)
 
 `package.json#exports` exposes **source** subpaths so the 3D client (`packages/web-3d`) reuses the store, selectors, persistence, online sync, audio, router, session hook and dialogs instead of duplicating them:
