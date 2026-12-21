@@ -4,9 +4,14 @@
  *
  * Everything is instanced (3 draw calls: plain tiles, perforated tiles, slot pads) and tinted through `instanceColor`
  * only. The info overlays (#139) recolour the floor by rewriting those colours: no geometry rebuild, no new draw calls.
+ *
+ * Liquid-cooled halls open the floor above the coolant trunks: `setGrates` swaps the tiles in the given strips for open
+ * grating (one more instanced mesh, tinted like the tiles it replaces) so the pipes show; `setGrates([])` puts them back.
+ * Nothing is rebuilt, so an upgrade to liquid mid-game takes effect at once.
  */
 import { Color, Group, InstancedMesh, Matrix4, type BufferGeometry } from "three";
 import { box, mergeParts } from "../../render/geo";
+import { buildGrateTileGeometry } from "../../render/coolantPipes";
 import { buildFloorTileGeometry } from "../../render/hallEquipment";
 import { FLOOR_TILE, SLOT_PITCH_X, SLOT_PITCH_Z } from "../../render/dimensions";
 import { getMaterials } from "../../render/materials";
@@ -27,6 +32,7 @@ export interface FloorTile {
 let plainGeometry: BufferGeometry | null = null;
 let perforatedGeometry: BufferGeometry | null = null;
 let padGeometry: BufferGeometry | null = null;
+let grateGeometry: BufferGeometry | null = null;
 
 function shared(geometry: BufferGeometry): BufferGeometry {
   geometry.userData.shared = true; // module-level cache reused by every hall visit
@@ -36,6 +42,19 @@ function shared(geometry: BufferGeometry): BufferGeometry {
 function tileGeometry(perforated: boolean): BufferGeometry {
   if (perforated) return (perforatedGeometry ??= shared(buildFloorTileGeometry(true)));
   return (plainGeometry ??= shared(buildFloorTileGeometry(false)));
+}
+
+/** Strip of floor tiles (every tile whose centre is inside the rectangle, world space) that becomes open grating. */
+export interface FloorOpening {
+  x0: number;
+  x1: number;
+  z0: number;
+  z1: number;
+}
+
+/** Open grating tile over a coolant trench (shared geometry). */
+function gratingGeometry(): BufferGeometry {
+  return (grateGeometry ??= shared(buildGrateTileGeometry()));
 }
 
 /** Pad under a rack: slightly larger than the rack footprint so a coloured rim shows around it. */
@@ -60,6 +79,9 @@ export class HallFloor {
   readonly plain: InstancedMesh;
   readonly perforated: InstancedMesh;
   readonly pads: InstancedMesh;
+  /** Grating over the coolant trenches (`null` while the floor is closed). */
+  grates: InstancedMesh | null = null;
+  private readonly grateIndex = new Map<FloorTile, number>();
   private readonly positionsPerRow: number;
   private readonly scratch = new Color();
 
@@ -126,10 +148,60 @@ export class HallFloor {
   paintTiles(colorOf: (tile: FloorTile, target: Color) => void): void {
     for (const tile of this.tiles) {
       colorOf(tile, this.scratch);
-      (tile.mesh === "plain" ? this.plain : this.perforated).setColorAt(tile.index, this.scratch);
+      const grate = this.grates ? this.grateIndex.get(tile) : undefined;
+      if (grate !== undefined) this.grates!.setColorAt(grate, this.scratch);
+      else (tile.mesh === "plain" ? this.plain : this.perforated).setColorAt(tile.index, this.scratch);
     }
     this.flagColors(this.plain);
     this.flagColors(this.perforated);
+    if (this.grates) this.flagColors(this.grates);
+  }
+
+  /**
+   * Replaces the tiles inside `openings` with open grating (and restores the tiles of an earlier call). Returns the number
+   * of grating tiles. The grating keeps the colour its tile had, so an active overlay stays consistent.
+   */
+  setGrates(openings: readonly FloorOpening[]): number {
+    const m = new Matrix4();
+    const colour = new Color();
+    for (const tile of this.grateIndex.keys()) {
+      const mesh = tile.mesh === "plain" ? this.plain : this.perforated;
+      mesh.setMatrixAt(tile.index, m.makeTranslation(tile.x, HALL_FLOOR_Y, tile.z));
+      this.grates?.getColorAt(this.grateIndex.get(tile)!, colour);
+      mesh.setColorAt(tile.index, colour);
+    }
+    if (this.grates) {
+      this.grates.removeFromParent();
+      this.grates.dispose();
+      this.grates = null;
+    }
+    this.grateIndex.clear();
+
+    const eps = 0.01;
+    const selected = this.tiles.filter((tile) =>
+      openings.some((o) => tile.x >= o.x0 - eps && tile.x <= o.x1 + eps && tile.z >= o.z0 - eps && tile.z <= o.z1 + eps),
+    );
+    if (selected.length > 0) {
+      const grates = this.instanced(gratingGeometry(), getMaterials().palette, selected.length, "floor-grates");
+      selected.forEach((tile, i) => {
+        const mesh = tile.mesh === "plain" ? this.plain : this.perforated;
+        mesh.getColorAt(tile.index, colour);
+        grates.setColorAt(i, colour);
+        grates.setMatrixAt(i, m.makeTranslation(tile.x, HALL_FLOOR_Y, tile.z));
+        mesh.setMatrixAt(tile.index, m.makeScale(0, 0, 0)); // hidden: the grating takes its place
+        this.grateIndex.set(tile, i);
+      });
+      grates.instanceMatrix.needsUpdate = true;
+      if (grates.instanceColor) grates.instanceColor.needsUpdate = true;
+      grates.computeBoundingBox();
+      grates.computeBoundingSphere();
+      this.grates = grates;
+    }
+    for (const mesh of [this.plain, this.perforated]) {
+      mesh.instanceMatrix.needsUpdate = true;
+      this.flagColors(mesh);
+    }
+    return selected.length;
   }
 
   /** Writes a colour for every slot pad through `instanceColor` only. */
@@ -152,7 +224,9 @@ export class HallFloor {
 
   dispose(): void {
     // Geometries are module-level shared caches; only the instance buffers are ours.
-    for (const mesh of [this.plain, this.perforated, this.pads]) mesh.dispose();
+    for (const mesh of [this.plain, this.perforated, this.pads, this.grates]) mesh?.dispose();
+    this.grates = null;
+    this.grateIndex.clear();
     this.object.clear();
   }
 

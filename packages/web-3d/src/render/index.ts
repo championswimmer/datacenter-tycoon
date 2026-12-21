@@ -13,6 +13,7 @@ export * from "./power";
 export * from "./powerLines";
 export * from "./roads";
 export * from "./hallEquipment";
+export * from "./coolantPipes";
 export * from "./signText";
 export * from "./shellModules";
 export * from "./shells";

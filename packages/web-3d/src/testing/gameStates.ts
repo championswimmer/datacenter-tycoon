@@ -94,6 +94,18 @@ export function placeRack(
   return { state: reduce(state, action), rackId: rackId(placementId) };
 }
 
+/** Upgrades a datacenter's cooling track through each node (`air` → `hybrid` → `liquid`) up to `target`, via the canonical reducer. */
+export function upgradeCooling(state: GameState, id: DatacenterId, target: "hybrid" | "liquid"): GameState {
+  const nodes = target === "hybrid" ? ["hybrid"] : ["hybrid", "liquid"];
+  let next = state;
+  for (const targetNodeId of nodes) {
+    const current = findDatacenter(next, id).upgrades?.currentNodeByTrack.cooling;
+    if (current === targetNodeId || current === "liquid") continue;
+    next = reduce(next, { type: "UpgradeDatacenter", dcId: id, trackId: "cooling", targetNodeId });
+  }
+  return next;
+}
+
 export function removeRack(state: GameState, id: DatacenterId, placementId: RackPlacementId): GameState {
   return reduce(state, { type: "RemoveRack", dcId: id, placementId });
 }
