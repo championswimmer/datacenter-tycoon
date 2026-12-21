@@ -79,6 +79,28 @@ try {
     }
   }
 
+  // Route-level lazy chunks (#48): Vite's preload helper resolves every `import()` dependency as `<base> + "assets/X"`
+  // (the `__vite__mapDeps` list), so each client's list must exist on disk under its own prefix: `/assets/` for 2D and
+  // `/3d/assets/` for 3D. A wrong base would 404 every lazy route on Pages (no rewrites there).
+  for (const [name, prefix, dir] of [["2D", "/", ROOT], ["3D", "/3d/", path.join(ROOT, "3d")]]) {
+    const chunks = fs.readdirSync(path.join(dir, "assets")).filter((f) => f.endsWith(".js"));
+    const deps = new Set();
+    let baseFn = null;
+    for (const file of chunks) {
+      const code = fs.readFileSync(path.join(dir, "assets", file), "utf8");
+      for (const m of code.matchAll(/__vite__mapDeps=\(i,m=__vite__mapDeps,d=\(m\.f\|\|\(m\.f=\[([^\]]*)\]\)\)\)/g)) {
+        for (const d of m[1].matchAll(/"([^"]+)"/g)) deps.add(d[1]);
+      }
+      baseFn ??= code.match(/function\(\w+\)\{return"(\/[^"]*)"\+\w+\}/)?.[1] ?? null;
+    }
+    check(deps.size > 0, `${name}: entry lists ${deps.size} lazy chunk files to preload`);
+    check(baseFn === prefix, `${name}: lazy chunk URLs are resolved against base ${prefix} (found ${baseFn})`);
+    for (const dep of deps) {
+      const res = await get(`${prefix}${dep}`);
+      check(res.ok, `${name}: lazy chunk ${prefix}${dep} -> ${res.status}`);
+    }
+  }
+
   // 3D lazy payloads (fetched at runtime, so they are not in index.html): taken from the built JS.
   const dist3d = path.join(ROOT, "3d");
   const jsFiles = fs.readdirSync(path.join(dist3d, "assets")).filter((f) => f.endsWith(".js"));

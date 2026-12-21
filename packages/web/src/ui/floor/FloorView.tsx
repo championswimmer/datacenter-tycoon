@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from "react";
+import { Suspense, useCallback, useMemo, useState } from "react";
 import type { DatacenterId, GridPosition, RackPlacementId } from "@datacenter-tycoon/game-logic";
 import { useSelector, useGameDispatch } from "../../store/storeContext.js";
 import {
@@ -10,8 +10,12 @@ import {
 } from "../../store/selectors.js";
 import { Grid } from "./Grid.js";
 import { RackPicker } from "./RackPicker.js";
-import { MoveRackModal } from "./MoveRackModal.js";
+import { lazyWithPreload, useIdlePrefetch } from "../lazy.js";
 import styles from "./FloorView.module.css";
+
+// Only opened from a rack's context action: own chunk, prefetched while idle (#48).
+const MoveRackModal = lazyWithPreload(() => import("./MoveRackModal.js").then((m) => ({ default: m.MoveRackModal })));
+const FLOOR_IDLE_PREFETCH = [MoveRackModal.preload];
 
 interface FloorViewProps {
   dcId: DatacenterId;
@@ -27,6 +31,7 @@ export function FloorView({ dcId }: FloorViewProps) {
     (state) => selectDatacenterInfrastructureSummary(state, dcId)?.effective.coolingType,
   );
   const dispatch = useGameDispatch();
+  useIdlePrefetch(FLOOR_IDLE_PREFETCH);
 
   const [pickerSlot, setPickerSlot] = useState<GridPosition | null>(null);
   const [movePlacementId, setMovePlacementId] = useState<RackPlacementId | null>(null);
@@ -88,11 +93,13 @@ export function FloorView({ dcId }: FloorViewProps) {
       )}
 
       {movePlacementId && (
-        <MoveRackModal
-          sourceDcId={dcId}
-          placementId={movePlacementId}
-          onClose={() => setMovePlacementId(null)}
-        />
+        <Suspense fallback={null}>
+          <MoveRackModal
+            sourceDcId={dcId}
+            placementId={movePlacementId}
+            onClose={() => setMovePlacementId(null)}
+          />
+        </Suspense>
       )}
     </div>
   );

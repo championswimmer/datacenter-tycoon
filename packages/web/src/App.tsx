@@ -4,10 +4,14 @@ import { StoreProvider } from "./store/storeContext.js";
 import { Shell } from "./ui/shell/Shell.js";
 import { StartScreen } from "./ui/start/StartScreen.js";
 import { playIn3dUrl } from "./platform/clientLinks.js";
+import { useIdlePrefetch } from "./ui/lazy.js";
+import { START_SCREEN_IDLE_PREFETCH } from "./ui/shell/lazyViews.js";
 import styles from "./App.module.css";
 
 export { useAppSession } from "./session/useAppSession.js";
 export type { AppSessionController } from "./session/useAppSession.js";
+
+const NO_PREFETCH: ReadonlyArray<() => Promise<unknown>> = [];
 
 const ThemePlayground = lazy(
   () => import("./ui/theme-playground/index.js"),
@@ -41,6 +45,8 @@ export default function App() {
     retryLeaderboard,
   } = useAppSession();
   const [dismissedNotice, setDismissedNotice] = useState<string | null>(null);
+  // While the player is on the start screen, warm the first-run chunks (tutorial, "build a datacenter" map).
+  useIdlePrefetch(session ? NO_PREFETCH : START_SCREEN_IDLE_PREFETCH);
 
   useEffect(() => {
     if (!statusMessage) {

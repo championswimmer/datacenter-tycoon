@@ -94,6 +94,57 @@ Final save/load snapshot from the same harness:
 - Autosave writes now expose byte-audit metadata and warn on oversized/quota-constrained writes.
 - The start screen now ships responsive banner assets (`game-banner-001.jpg` + `game-banner-001-mobile.jpg`) through a `<picture>` element.
 
+## Route-level code splitting (#48, captured 2026-12)
+
+By late 2026 the single entry chunk had grown back to **168.67 kB gzip** (React 19 had already forced the JS budget up from 150 to 175 kB, #83), i.e. the "if budgets tighten" condition of #48 held. Pages and dialogs that are not needed for first paint now load as their own chunks (`React.lazy` + `Suspense`, helper in `src/ui/lazy.tsx`):
+
+| Lazy chunk | Loaded when | gzip JS | gzip CSS |
+| --- | --- | ---: | ---: |
+| `MapView` (world map, region table / panel, new-datacenter dialog) | `#/map`, and the first "build a datacenter" click | 29.35 kB | 4.54 kB |
+| `PowerView` (RESOURCES tab: power, cooling, upgrades) | DC view → RESOURCES | 6.87 kB | 3.07 kB |
+| `ContractsPage` (market, active, history) | `#/contracts` | 5.54 kB | 2.72 kB |
+| `FinancesPage` (P&L + cash charts) | `#/finances` | 3.12 kB | 1.42 kB |
+| `TutorialModal` | first run, or the "?" button | 2.93 kB | 1.51 kB |
+| `LeaderboardDialog` | start screen → Leaderboard | 2.19 kB | 1.87 kB |
+| `MoveRackModal` | rack context action | 2.17 kB | 1.88 kB |
+| `ResetGameModal` / `AudioSettingsModal` | top-bar buttons | 0.79 / 0.90 kB | 1.04 / 0.90 kB |
+
+What stays eager: start screen → `Shell` → DC floor (`FloorView`, `Grid`, `RackPicker`), the top bar, left rail and log feed, store, and game-logic. That is the whole first-paint path, so there is no loading flicker on it.
+
+**Prefetching** (`scheduleIdlePrefetch` / `useIdlePrefetch`): chunks are fetched one at a time on `requestIdleCallback` (250 ms timeout fallback), never on a Save-Data connection.
+
+- Start screen (idle): tutorial + map, the first-run path (start → tutorial → "build a datacenter").
+- Shell (idle): contracts, finances, map, tutorial. A game with no datacenter yet preloads the map immediately.
+- Top bar / DC view / floor / start screen (idle): their own dialogs and the RESOURCES tab.
+- Dialog fallbacks are `null` (they open from a click on a chunk that is normally already cached); page fallbacks are a muted "Loading…" panel (`PanelFallback`).
+
+`web-3d` imports the same components through source subpaths, so the lazy `PowerView`, `LeaderboardDialog`, `ResetGameModal` and `AudioSettingsModal` boundaries apply there too; its other imports (`ContractsPage`, `FinancesPage`, `RackPicker`, …) are direct and unchanged.
+
+**Base path:** Vite resolves lazy chunk URLs against each client's `base` (`/` for 2D, `/3d/` for 3D), so the GitHub Pages layout needs no change. `packages/web-3d/scripts/check-pages-layout.mjs` (run by `scripts/assemble-pages.sh`) now checks that every chunk in each entry's `__vite__mapDeps` list resolves under its own prefix.
+
+### Before / after (gzip, as measured by `checkPerfBudgets.mjs`)
+
+| Metric | Before | After | Delta |
+| --- | ---: | ---: | ---: |
+| 2D initial-load JS (entry chunk; also the largest JS asset) | 168.67 kB | 120.37 kB | -28.6 % |
+| 2D initial-load CSS (also the largest CSS asset) | 25.53 kB | 13.37 kB | -47.6 % |
+| 2D initial JS + CSS | 194.20 kB | 133.74 kB | -31.1 % |
+| 2D lazy JS + CSS (all lazy chunks; on demand or idle, excl. dev theme playground) | 0 | ≈ 73 kB | n/a |
+| 3D initial JS (`bundle:budgets`) | 162.0 kB | 154.5 kB | -4.6 % |
+| 3D initial total (`bundle:budgets`) | 833.5 kB | 822.0 kB | -1.4 % |
+
+### Budgets after this change
+
+`npm run perf:budgets -w @datacenter-tycoon/web` now also measures the **initial load** (what `index.html` pulls in: entry script, its static imports, stylesheets; lazy chunks excluded):
+
+| Metric | Budget (warning) | Measured |
+| --- | ---: | ---: |
+| Largest JS asset (gzip) | 150 kB (was 175 kB since #83) | 120.37 kB |
+| Initial-load JS (gzip) | 140 kB | 120.37 kB |
+| Initial-load CSS (gzip) | 18 kB | 13.37 kB |
+
+The 150 kB / 30 kB / 1.10 MB figures in the table below are the original plan-037 numbers; the JS budget is 150 kB again.
+
 ## Initial warning budgets
 
 | Metric | Warning budget | How it is checked |
