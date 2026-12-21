@@ -154,3 +154,18 @@ describe("LabelLayer collision avoidance", () => {
     expect(layer.elements[1]!.textContent).toBe("BBB · Beta city");
   });
 });
+
+describe("LabelLayer: hit-test attribute", () => {
+  it("tags each assigned element with its label id and clears it when the label goes away", () => {
+    const container = document.createElement("div");
+    const layer = new LabelLayer(container, { capacity: 3 });
+    layer.setLabels([
+      { id: "region:a", kind: "region", text: "A", x: 0, y: 0, z: 0 },
+      { id: "region:b", kind: "region", text: "B", x: 1, y: 0, z: 0 },
+    ]);
+    const ids = () => layer.elements.map((el) => el.dataset.labelId ?? null);
+    expect(ids().filter(Boolean).sort()).toEqual(["region:a", "region:b"]);
+    layer.setLabels([{ id: "region:b", kind: "region", text: "B", x: 1, y: 0, z: 0 }]);
+    expect(ids().filter(Boolean)).toEqual(["region:b"]);
+  });
+});

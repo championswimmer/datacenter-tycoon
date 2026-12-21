@@ -3,6 +3,7 @@ import { useEffect, useRef } from "react";
 import type { RenderModel } from "../model/types";
 import { navigateToScene } from "../engine/routes";
 import { requestBuildDatacenter } from "../scenes/district/districtEvents";
+import { pickRegionLabel } from "../labels/labelHit";
 import { setWorldUi } from "../scenes/world/worldUiStore";
 import { subscribeActiveEngine } from "./engineRegistry";
 import { InteractionController } from "./interactionController";
@@ -40,6 +41,7 @@ export function InteractionHost({ model }: { model: RenderModel | undefined }) {
           selectRegion: (regionId) => setWorldUi({ selectedRegionId: regionId }),
         },
         invalidate,
+        pickOverlay: (x, y) => pickRegionLabel(document, x, y),
       });
       controller.setModel(modelRef.current);
       controllerRef.current = controller;

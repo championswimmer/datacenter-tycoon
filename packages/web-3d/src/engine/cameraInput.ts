@@ -4,6 +4,7 @@
  * consume later.
  */
 import { DesktopControls } from "./desktopControls.js";
+import { DoubleSelectDetector } from "./doubleSelect.js";
 import { createEmitter, type CameraInputTarget, type Emitter, type ScreenSelectEvent } from "./inputEvents.js";
 import { TouchControls } from "./touchControls.js";
 
@@ -11,6 +12,8 @@ export interface CameraInputOptions {
   isEnabled?: () => boolean;
   /** Called whenever input moves the camera, so the host can request a frame. */
   onActivity?: () => void;
+  /** Clock for double-click timing (default `performance.now`); injectable for tests. */
+  now?: () => number;
 }
 
 export class CameraInput {
@@ -18,16 +21,42 @@ export class CameraInput {
   private readonly desktop: DesktopControls;
   private readonly touch: TouchControls;
 
+  private readonly doubles = new DoubleSelectDetector();
+
   constructor(element: HTMLElement, target: CameraInputTarget, options: CameraInputOptions = {}) {
-    this.desktop = new DesktopControls(element, target, {
+    const now = options.now ?? (() => performance.now());
+    // Any camera movement between two selects (drag, pinch, twist, wheel, key pan) breaks a would-be double.
+    const merged = {
       ...options,
+      onActivity: () => {
+        this.doubles.reset();
+        options.onActivity?.();
+      },
+    };
+    this.desktop = new DesktopControls(element, target, {
+      ...merged,
       onSelect: (clientX, clientY, ndc) =>
-        this.select.emit({ clientX, clientY, ndcX: ndc[0], ndcY: ndc[1], pointerType: "mouse" }),
+        this.select.emit({
+          clientX,
+          clientY,
+          ndcX: ndc[0],
+          ndcY: ndc[1],
+          pointerType: "mouse",
+          clickCount: this.doubles.register(clientX, clientY, now(), "mouse"),
+        }),
     });
     this.touch = new TouchControls(element, target, {
-      ...options,
+      ...merged,
+      now,
       onSelect: (clientX, clientY, ndc, pointerType) =>
-        this.select.emit({ clientX, clientY, ndcX: ndc[0], ndcY: ndc[1], pointerType }),
+        this.select.emit({
+          clientX,
+          clientY,
+          ndcX: ndc[0],
+          ndcY: ndc[1],
+          pointerType,
+          clickCount: this.doubles.register(clientX, clientY, now(), pointerType),
+        }),
     });
   }
 
