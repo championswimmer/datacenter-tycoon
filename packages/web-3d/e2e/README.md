@@ -9,6 +9,7 @@ the numbers it produces say nothing about real GPUs: see "Real-device test scrip
 |---|---|---|
 | Visual regression: one screenshot per scene (world, district, hall) and per hall overlay | `npm run test:visual -w @datacenter-tycoon/web-3d` | `visual/scenes.spec.ts`, baselines in `visual/__screenshots__/` |
 | Same, in the official Playwright Docker image (the baseline platform; use this to create/update baselines) | `npm run test:visual:docker -w @datacenter-tycoon/web-3d [-- --update-snapshots]` | `scripts/visual-docker.sh` |
+| Region metric bars on the world map: bars, the switch, and the touch audit (swipe pans over a label, tap on a label selects its region, the sheet scrolls) | `npx playwright test region-bars` (from `packages/web-3d`; `WEB3D_PREVIEW_PORT=<port>` avoids a preview already on 4174) | `region-bars.spec.ts` |
 | Keyboard-only full build loop (start screen → build DC → place racks → inspect → accept contract) | `npx playwright test a11y` (from `packages/web-3d`) | `a11y/keyboard.spec.ts` |
 | Perf budgets (draw calls, triangles, leak check) per scene and quality tier at 1k / 5k racks | `npm run perf:budgets -w @datacenter-tycoon/web-3d` | `scripts/perf-budgets.ts` |
 | Download budgets | `npm run bundle:budgets -w @datacenter-tycoon/web-3d` (after a build) | `scripts/bundle-budgets.mjs` |

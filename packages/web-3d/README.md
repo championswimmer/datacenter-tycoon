@@ -21,6 +21,10 @@ identity are shared between the two. See `AGENTS.md` → "Deploy".
 World map (regions and data overlays) → city district (campus lots, owned datacenters) → datacenter hall (racks and overlays), reached from the
 HUD scene navigation, by clicking, or by keyboard (`L` opens a selection list). Camera: drag to pan, wheel/pinch to zoom, Q/E or two-finger twist to rotate.
 
+On the world map every region name carries five small **metric bars** (power cost, wages, tax, power left, staff left): a longer bar is a higher
+value, greener is better, redder is worse. The **Bars** chip next to the data overlays turns them on and off (on by default; off by default on phones,
+where the map is too small for them until you zoom in). Plan: `.agents/plans/056-world-region-metric-bars.md`.
+
 ## Develop
 
 ```bash
