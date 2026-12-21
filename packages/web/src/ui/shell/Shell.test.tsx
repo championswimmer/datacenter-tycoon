@@ -53,17 +53,18 @@ afterEach(() => {
 });
 
 describe("Shell tutorial flow", () => {
-  it("auto-opens the tutorial when a fresh session starts", () => {
+  it("auto-opens the tutorial when a fresh session starts", async () => {
     render(
       <Wrapper>
         <Shell shouldAutoOpenTutorial />
       </Wrapper>,
     );
 
-    expect(screen.getByRole("dialog", { name: "HOW TO PLAY" })).toBeTruthy();
+    // The tutorial is a lazy chunk (#48): it appears once Suspense resolves.
+    expect(await screen.findByRole("dialog", { name: "HOW TO PLAY" })).toBeTruthy();
   });
 
-  it("pauses the sim while the tutorial is open and restores the speed when it closes", () => {
+  it("pauses the sim while the tutorial is open and restores the speed when it closes", async () => {
     const store = createGameStore(newGame(42, { playerName: "Acme Corp" }));
     act(() => store.dispatch({ type: "SetSpeed", speed: 2 }));
     render(
@@ -71,7 +72,7 @@ describe("Shell tutorial flow", () => {
         <Shell shouldAutoOpenTutorial />
       </StoreProvider>,
     );
-    expect(screen.getByRole("dialog", { name: "HOW TO PLAY" })).toBeTruthy();
+    expect(await screen.findByRole("dialog", { name: "HOW TO PLAY" })).toBeTruthy();
     expect(store.getState().game.speed).toBe(0);
 
     fireEvent.click(screen.getByRole("button", { name: /skip tutorial/i }));
@@ -112,11 +113,33 @@ describe("Shell route recovery", () => {
       </Wrapper>,
     );
 
-    await act(async () => {
-      await Promise.resolve();
-    });
+    expect(await screen.findByRole("heading", { name: "FINANCES" })).toBeTruthy();
+  });
 
-    expect(screen.getByRole("heading", { name: "FINANCES" })).toBeTruthy();
+  it("renders the contracts page once its lazy chunk resolves", async () => {
+    window.location.hash = "#/contracts";
+
+    render(
+      <Wrapper state={stateWithGarageDatacenter()}>
+        <Shell />
+      </Wrapper>,
+    );
+
+    expect(await screen.findByRole("heading", { name: "CONTRACTS" })).toBeTruthy();
+    expect(screen.queryByTestId("lazy-fallback")).toBeNull();
+  });
+
+  it("renders the map route once its lazy chunk resolves", async () => {
+    window.location.hash = "#/map";
+
+    render(
+      <Wrapper state={stateWithGarageDatacenter()}>
+        <Shell />
+      </Wrapper>,
+    );
+
+    expect(await screen.findByRole("heading", { name: "WORLD MAP" })).toBeTruthy();
+    expect(screen.queryByTestId("lazy-fallback")).toBeNull();
   });
 
   it("redirects a stale datacenter route to the first available datacenter", async () => {

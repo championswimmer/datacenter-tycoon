@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { useGameDispatch, useSelector } from "../../store/storeContext.js";
 import {
   selectActiveContracts,
@@ -14,7 +15,7 @@ import {
 import { navigate, type DcTab } from "../../router/hashRouter.js";
 import type { DatacenterId } from "@datacenter-tycoon/game-logic";
 import { FloorView } from "../floor/FloorView.js";
-import { PowerView } from "../stats/PowerView.js";
+import { lazyWithPreload, PanelFallback, useIdlePrefetch } from "../lazy.js";
 import { ResourceBars } from "../stats/ResourceBars.js";
 import { ActiveList } from "../contracts/ActiveList.js";
 import styles from "./DatacenterView.module.css";
@@ -23,6 +24,10 @@ interface DatacenterViewProps {
   dcId: string;
   tab: DcTab;
 }
+
+// The RESOURCES tab (power/cooling/upgrades) is not on the default FLOOR tab: lazy chunk, prefetched while idle (#48).
+const PowerView = lazyWithPreload(() => import("../stats/PowerView.js").then((m) => ({ default: m.PowerView })));
+const DC_VIEW_IDLE_PREFETCH = [PowerView.preload];
 
 const TABS: { id: DcTab; label: string }[] = [
   { id: "floor", label: "FLOOR" },
@@ -45,6 +50,7 @@ export function DatacenterView({ dcId, tab }: DatacenterViewProps) {
   ));
   const region = useSelector((state) => datacenter ? selectRegionById(state, datacenter.regionId) : undefined);
   const dispatch = useGameDispatch();
+  useIdlePrefetch(DC_VIEW_IDLE_PREFETCH);
 
   if (!datacenter) {
     return (
@@ -189,7 +195,13 @@ export function DatacenterView({ dcId, tab }: DatacenterViewProps) {
 
 function TabContent({ dcId, tab }: { dcId: DatacenterId; tab: DcTab }) {
   if (tab === "floor") return <FloorView dcId={dcId} />;
-  if (tab === "power") return <PowerView dcId={dcId} />;
+  if (tab === "power") {
+    return (
+      <Suspense fallback={<PanelFallback />}>
+        <PowerView dcId={dcId} />
+      </Suspense>
+    );
+  }
   return <DcActiveContracts dcId={dcId} />;
 }
 

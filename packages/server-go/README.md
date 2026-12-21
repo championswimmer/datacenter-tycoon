@@ -18,6 +18,7 @@ packages/server-go/
 │   ├── players/           # Username rules and repositories (in-memory, pgx)
 │   ├── leaderboard/       # Verified-run replay, heads, queries (in-memory, pgx)
 │   ├── ratelimit/         # Fixed-window limiter
+│   ├── telemetry/         # OpenTelemetry traces, metrics, logs (OTLP/HTTP), slog tee
 │   └── db/                # pgx pool, migrator, workflow
 ├── jsbridge/              # game-logic bundle (bundle.js, committed) + goja runtime
 ├── migrations/            # SQL shared with packages/server (embedded)
@@ -102,6 +103,43 @@ Names and defaults match `packages/server/src/config.ts` and `packages/server/.e
 Not supported in Go: `PGLITE_DATA_DIR`. The Go server has no PGlite fallback. Development uses in-memory mode or a local Postgres through `DATABASE_URL`.
 
 Metadata differs by design. `/healthz` reports `runtime: "go"`, `framework: "net/http"`, `databaseMode: "memory"` or `"postgres"`, and `databaseProvider: "memory"` or `"pgx"`. The TS server reports `bun`, `elysia`, and `pglite-*`/`bun-sql`. The field shape is the same.
+
+## Telemetry (OpenTelemetry)
+
+The server exports **traces, metrics and logs** over **OTLP/HTTP** using only the standard OpenTelemetry SDK and `OTEL_*` variables. It is vendor-neutral: any OTLP backend works, and [duckparq](https://app.duckparq.com) is simply the one we point it at. It is **Go-only**: the deprecated TS server has no telemetry, so these variables are not part of the `packages/server/src/config.ts` parity table above.
+
+It is a **no-op unless an OTLP endpoint is set** (`OTEL_EXPORTER_OTLP_ENDPOINT`, or a per-signal `OTEL_EXPORTER_OTLP_{TRACES,METRICS,LOGS}_ENDPOINT`). With the variables unset, no exporter, handler wrapper or provider is created, and behaviour and tests are unchanged. Providers are flushed on SIGTERM.
+
+Set these on the Railway service (the Go service is in a different Railway project from duckparq, so use the public URL, not `*.railway.internal`):
+
+| Variable | Value |
+| --- | --- |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | `https://app.duckparq.com` |
+| `OTEL_EXPORTER_OTLP_PROTOCOL` | `http/protobuf` |
+| `OTEL_EXPORTER_OTLP_HEADERS` | `X-API-Key=<dpq_ ingest key from duckparq Connect>` (a secret: set it as a Railway variable, never commit it). duckparq accepts either `X-API-Key=<key>` (what production uses) or `Authorization=Bearer <key>`. |
+| `OTEL_SERVICE_NAME` | `dctycoon-api` (also the built-in default; backend tags hang off `service.name`, so keep it distinct) |
+| `OTEL_EXPORTER_OTLP_COMPRESSION` | `gzip` (compress OTLP payloads) |
+| `OTEL_RESOURCE_ATTRIBUTES` | `deployment.environment=production` (extra resource attributes as `k=v,k=v`; applied last, so they override the table below) |
+
+These six are also declared for `dctycoon-api-v2` in `.railway/railway.ts` so that a Railway IaC apply never removes them: the endpoint, protocol, service name, compression and resource attributes as literals, and the secret `OTEL_EXPORTER_OTLP_HEADERS` as `preserve()` (the value stays in Railway only). Because the project uses `variables: { managed: true }`, any variable *not* declared there is deleted by an apply, so add new service variables to that file too.
+
+Resource attributes. `OTEL_SERVICE_NAME` and `OTEL_RESOURCE_ATTRIBUTES` are applied last and override everything below.
+
+| Attribute | Source |
+| --- | --- |
+| `service.name` | `OTEL_SERVICE_NAME`, default `dctycoon-api` |
+| `service.version` | `SERVER_VERSION` |
+| `deployment.environment.name` | `RAILWAY_ENVIRONMENT_NAME` |
+| `railway.service.name` | `RAILWAY_SERVICE_NAME` |
+| `vcs.ref.head.revision` | `RAILWAY_GIT_COMMIT_SHA` |
+
+Signals:
+
+- **Traces**: `otelhttp` server spans named by the registered route (`GET /leaderboard`, never the raw URL; `/healthz` is skipped), plus spans for rate limiting, JSON decoding, domain operations, game-logic (goja) calls and every Postgres statement.
+- **Metrics**: Go runtime metrics, HTTP server metrics, `dctycoon.<op>.total{outcome}` counters, `dctycoon.<op>.duration{outcome}` histograms (seconds) per operation, and `dctycoon.game_logic.duration{function,outcome}` (seconds) for each goja bundle call. Attributes are bounded; nothing is per player.
+- **Logs**: all server logging goes through `log/slog`. Records go to stderr as human-readable text (with `trace_id`/`span_id` when logged inside a request) and, when an endpoint is set, also to OTel through the `otelslog` bridge, which stamps the same trace and span IDs on the exported record so logs link to their trace. Unexpected failures log the error *type* only, because error text can embed player-supplied values.
+
+No player names, IDs or tokens belong in telemetry attributes or log fields.
 
 ## Railway deployment
 

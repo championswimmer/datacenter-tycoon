@@ -5,7 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log"
+	"log/slog"
 	"net"
 	"net/http"
 	"os"
@@ -60,20 +60,24 @@ func run() error {
 		return err
 	}
 
+	// Logging goes through slog: text on stderr (as before), teed to OTel when an endpoint is set.
+	// The OTel bridge binds to the global logger provider lazily, so it is safe to install first.
+	slog.SetDefault(telemetry.NewLogger(os.Stderr, os.Getenv))
+
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
 	shutdownTelemetry, err := telemetry.Setup(ctx, os.Getenv, cfg.ServerVersion)
 	if err != nil {
 		// Telemetry must never keep the game backend from starting.
-		log.Printf("telemetry disabled: %v", err)
+		slog.Error("telemetry disabled", "error", err)
 		shutdownTelemetry = func(context.Context) error { return nil }
 	}
 	defer func() {
 		flushCtx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
 		defer cancel()
 		if err := shutdownTelemetry(flushCtx); err != nil {
-			log.Printf("telemetry shutdown: %v", err)
+			slog.Error("telemetry shutdown", "error", err)
 		}
 	}()
 
@@ -98,8 +102,10 @@ func run() error {
 		return err
 	}
 	info := config.RuntimeInfo(cfg)
-	log.Printf("Datacenter Tycoon server listening on %s (runtime=go, framework=net/http, db=%s/%s, game-logic v%s)",
-		listener.Addr(), info.Mode, info.Provider, cfg.GameLogicVersion)
+	slog.Info("Datacenter Tycoon server listening",
+		"addr", listener.Addr().String(), "runtime", "go", "framework", "net/http",
+		"db.mode", info.Mode, "db.provider", info.Provider, "game_logic.version", cfg.GameLogicVersion,
+		"telemetry", telemetry.Enabled(os.Getenv))
 
 	serveErr := make(chan error, 1)
 	go func() { serveErr <- server.Serve(listener) }()
@@ -111,7 +117,7 @@ func run() error {
 		}
 		return nil
 	case <-ctx.Done():
-		log.Printf("shutdown signal received; draining connections")
+		slog.Info("shutdown signal received; draining connections")
 		shutdownCtx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
 		defer cancel()
 		if err := server.Shutdown(shutdownCtx); err != nil {

@@ -14,7 +14,7 @@ management dialogs from `@datacenter-tycoon/web` through that package's `exports
 
 | | A. New workspace `packages/web-3d` | B. Lazy `/3d` route inside `packages/web` |
 |---|---|---|
-| Bundle budgets | 2D `perf:budgets` (150 KB gzip JS, 30 KB CSS) untouched; three.js/R3F live in the 3D bundle only | three.js, R3F, drei and postprocessing must stay in a lazy chunk that `checkPerfBudgets.mjs` still measures; any slip breaks 2D CI |
+| Bundle budgets | 2D `perf:budgets` (150 KB gzip JS, 30 KB CSS; plus initial-load JS/CSS since #48) untouched; three.js/R3F live in the 3D bundle only | three.js, R3F, drei and postprocessing must stay in a lazy chunk that `checkPerfBudgets.mjs` still measures; any slip breaks 2D CI |
 | Theme | Own sunny theme tokens; the web ADR ("neon, no engine baggage") stays intact | One CSS/theme surface for two opposite looks; needs scoping hacks |
 | Deploy path | Its own Vite build output; deploy decision deferred to #161 (separate path or single origin) | Rides the existing `deploy-web.yml`, but needs per-route SPA entrypoints (the removed #76 `githubPagesSpaRoutes` plugin) |
 | Test setup | Own Vitest + jsdom setup (WebGL/canvas mocks do not leak into 2D tests) | Canvas/WebGL mocks added to the shared `test-setup.ts` |

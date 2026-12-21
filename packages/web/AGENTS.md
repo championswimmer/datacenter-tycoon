@@ -36,6 +36,13 @@
 - **`usePauseWhileOpen(open)`** (`store/pauseWhileOpen.ts`) pauses the sim while a blocking first-run modal (the tutorial) is open and restores the previous speed after.
 - **New games start paused.** `createFreshSession` (`store/persist.ts`) reduces `SetSpeed 0` onto the fresh state (not in `game-logic`'s `newGame()`: the CLI and Go server keep their defaults); loaded saves keep their saved speed. `useFirstRackNudge()` (`store/useFirstRackNudge.ts`) fires on the 0 → ≥1 total-rack transition while mounted and paused (never on mount, once per session; cleared by speed > 0 or `dismiss()`); `Shell` and the 3D `Hud` pass it to `TopBar` (`highlightPlay` pulses ▶, `underBar` slot) and render `ui/onboarding/StartTimelineNudge` (`role="status"`, Start ▶ = `SetSpeed 1`, ✕). Placement tokens `--nudge-*` (2D floats under the bar; 3D `sunny.css` makes it in flow like `--alert-*`).
 
+## Code splitting (#48)
+
+- Pages and dialogs that are not on the first-paint path (start screen → shell → DC floor) are lazy chunks: define them with `lazyWithPreload` from `src/ui/lazy.tsx` (`React.lazy` plus `.preload()`), wrap them in `<Suspense>` (`PanelFallback` for pages, `null` for click-opened dialogs) and register `.preload` with `useIdlePrefetch` so they are fetched while idle. Route pages and the tutorial live in `ui/shell/lazyViews.ts`.
+- Never import a lazy component statically anywhere else (that folds it back into the entry chunk). Keep the first-paint path eager.
+- `npm run perf:budgets -w @datacenter-tycoon/web` checks the largest asset *and* the initial-load JS/CSS; see `docs/performance.md`.
+- Tests that open a lazy view must `await findBy…` (or `waitFor`) instead of `getBy…`.
+
 ## Shared exports (consumed by `@datacenter-tycoon/web-3d`)
 
 `package.json#exports` exposes **source** subpaths so the 3D client (`packages/web-3d`) reuses the store, selectors, persistence, online sync, audio, router, session hook and dialogs instead of duplicating them:

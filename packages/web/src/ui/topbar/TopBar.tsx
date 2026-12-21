@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import type { Dispatch, ReactNode, SetStateAction } from "react";
 import { useSelector, useGameDispatch } from "../../store/storeContext.js";
 import {
@@ -19,8 +19,7 @@ import { LedSegment } from "../../theme/primitives/index.js";
 import { navigate } from "../../router/hashRouter.js";
 import type { Speed } from "../../store/tickDriver.js";
 import { isDesktopRuntime } from "../../platform/desktop.js";
-import { ResetGameModal } from "./ResetGameModal.js";
-import { AudioSettingsModal } from "../settings/AudioSettingsModal.js";
+import { lazyWithPreload, useIdlePrefetch } from "../lazy.js";
 import { tickToGameDate, formatGameDate } from "../../store/gameTime.js";
 import { useTickFraction } from "../../store/tickFractionStore.js";
 import { formatMoney } from "../../store/formatMoney.js";
@@ -44,10 +43,16 @@ interface TopBarProps {
   underBar?: ReactNode;
 }
 
+// Rarely opened dialogs: their own chunks, prefetched while idle (#48).
+const ResetGameModal = lazyWithPreload(() => import("./ResetGameModal.js").then((m) => ({ default: m.ResetGameModal })));
+const AudioSettingsModal = lazyWithPreload(() => import("../settings/AudioSettingsModal.js").then((m) => ({ default: m.AudioSettingsModal })));
+const TOPBAR_IDLE_PREFETCH = [AudioSettingsModal.preload, ResetGameModal.preload];
+
 const SPEED_LABELS: Record<Speed, string> = { 0: "⏸", 1: "▶", 2: "▶▶", 3: "▶▶▶" };
 
 export function TopBar({ speed, onSpeedChange, onOpenTutorial, alternateClient, compact = false, highlightPlay = false, underBar }: TopBarProps) {
   const fraction = useTickFraction();
+  useIdlePrefetch(TOPBAR_IDLE_PREFETCH);
   const dispatch = useGameDispatch();
   const playerName = useSelector(selectPlayerName);
   const difficulty = useSelector(selectDifficulty);
@@ -214,8 +219,10 @@ export function TopBar({ speed, onSpeedChange, onOpenTutorial, alternateClient, 
   );
   const modals = (
     <>
-      {showResetModal && <ResetGameModal onClose={() => setShowResetModal(false)} />}
-      {showAudioModal && <AudioSettingsModal onClose={() => setShowAudioModal(false)} />}
+      <Suspense fallback={null}>
+        {showResetModal && <ResetGameModal onClose={() => setShowResetModal(false)} />}
+        {showAudioModal && <AudioSettingsModal onClose={() => setShowAudioModal(false)} />}
+      </Suspense>
     </>
   );
 
