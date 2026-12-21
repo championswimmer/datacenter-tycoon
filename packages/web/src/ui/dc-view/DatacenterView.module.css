@@ -330,6 +330,18 @@
 }
 
 @media (max-width: 767px) {
+  /* The header (stats, upgrades, badges) can fill a small phone on its own: the view scrolls as one column and
+     the tab content takes its natural height, instead of being squeezed to 0px and clipped (floor unreachable at
+     360x640). Hosts that own the scroll area (--embed-*) keep their values. */
+  .view {
+    overflow: var(--embed-overflow, hidden auto);
+  }
+
+  .tabContent {
+    flex: var(--embed-flex, 0 0 auto);
+    overflow: var(--embed-overflow, visible);
+  }
+
   .tabBar {
     padding: 0 var(--mobile-shell-gutter);
     gap: var(--space-1);
