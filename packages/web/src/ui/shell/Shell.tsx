@@ -5,8 +5,10 @@ import { useRoute, navigate, navigateToDc, navigateToFinances, navigateToMap } f
 import type { Speed } from "../../store/tickDriver.js";
 import { hasSeenTutorial } from "../../store/tutorialPersist.js";
 import { usePauseWhileOpen } from "../../store/pauseWhileOpen.js";
+import { useFirstRackNudge } from "../../store/useFirstRackNudge.js";
 import { useIsPhoneViewport } from "../responsive.js";
 import { TopBar } from "../topbar/TopBar.js";
+import { StartTimelineNudge } from "../onboarding/StartTimelineNudge.js";
 import { playIn3dUrl } from "../../platform/clientLinks.js";
 import { DatacenterList } from "../left-rail/DatacenterList.js";
 import { DatacenterView } from "../dc-view/DatacenterView.js";
@@ -43,6 +45,10 @@ export function Shell({ shouldAutoOpenTutorial = false }: ShellProps) {
 
   const getSpeed = useCallback(() => speed, [speed]);
   useTickDriver(getSpeed);
+
+  // A new game starts paused: after the first rack, prompt the player to start the clock.
+  const startNudge = useFirstRackNudge();
+  const startClock = useCallback(() => setSpeed(1), [setSpeed]);
 
   const route       = useRoute();
   const datacenters = useSelector(selectAllDatacenters);
@@ -136,6 +142,8 @@ export function Shell({ shouldAutoOpenTutorial = false }: ShellProps) {
         speed={speed}
         onSpeedChange={setSpeed}
         onOpenTutorial={openTutorial}
+        highlightPlay={startNudge.active}
+        underBar={<StartTimelineNudge active={startNudge.active} onStart={startClock} onDismiss={startNudge.dismiss} />}
         alternateClient={{ label: "3D", href: playIn3dUrl(), title: "Play in 3D (same save)", testId: "topbar-play-in-3d-link" }}
       />
 

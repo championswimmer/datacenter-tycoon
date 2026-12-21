@@ -286,6 +286,22 @@
   border-color: var(--fg-2);
 }
 
+/* First-rack nudge: a new game starts paused, so the play button pulses until the clock runs. */
+.speedPulse {
+  color: var(--neon-cyan);
+  border-color: var(--neon-cyan);
+  animation: playPulse 1.4s ease-in-out infinite;
+}
+
+@keyframes playPulse {
+  0%, 100% { box-shadow: 0 0 0 0 transparent; }
+  50%      { box-shadow: 0 0 10px 2px var(--neon-cyan); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .speedPulse { animation: none; box-shadow: var(--glow-sm-cyan); }
+}
+
 .speedActive {
   color: var(--neon-cyan) !important;
   border-color: var(--neon-cyan) !important;

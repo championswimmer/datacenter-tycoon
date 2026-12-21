@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
-import { DATACENTER_CATALOG, canBuildInRegion } from "@datacenter-tycoon/game-logic";
+import { DATACENTER_CATALOG, availableRegionLots, canBuildInRegion, regionBuildBlockReason } from "@datacenter-tycoon/game-logic";
 import type { DatacenterSpec, RegionId } from "@datacenter-tycoon/game-logic";
 import { useSelector, useGameDispatch } from "../../store/storeContext.js";
 import { selectCash, selectAllDatacenters, selectRegionById } from "../../store/selectors.js";
@@ -7,12 +7,15 @@ import { nextDcId } from "../../store/ids.js";
 import { navigateToDc } from "../../router/hashRouter.js";
 import { InsufficientFunds } from "./InsufficientFunds.js";
 import { useDialogFocus } from "../dialogFocus.js";
+import { lotLabel } from "../map/lotLabels.js";
 import styles from "./NewDatacenterModal.module.css";
 import { formatMoney } from "../../store/formatMoney.js";
 
 interface NewDatacenterModalProps {
   onClose: () => void;
   regionId: RegionId;
+  /** Preselected lot (e.g. the free lot the player tapped on a site plan). Falls back to the default lot when it is not free. */
+  lotId?: string;
 }
 
 // ── Catalog helpers ────────────────────────────────────────────────────────────
@@ -36,11 +39,20 @@ function formatBtu(n: number): string {
 
 // ── Modal ──────────────────────────────────────────────────────────────────────
 
-export function NewDatacenterModal({ onClose, regionId }: NewDatacenterModalProps) {
+export function NewDatacenterModal({ onClose, regionId, lotId }: NewDatacenterModalProps) {
   const cash = useSelector(selectCash);
   const dispatch = useGameDispatch();
   const datacenters = useSelector(selectAllDatacenters);
   const region = useSelector((s) => selectRegionById(s, regionId));
+  const map = useSelector((s) => s.map);
+
+  // Free lots in auto-pick order (game-logic query): [0] is the lot `BuildDatacenter` picks when no lotId is sent.
+  const freeLots = useMemo(
+    () => availableRegionLots({ map, datacenters }, regionId),
+    [map, datacenters, regionId],
+  );
+  const [chosenLotId, setChosenLotId] = useState<string | undefined>(lotId);
+  const selectedLot = freeLots.find((lot) => lot.id === chosenLotId) ?? freeLots[0];
 
   // Filter catalog by regional availability
   const availableSpecs = useMemo(() => {
@@ -57,7 +69,9 @@ export function NewDatacenterModal({ onClose, regionId }: NewDatacenterModalProp
 
   const selectedSpec = CATALOG_ENTRIES.find((s) => s.id === selectedId)!;
   const canAfford = cash >= selectedSpec.capexCost;
-  const canBuild = !region || canBuildInRegion(region, selectedSpec, datacenters);
+  const blockReason = region ? regionBuildBlockReason(region, selectedSpec, datacenters) : null;
+  const canBuild = blockReason === null;
+  const regionHasNoFreeLots = freeLots.length === 0 && !!region;
 
   // ESC closes
   useEffect(() => {
@@ -69,10 +83,17 @@ export function NewDatacenterModal({ onClose, regionId }: NewDatacenterModalProp
   const handleBuild = useCallback(() => {
     if (!canAfford || !canBuild) return;
     const dcId = nextDcId();
-    dispatch({ type: "BuildDatacenter", specId: selectedSpec.id, dcId, regionId });
+    dispatch({
+      type: "BuildDatacenter",
+      specId: selectedSpec.id,
+      dcId,
+      regionId,
+      // Omit the key entirely when there is no lot to send (the reducer then auto-picks / reports region_full).
+      ...(selectedLot ? { lotId: selectedLot.id } : {}),
+    });
     navigateToDc(dcId);
     onClose();
-  }, [canAfford, canBuild, dispatch, selectedSpec.id, regionId, onClose]);
+  }, [canAfford, canBuild, dispatch, selectedSpec.id, regionId, selectedLot, onClose]);
 
   return (
     /* Backdrop */
@@ -109,6 +130,31 @@ export function NewDatacenterModal({ onClose, regionId }: NewDatacenterModalProp
           >✕</button>
         </div>
 
+        {/* ── Lot picker ── */}
+        <div className={styles.lotRow}>
+          <label className={styles.lotLabel} htmlFor="new-dc-lot">LOT</label>
+          {regionHasNoFreeLots ? (
+            <span className={styles.regionFull}>—</span>
+          ) : (
+            <select
+              id="new-dc-lot"
+              className={styles.lotSelect}
+              value={selectedLot?.id ?? ""}
+              onChange={(event) => setChosenLotId(event.target.value)}
+              aria-describedby="new-dc-lot-hint"
+            >
+              {freeLots.map((lot, index) => (
+                <option key={lot.id} value={lot.id}>
+                  {lotLabel(lot)} · col {lot.col + 1}, row {lot.row + 1}{index === 0 ? " (nearest power)" : ""}
+                </option>
+              ))}
+            </select>
+          )}
+          <span id="new-dc-lot-hint" className={styles.lotHint}>
+            {regionHasNoFreeLots ? "Every buildable lot in this region is taken." : `${freeLots.length} free ${freeLots.length === 1 ? "lot" : "lots"} in this region`}
+          </span>
+        </div>
+
         {/* ── Catalog cards ── */}
         <div className={styles.catalog}>
           {CATALOG_ENTRIES.map(spec => {
@@ -134,8 +180,12 @@ export function NewDatacenterModal({ onClose, regionId }: NewDatacenterModalProp
               size="md"
             />
           )}
-          {!canBuild && canAfford && (
-            <span className={styles.regionFull}>Region at capacity — cannot build this size</span>
+          {blockReason === "no_free_lots" ? (
+            <span className={styles.regionFull} role="status">Region full — no free lots</span>
+          ) : (
+            !canBuild && canAfford && (
+              <span className={styles.regionFull}>Region at capacity — cannot build this size</span>
+            )
           )}
           <div className={styles.footerBtns}>
             <button className={styles.cancelBtn} onClick={onClose}>
@@ -145,7 +195,7 @@ export function NewDatacenterModal({ onClose, regionId }: NewDatacenterModalProp
               className={styles.buildBtn}
               onClick={handleBuild}
               disabled={!canAfford || !canBuild}
-              title={!canAfford ? `Need ${formatMoney(selectedSpec.capexCost - cash)} more` : !canBuild ? "Region capacity exceeded" : undefined}
+              title={!canAfford ? `Need ${formatMoney(selectedSpec.capexCost - cash)} more` : blockReason === "no_free_lots" ? "Region full — no free lots" : !canBuild ? "Region capacity exceeded" : undefined}
             >
               BUILD — {formatMoney(selectedSpec.capexCost)}
             </button>

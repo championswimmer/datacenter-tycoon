@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
-import { newGame } from "@datacenter-tycoon/game-logic";
+import { defaultLotForNewDatacenter, availableRegionLots, newGame } from "@datacenter-tycoon/game-logic";
 import type { RegionId } from "@datacenter-tycoon/game-logic";
 import { createGameStore } from "../../store/gameStore.js";
 import { StoreProvider } from "../../store/storeContext.js";
@@ -124,5 +124,84 @@ describe("NewDatacenterModal", () => {
   it("has role=dialog on the panel", () => {
     render(<Wrapper />);
     expect(screen.getByRole("dialog")).toBeTruthy();
+  });
+
+  it("preselects the default lot and dispatches BuildDatacenter with it", () => {
+    const state = newGame(42);
+    const store = createGameStore(state);
+    const regionId = state.map.regions[0]!.id as RegionId;
+    render(
+      <StoreProvider store={store}>
+        <NewDatacenterModal onClose={() => {}} regionId={regionId} />
+      </StoreProvider>,
+    );
+    const select = screen.getByLabelText("LOT") as HTMLSelectElement;
+    const defaultLot = defaultLotForNewDatacenter(state, regionId)!;
+    expect(select.value).toBe(defaultLot.id);
+
+    fireEvent.click(screen.getByRole("button", { name: /BUILD —/i }));
+    expect(store.getState().datacenters[0]!.lotId).toBe(defaultLot.id);
+  });
+
+  it("uses the lotId prop as the preselected lot and builds on it", () => {
+    const state = newGame(42);
+    const store = createGameStore(state);
+    const regionId = state.map.regions[0]!.id as RegionId;
+    const lot = availableRegionLots(state, regionId)[5]!;
+    render(
+      <StoreProvider store={store}>
+        <NewDatacenterModal onClose={() => {}} regionId={regionId} lotId={lot.id} />
+      </StoreProvider>,
+    );
+    expect((screen.getByLabelText("LOT") as HTMLSelectElement).value).toBe(lot.id);
+    fireEvent.click(screen.getByRole("button", { name: /BUILD —/i }));
+    expect(store.getState().datacenters[0]!.lotId).toBe(lot.id);
+  });
+
+  it("lets the player pick a different lot in the select", () => {
+    const state = newGame(42);
+    const store = createGameStore(state);
+    const regionId = state.map.regions[0]!.id as RegionId;
+    const lots = availableRegionLots(state, regionId);
+    render(
+      <StoreProvider store={store}>
+        <NewDatacenterModal onClose={() => {}} regionId={regionId} />
+      </StoreProvider>,
+    );
+    fireEvent.change(screen.getByLabelText("LOT"), { target: { value: lots[2]!.id } });
+    fireEvent.click(screen.getByRole("button", { name: /BUILD —/i }));
+    expect(store.getState().datacenters[0]!.lotId).toBe(lots[2]!.id);
+  });
+
+  it("falls back to the default lot when the lotId prop is not a free lot", () => {
+    const state = newGame(42);
+    const regionId = state.map.regions[0]!.id as RegionId;
+    const infra = state.map.regions[0]!.grid.lots.find((lot) => lot.kind !== "buildable")!;
+    render(
+      <StoreProvider store={createGameStore(state)}>
+        <NewDatacenterModal onClose={() => {}} regionId={regionId} lotId={infra.id} />
+      </StoreProvider>,
+    );
+    expect((screen.getByLabelText("LOT") as HTMLSelectElement).value).toBe(defaultLotForNewDatacenter(state, regionId)!.id);
+  });
+
+  it("shows 'Region full — no free lots' and disables BUILD when every lot is taken", () => {
+    const base = newGame(42);
+    const region = base.map.regions[0]!;
+    const state = {
+      ...base,
+      map: {
+        ...base.map,
+        regions: base.map.regions.map((r) =>
+          r.id === region.id
+            ? { ...r, grid: { cols: 1, rows: 1, lots: [{ id: `${r.id}:0:0`, col: 0, row: 0, kind: "power_station" as const }] } }
+            : r,
+        ),
+      },
+    };
+    render(<Wrapper state={state} regionId={region.id as RegionId} />);
+    expect(screen.getByText("Region full — no free lots")).toBeTruthy();
+    expect(screen.queryByLabelText("LOT")).toBeNull();
+    expect(screen.getByRole("button", { name: /BUILD —/i })).toHaveProperty("disabled", true);
   });
 });

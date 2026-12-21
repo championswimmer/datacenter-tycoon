@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
-import { DATACENTER_CATALOG, type Datacenter, type Region, type RegionId } from "@datacenter-tycoon/game-logic";
+import { DATACENTER_CATALOG, generateRegionGrid, regionLotCounts, type Datacenter, type Region, type RegionId } from "@datacenter-tycoon/game-logic";
 import { RegionTable } from "./RegionTable.js";
 
 const regionId = (value: string): RegionId => value as RegionId;
@@ -19,6 +19,7 @@ const regions: Region[] = [
     totalStaffAvailable: 800,
     powerUsed: 0,
     staffUsed: 0,
+    grid: generateRegionGrid(1, "us_east"),
   },
   {
     id: regionId("us_west"),
@@ -33,6 +34,7 @@ const regions: Region[] = [
     totalStaffAvailable: 400,
     powerUsed: 0,
     staffUsed: 0,
+    grid: generateRegionGrid(1, "us_west"),
   },
   {
     id: regionId("eu_west"),
@@ -47,6 +49,7 @@ const regions: Region[] = [
     totalStaffAvailable: 350,
     powerUsed: 0,
     staffUsed: 0,
+    grid: generateRegionGrid(1, "eu_west"),
   },
 ];
 
@@ -58,6 +61,7 @@ const datacenters: Datacenter[] = [
     placements: [],
     builtAtTick: 3 as Datacenter["builtAtTick"],
     regionId: regionId("us_east"),
+    lotId: "us_east:0:0",
     maintenanceStaff: 0,
   },
   {
@@ -67,6 +71,7 @@ const datacenters: Datacenter[] = [
     placements: [],
     builtAtTick: 9 as Datacenter["builtAtTick"],
     regionId: regionId("us_east"),
+    lotId: "us_east:1:0",
     maintenanceStaff: 0,
   },
   {
@@ -76,6 +81,7 @@ const datacenters: Datacenter[] = [
     placements: [],
     builtAtTick: 14 as Datacenter["builtAtTick"],
     regionId: regionId("eu_west"),
+    lotId: "eu_west:0:0",
     maintenanceStaff: 0,
   },
 ];
@@ -138,6 +144,33 @@ describe("RegionTable", () => {
 
     expect(screen.getByText("$6,500")).toBeTruthy();
     expect(screen.getByText("Power 2.25x / Labor 0.90x")).toBeTruthy();
+  });
+
+  it("renders a sortable 'Lots free' column from the region lot counts", () => {
+    const { container } = render(
+      <RegionTable regions={regions} datacenters={datacenters} selectedRegionId={null} onSelectRegion={() => {}} />,
+    );
+    const free = (id: string) =>
+      regionLotCounts({ map: { regions }, datacenters }, regionId(id)).free;
+    // Fixture datacenters sit on lots of the generated grids: free lots must be < buildable for us_east when both stand on buildable lots.
+    expect(free("us_west")).toBeGreaterThan(0);
+
+    const header = screen.getByRole("button", { name: /Lots free/i });
+    const columnIndex = Array.from(container.querySelectorAll("thead th")).findIndex((th) => th.contains(header));
+    expect(columnIndex).toBeGreaterThan(-1);
+
+    const cellFor = (code: string) => {
+      const row = container.querySelector(`[data-region-code="${code}"]`)!.closest("tr")!;
+      return row.querySelectorAll("td")[columnIndex]!.textContent;
+    };
+    expect(cellFor("IAD")).toBe(String(free("us_east")));
+    expect(cellFor("PDX")).toBe(String(free("us_west")));
+    expect(cellFor("DUB")).toBe(String(free("eu_west")));
+
+    // First click sorts descending (most free lots on top).
+    fireEvent.click(header);
+    const shown = getCodes(container).map((code) => Number(cellFor(code)));
+    expect(shown).toEqual([...shown].sort((x, y) => y - x));
   });
 
   it("expands datacenter details beneath regions that already host facilities", () => {

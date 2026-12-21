@@ -34,6 +34,7 @@
 - **Embedded pages:** page-level scroll containers read `--embed-height` / `--embed-overflow` / `--embed-flex` (unset in 2D) so a host that owns the scroll area (the 3D dialog body) can make them flow at natural height. Horizontal-only scrollers set `overflow-y: hidden`.
 - **`TopBar compact`** is the 3D client's phone layout (two short rows, secondary stats behind a toggle); the default layout is unchanged.
 - **`usePauseWhileOpen(open)`** (`store/pauseWhileOpen.ts`) pauses the sim while a blocking first-run modal (the tutorial) is open and restores the previous speed after.
+- **New games start paused.** `createFreshSession` (`store/persist.ts`) reduces `SetSpeed 0` onto the fresh state (not in `game-logic`'s `newGame()`: the CLI and Go server keep their defaults); loaded saves keep their saved speed. `useFirstRackNudge()` (`store/useFirstRackNudge.ts`) fires on the 0 → ≥1 total-rack transition while mounted and paused (never on mount, once per session; cleared by speed > 0 or `dismiss()`); `Shell` and the 3D `Hud` pass it to `TopBar` (`highlightPlay` pulses ▶, `underBar` slot) and render `ui/onboarding/StartTimelineNudge` (`role="status"`, Start ▶ = `SetSpeed 1`, ✕). Placement tokens `--nudge-*` (2D floats under the bar; 3D `sunny.css` makes it in flow like `--alert-*`).
 
 ## Shared exports (consumed by `@datacenter-tycoon/web-3d`)
 

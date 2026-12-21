@@ -1,6 +1,7 @@
 import {
   deserialize,
   newGame,
+  reduce,
   serialize,
 } from "@datacenter-tycoon/game-logic";
 import type { Difficulty, GameState } from "@datacenter-tycoon/game-logic";
@@ -446,10 +447,16 @@ export function createFreshSession(
     ? { difficulty: options }
     : options;
 
-  const state = newGame(Math.floor(Math.random() * 2 ** 31), {
-    difficulty: resolvedOptions.difficulty,
-    playerName: resolvedOptions.playerName,
-  });
+  // A new game starts paused: the player lays out their first rack before the clock runs (`useFirstRackNudge` then prompts
+  // them to press play). Done here, not in `newGame()`, so the CLI and the server keep their defaults; loaded saves keep
+  // whatever speed they were saved with.
+  const state = reduce(
+    newGame(Math.floor(Math.random() * 2 ** 31), {
+      difficulty: resolvedOptions.difficulty,
+      playerName: resolvedOptions.playerName,
+    }),
+    { type: "SetSpeed", speed: 0 },
+  );
 
   return createStoreSession(state, true, {
     onlineEligible: resolvedOptions.onlineEligible,

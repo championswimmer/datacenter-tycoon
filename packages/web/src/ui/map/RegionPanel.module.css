@@ -359,6 +359,10 @@
   letter-spacing: 0.08em;
 }
 
+.dcItemLot {
+  color: var(--neon-cyan);
+}
+
 /* ── Footer ─────────────────────────────────────────────────── */
 
 .footer {

@@ -288,6 +288,23 @@ describe("session creation helpers", () => {
     expect(session.store.getState().difficulty).toBe("hard");
   });
 
+  it("starts a fresh session paused (speed 0) and keeps it JSON-serializable", () => {
+    const session = createFreshSession();
+    const { game } = session.store.getState();
+
+    expect(game).toEqual({ speed: 0, paused: true });
+    expect(JSON.parse(JSON.stringify(session.store.getState())).game).toEqual({ speed: 0, paused: true });
+  });
+
+  it("keeps the saved speed of a loaded session", () => {
+    const running = reduce(newGame(78), { type: "SetSpeed", speed: 2 });
+    writeSave(running);
+
+    const session = createLoadedSession();
+
+    expect(session?.store.getState().game).toEqual({ speed: 2, paused: false });
+  });
+
   it("creates a fresh easy-mode session when requested", () => {
     const session = createFreshSession("easy");
 

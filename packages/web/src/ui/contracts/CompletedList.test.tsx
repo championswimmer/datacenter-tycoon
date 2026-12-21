@@ -47,6 +47,7 @@ function buildHistoricalState(): GameState {
       placements: [],
       builtAtTick: 0,
       regionId: assignedRegionId,
+      lotId: `${assignedRegionId}:0:0`,
       maintenanceStaff: 0,
     }],
     contracts: [historicalContract],

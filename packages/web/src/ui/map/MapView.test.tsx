@@ -122,4 +122,22 @@ describe("MapView", () => {
     expect(screen.getByText("ACTIVE")).toBeTruthy();
     expect(screen.getAllByText(/LINKED/).length).toBeGreaterThan(0);
   });
+
+  it("opens the build modal with the tapped free lot preselected", () => {
+    render(<Wrapper />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Select region marker IAD — Ashburn, US East" }));
+    const lots = screen.getAllByRole("button", { name: /^Free lot .*select to build a datacenter on it$/ });
+    const target = lots[4]!;
+    const lotId = target.getAttribute("data-lot-id")!;
+    fireEvent.click(target);
+
+    expect(screen.getByRole("dialog")).toBeTruthy();
+    expect((screen.getByLabelText("LOT") as HTMLSelectElement).value).toBe(lotId);
+
+    // Cancelling and using "BUILD HERE" starts again from the default lot.
+    fireEvent.click(screen.getByText("CANCEL"));
+    fireEvent.click(screen.getByRole("button", { name: "BUILD HERE" }));
+    expect((screen.getByLabelText("LOT") as HTMLSelectElement).value).not.toBe(lotId);
+  });
 });

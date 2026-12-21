@@ -25,13 +25,20 @@ export function MapView() {
   const [activeTab, setActiveTab] = useState<RegionScreenTab>("map");
   const [selectedRegionId, setSelectedRegionId] = useState<RegionId | null>(null);
   const [showBuildModal, setShowBuildModal] = useState(false);
+  const [buildLotId, setBuildLotId] = useState<string | undefined>(undefined);
 
   const selectedRegion = useSelector((state) => (
     selectedRegionId ? selectRegionById(state, selectedRegionId) ?? null : null
   ));
 
-  const openBuildModal = useCallback(() => setShowBuildModal(true), []);
-  const closeBuildModal = useCallback(() => setShowBuildModal(false), []);
+  const openBuildModal = useCallback((lotId?: string) => {
+    setBuildLotId(lotId);
+    setShowBuildModal(true);
+  }, []);
+  const closeBuildModal = useCallback(() => {
+    setShowBuildModal(false);
+    setBuildLotId(undefined);
+  }, []);
   const selectRegion = useCallback((id: RegionId) => setSelectedRegionId(id), []);
   const activeFabricCount = fabricSummaries.filter((summary) => summary.active).length;
 
@@ -158,6 +165,7 @@ export function MapView() {
         <NewDatacenterModal
           onClose={closeBuildModal}
           regionId={selectedRegion.id as RegionId}
+          lotId={buildLotId}
         />
       )}
     </div>

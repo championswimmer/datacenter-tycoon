@@ -162,4 +162,46 @@ describe("RegionPanel", () => {
     expect(screen.getByText(/2 linked datacenters/)).toBeTruthy();
     expect(screen.getAllByText("LINKED").length).toBeGreaterThan(0);
   });
+
+  it("renders the site plan, forwards the tapped free lot to onBuild and lists each datacenter's lot", () => {
+    let state = newGame(42, { startingCash: 4_000_000 });
+    const dcId = nextDcId();
+    state = reduce(state, {
+      type: "BuildDatacenter",
+      specId: DATACENTER_CATALOG.garage!.id,
+      dcId,
+      regionId: state.map.regions[0]!.id,
+    });
+    const onBuild = vi.fn();
+    const store = createGameStore(state);
+    const region = state.map.regions[0]!;
+    render(
+      <StoreProvider store={store}>
+        <RegionPanel region={region} datacenters={state.datacenters} onClose={vi.fn()} onBuild={onBuild} />
+      </StoreProvider>,
+    );
+
+    expect(screen.getByText("SITE PLAN")).toBeTruthy();
+    expect(screen.getByTestId("region-lot-counts").textContent).toMatch(/^\d+ \/ \d+ lots free$/);
+    const dcLot = state.datacenters[0]!.lotId.split(":");
+    expect(screen.getByText(new RegExp(`LOT ${String.fromCharCode(65 + Number(dcLot[1]))}${Number(dcLot[2]) + 1}`))).toBeTruthy();
+
+    const freeLot = screen.getAllByRole("button", { name: /select to build a datacenter on it$/ })[0]!;
+    fireEvent.click(freeLot);
+    expect(onBuild).toHaveBeenCalledWith(freeLot.getAttribute("data-lot-id"));
+
+    fireEvent.click(screen.getByRole("button", { name: "BUILD HERE" }));
+    expect(onBuild).toHaveBeenLastCalledWith();
+  });
+
+  it("keeps the 'BUILD HERE' button and the region name uniquely queryable next to the site plan", () => {
+    const state = newGame(42);
+    renderRegionPanel(state);
+    const region = state.map.regions[0]!;
+    expect(screen.getAllByRole("button", { name: /build here/i })).toHaveLength(1);
+    // The site plan (labels, titles, description) never repeats the region name, so `getByText(/<region>/)` stays unambiguous.
+    const plan = screen.getByRole("group", { name: "SITE PLAN" }).closest("section")!;
+    expect(plan.textContent ?? "").not.toMatch(new RegExp(region.name, "i"));
+    expect(plan.innerHTML).not.toMatch(new RegExp(region.name, "i"));
+  });
 });
