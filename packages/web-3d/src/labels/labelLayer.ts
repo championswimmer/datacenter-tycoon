@@ -184,6 +184,7 @@ export class LabelLayer {
     chosen.forEach((spec, i) => {
       const label = order[i]!;
       label.id = spec.id;
+      if (label.el.dataset.labelId !== spec.id) label.el.dataset.labelId = spec.id; // for hit-testing (labelHit.ts)
       if (label.text !== spec.text) {
         label.el.textContent = spec.text;
         label.text = spec.text;
@@ -204,6 +205,7 @@ export class LabelLayer {
     for (const label of this.pool) {
       if (!order.includes(label)) {
         label.id = null;
+        delete label.el.dataset.labelId;
         if (label.shown) this.hide(label);
       }
     }

@@ -1,6 +1,8 @@
 import { Group, PerspectiveCamera, Scene } from "three";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { navigateToScene } from "../engine/routes";
 import { createEmitter, type ScreenSelectEvent } from "../engine/inputEvents";
+import type { ScenePick } from "../engine/scenePick";
 import type { SceneRoute } from "../engine/types";
 import { createInteractionStore } from "./interactionStore";
 import { InteractionController, type InteractionEngine } from "./interactionController";
@@ -27,7 +29,7 @@ function setup(options: { blocked?: boolean } = {}) {
     requestFrame: (cb) => frames.push(cb),
     cancelFrame: () => undefined,
   });
-  const event = (x = 0, y = 0, pointerType: ScreenSelectEvent["pointerType"] = "mouse"): ScreenSelectEvent => ({ clientX: 0, clientY: 0, ndcX: x, ndcY: y, pointerType });
+  const event = (x = 0, y = 0, pointerType: ScreenSelectEvent["pointerType"] = "mouse", clickCount: 1 | 2 = 1): ScreenSelectEvent => ({ clientX: 0, clientY: 0, ndcX: x, ndcY: y, pointerType, clickCount });
   return { controller, select, store, pick, dom, frames, event, setRoute: (r: SceneRoute) => (route = r), actions };
 }
 
@@ -90,5 +92,87 @@ describe("InteractionController", () => {
     controller.dispose();
     select.emit(event());
     expect(pick).not.toHaveBeenCalled();
+  });
+
+  describe("world: double-click / double-tap a region (#/region/<id>)", () => {
+    function world(picks: (ScenePick | null)[], pickOverlay?: (x: number, y: number) => ScenePick | null) {
+      const select = createEmitter<ScreenSelectEvent>();
+      const queue = [...picks];
+      const pick = vi.fn(() => queue.shift() ?? null);
+      const module = { id: "world", root: new Group(), pick };
+      const route: SceneRoute = { scene: "world" };
+      const engine = { select, controller: { activeModule: module, route }, rig: { camera: new PerspectiveCamera() } } as unknown as InteractionEngine;
+      const selected: (string | null)[] = [];
+      const controller = new InteractionController({
+        engine,
+        domElement: document.createElement("div"),
+        scene: new Scene(),
+        store: createInteractionStore(),
+        // The same wiring as `InteractionHost`: navigation is the real hash navigation the region panel uses.
+        actions: { navigate: (r) => navigateToScene(r), requestBuild: vi.fn(), selectRegion: (id) => selected.push(id) },
+        invalidate: vi.fn(),
+        isInputBlocked: () => false,
+        pickOverlay,
+      });
+      const emit = (clickCount: 1 | 2, pointerType: ScreenSelectEvent["pointerType"] = "mouse") =>
+        select.emit({ clientX: 0, clientY: 0, ndcX: 0, ndcY: 0, pointerType, clickCount });
+      return { controller, emit, selected, select };
+    }
+    const region = (regionId: string): ScenePick => ({ kind: "region", regionId });
+    // jsdom applies a fragment navigation on a task: let `#/world` settle before the test navigates away from it.
+    beforeEach(async () => {
+      if (window.location.hash === "#/world") return;
+      const changed = new Promise<void>((resolve) => window.addEventListener("hashchange", () => resolve(), { once: true }));
+      window.location.hash = "#/world";
+      await changed;
+    });
+
+    it("a single click only selects; a double on the same region navigates to its district", () => {
+      const { emit, selected, controller } = world([region("us-west"), region("us-west")]);
+      emit(1);
+      expect(selected).toEqual(["us-west"]);
+      expect(window.location.hash).toBe("#/world");
+      emit(2);
+      expect(window.location.hash).toBe("#/region/us-west");
+      expect(selected).toEqual(["us-west"]);
+      controller.dispose();
+    });
+
+    it("works for a double-tap on touch", () => {
+      const { emit, controller } = world([region("eu-central"), region("eu-central")]);
+      emit(1, "touch");
+      emit(2, "touch");
+      expect(window.location.hash).toBe("#/region/eu-central");
+      controller.dispose();
+    });
+
+    it("two quick clicks on different regions (or on the ocean) do not open anything", () => {
+      const { emit, selected, controller } = world([region("us-west"), region("eu-central"), null, null]);
+      emit(1);
+      emit(2);
+      expect(window.location.hash).toBe("#/world");
+      expect(selected).toEqual(["us-west", "eu-central"]);
+      emit(1);
+      emit(2);
+      expect(window.location.hash).toBe("#/world");
+      controller.dispose();
+    });
+
+    it("a region label (a DOM overlay) counts as its region: double-clicking the label opens it, even where the 3D pick misses", () => {
+      const overlay = vi.fn((x: number) => (x < 100 ? region("ap_northeast") : null));
+      const { select, selected, controller } = world([null, null], overlay);
+      select.emit({ clientX: 40, clientY: 40, ndcX: 0, ndcY: 0, pointerType: "mouse", clickCount: 1 });
+      expect(selected).toEqual(["ap_northeast"]);
+      select.emit({ clientX: 41, clientY: 40, ndcX: 0, ndcY: 0, pointerType: "mouse", clickCount: 2 });
+      expect(window.location.hash).toBe("#/region/ap_northeast");
+      controller.dispose();
+    });
+
+    it("a double whose first click was never seen (clickCount 2 without a prior select on that region) does not open", () => {
+      const { emit, controller } = world([region("us-west")]);
+      emit(2);
+      expect(window.location.hash).toBe("#/world");
+      controller.dispose();
+    });
   });
 });

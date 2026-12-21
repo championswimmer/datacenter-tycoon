@@ -174,6 +174,16 @@
   gap: 8px;
   overflow-y: auto;
   pointer-events: auto;
+  /* A double-tap on a region selects it with the first tap, which slides this panel in (a bottom sheet on phones, often over
+     the very spot being tapped). Let the second tap fall through to the map for the double-tap window; it then becomes
+     interactive. Not a transition: `pointer-events` is discrete, so the delayed keyframe holds the start value until it ends. */
+  animation: regionPanelArm 1ms linear 340ms backwards;
+}
+
+@keyframes regionPanelArm {
+  from {
+    pointer-events: none;
+  }
 }
 
 .regionPanel > * {
@@ -189,6 +199,27 @@
   font: inherit;
   font-weight: 700;
   cursor: pointer;
+}
+
+.openHint {
+  margin: 0;
+  color: var(--fg-1, #aab);
+  font-size: 11px;
+  text-align: center;
+}
+
+.openHintTouch {
+  display: none;
+}
+
+@media (pointer: coarse) {
+  .openHintMouse {
+    display: none;
+  }
+
+  .openHintTouch {
+    display: inline;
+  }
 }
 
 /* Phones: the region panel becomes a bottom sheet above the overlay switcher. */

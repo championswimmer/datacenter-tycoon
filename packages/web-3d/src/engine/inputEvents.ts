@@ -8,6 +8,13 @@ export interface ScreenSelectEvent {
   ndcX: number;
   ndcY: number;
   pointerType: "mouse" | "touch" | "pen";
+  /**
+   * 1 for a plain click / tap, 2 when it completes a double-click / double-tap (same pointer type, within a short window
+   * and a small radius of the previous select, with no camera gesture in between). The first select of a double is still
+   * delivered immediately as a `clickCount: 1` event, so a single tap never waits. Whether both hit the same *target* is
+   * for the interaction layer to decide.
+   */
+  clickCount: 1 | 2;
 }
 
 export interface Emitter<T> {

@@ -138,4 +138,20 @@ describe("selection list — district and world", () => {
     await user.keyboard("{Enter}");
     expect(window.location.hash).toBe("#/dc/dc-a");
   });
+
+  it("world: Enter on a region opens its district, the same as a double-click / double-tap on the map", async () => {
+    const user = userEvent.setup();
+    const state = createTestGame();
+    const regionId = String(state.map.regions[0]!.id);
+    render(
+      <StoreProvider store={createGameStore(state)}>
+        <SelectionList route={{ scene: "world" }} />
+      </StoreProvider>,
+    );
+    await user.keyboard("l");
+    await screen.findAllByRole("option");
+    await vi.waitFor(() => expect(document.activeElement).toBe(screen.getByRole("listbox")));
+    await user.keyboard("{Home}{Enter}");
+    expect(window.location.hash).toBe(`#/region/${regionId}`);
+  });
 });

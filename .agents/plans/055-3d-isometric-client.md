@@ -550,6 +550,7 @@ Pass criteria are in the script (fps ≥ 50 world/district on high-end, ≥ 30 o
 - **Keyboard-only build loop** is tested twice: jsdom (`SelectionList.test.tsx`) and headless Chromium (`e2e/a11y/keyboard.spec.ts`: start screen → regions → build lot → build DC → hall → place racks → inspect → contracts → accept).
 - **`prefers-reduced-motion`** (`engine/motionPrefs.ts`): camera moves snap (no easing), scene transitions become a 160 ms fade with no dolly, the cosmetic clock freezes (LED blink, traffic, workers, steam), new racks appear without the drop-in, tilt-shift is off and the sun stays put (look epic), CSS animations/transitions collapse. Unit-tested in each module.
 - Needs real-device verification: screen readers (VoiceOver, TalkBack) with the selection list.
+- **Double-click / double-tap a region (world):** opens `#/region/<id>` like the panel's "Enter" button; Enter in the Selection list already opened it, so keyboard and double-click agree. See `packages/web-3d/AGENTS.md` (input section). Needs real-device verification: double-tap feel on a phone (300 ms window, 24 px slop).
 
 ### #161 Deploy at `/3d/` on the same origin
 

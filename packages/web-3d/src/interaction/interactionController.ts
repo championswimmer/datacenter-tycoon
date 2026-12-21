@@ -13,7 +13,7 @@ import { isModalDialogOpen } from "../engine/inputBlock";
 import type { Emitter, ScreenSelectEvent } from "../engine/inputEvents";
 import type { SceneModule } from "../engine/sceneModule";
 import { sceneRouteKey, type SceneId, type SceneRoute } from "../engine/types";
-import type { ScenePick } from "../engine/scenePick";
+import { scenePickKey, type ScenePick } from "../engine/scenePick";
 import type { RenderModel } from "../model/types";
 import { clientToNdc } from "../engine/inputEvents";
 import type { DistrictSceneModule } from "../scenes/district/districtScene";
@@ -40,6 +40,11 @@ export interface InteractionControllerOptions {
   actions: PickActions;
   invalidate: () => void;
   isInputBlocked?: () => boolean;
+  /**
+   * World map only: resolves what a DOM overlay (a region label) shows at a client point. It wins over the 3D pick, so
+   * clicking, hovering or double-clicking a label acts on its region just like its pin.
+   */
+  pickOverlay?: (clientX: number, clientY: number) => ScenePick | null;
   /** Schedules `callback` for the next animation frame (hover throttling); injectable for tests. */
   requestFrame?: (callback: () => void) => number;
   cancelFrame?: (handle: number) => void;
@@ -49,8 +54,10 @@ export class InteractionController {
   readonly highlights = new HighlightRenderer();
   private model: RenderModel | undefined;
   private lastRouteKey = "";
+  /** Pick key of the previous select; a double only counts when both selects hit the same target. */
+  private lastSelectKey = "";
   private hoverFrame = 0;
-  private pendingHover: { ndcX: number; ndcY: number } | null = null;
+  private pendingHover: { ndcX: number; ndcY: number; clientX: number; clientY: number } | null = null;
   private readonly unsubscribers: (() => void)[] = [];
   private readonly isBlocked: () => boolean;
   private readonly requestFrame: (callback: () => void) => number;
@@ -86,6 +93,15 @@ export class InteractionController {
     this.sync();
   }
 
+  /** `pickAt` for a pointer event: a world label under the pointer counts as its region. */
+  private pickAtPointer(clientX: number, clientY: number, ndcX: number, ndcY: number): ScenePick | null {
+    if (this.activeSceneId === "world") {
+      const overlay = this.options.pickOverlay?.(clientX, clientY);
+      if (overlay) return overlay;
+    }
+    return this.pickAt(ndcX, ndcY);
+  }
+
   /** Resolve a screen point with the active scene's picker. */
   pickAt(ndcX: number, ndcY: number): ScenePick | null {
     const module = this.options.engine.controller.activeModule;
@@ -105,8 +121,12 @@ export class InteractionController {
     if (key !== this.lastRouteKey) {
       const hadRoute = this.lastRouteKey !== "";
       this.lastRouteKey = key;
-      // Leaving a scene drops its hover / selection / placement (a move in progress survives navigation).
-      if (hadRoute) this.options.store.reset({ keepMove: true });
+      // Leaving a scene drops its hover / selection / placement (a move in progress survives navigation) and any
+      // half-finished double-click.
+      if (hadRoute) {
+        this.lastSelectKey = "";
+        this.options.store.reset({ keepMove: true });
+      }
     }
     const plan = planHighlights(this.options.store.get(), this.context());
     if (this.highlights.apply(plan)) this.options.invalidate();
@@ -143,12 +163,19 @@ export class InteractionController {
   }
 
   private onSelect(event: ScreenSelectEvent): void {
-    if (this.isBlocked()) return;
+    if (this.isBlocked()) {
+      this.lastSelectKey = "";
+      return;
+    }
     const sceneId = this.activeSceneId;
     if (!sceneId) return;
-    const pick = this.pickAt(event.ndcX, event.ndcY);
+    const pick = this.pickAtPointer(event.clientX, event.clientY, event.ndcX, event.ndcY);
     const store = this.options.store;
-    routePick(pick, sceneId, store.get(), store, this.options.actions);
+    // Double-click / double-tap = the engine saw two quick, near, gesture-free selects AND both hit the same target.
+    const pickKey = scenePickKey(pick);
+    const clickCount = event.clickCount === 2 && pickKey !== "" && pickKey === this.lastSelectKey ? 2 : 1;
+    this.lastSelectKey = clickCount === 2 ? "" : pickKey;
+    routePick(pick, sceneId, store.get(), store, this.options.actions, clickCount);
     store.setHover(event.pointerType === "touch" ? null : pick);
   }
 
@@ -160,7 +187,7 @@ export class InteractionController {
     const target = event.currentTarget as HTMLElement | null;
     const rect = (target ?? this.options.domElement).getBoundingClientRect();
     const [ndcX, ndcY] = clientToNdc(event.clientX, event.clientY, rect);
-    this.pendingHover = { ndcX, ndcY };
+    this.pendingHover = { ndcX, ndcY, clientX: event.clientX, clientY: event.clientY };
     if (this.hoverFrame) return;
     this.hoverFrame = this.requestFrame(() => {
       this.hoverFrame = 0;
@@ -168,7 +195,7 @@ export class InteractionController {
       this.pendingHover = null;
       if (!pending || this.disposed) return;
       if (this.isBlocked()) return this.clearHover();
-      this.options.store.setHover(this.pickAt(pending.ndcX, pending.ndcY));
+      this.options.store.setHover(this.pickAtPointer(pending.clientX, pending.clientY, pending.ndcX, pending.ndcY));
     });
   }
 

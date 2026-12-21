@@ -23,6 +23,12 @@ export function routePick(
   state: InteractionState,
   store: InteractionStore,
   actions: PickActions,
+  /**
+   * 1 = a plain click / tap (default), 2 = the second click of a double-click / double-tap on the *same* pick (checked by
+   * the interaction controller). Only the world map acts on it today (it opens the region); every other scene treats a
+   * double as one more plain click, so district / hall behave exactly as before.
+   */
+  clickCount: 1 | 2 = 1,
 ): void {
   if (scene === "hall") {
     if (!pick) return store.select(null);
@@ -47,7 +53,10 @@ export function routePick(
     return;
   }
 
-  // World: a region marker opens the region panel (build / enter from there); the open ocean clears the selection.
+  // World: a double-click / double-tap on a region opens its district, the same navigation as the panel's "Enter" button
+  // and the keyboard (the Selection list calls this without `selectRegion`, so Enter on a region opens it too).
+  if (clickCount === 2 && pick?.kind === "region") return actions.navigate({ scene: "district", regionId: pick.regionId });
+  // A single click: a region marker opens the region panel (build / enter from there); the open ocean clears the selection.
   if (actions.selectRegion) return actions.selectRegion(pick?.kind === "region" ? pick.regionId : null);
   if (pick?.kind === "region") actions.navigate({ scene: "district", regionId: pick.regionId });
 }

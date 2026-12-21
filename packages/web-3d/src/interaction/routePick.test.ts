@@ -64,3 +64,32 @@ describe("routePick (#141): one place for click / tap routing", () => {
     expect(actions.navigate).not.toHaveBeenCalled();
   });
 });
+
+describe("routePick: double-click / double-tap (clickCount 2)", () => {
+  it("world: the second click of a double on a region opens its district, even with a region selector", () => {
+    const { actions, store } = setup();
+    const selectRegion = vi.fn();
+    actions.selectRegion = selectRegion;
+    routePick({ kind: "region", regionId: "us-west" }, "world", store.get(), store, actions, 2);
+    expect(actions.navigate).toHaveBeenCalledWith({ scene: "district", regionId: "us-west" });
+    expect(selectRegion).not.toHaveBeenCalled();
+  });
+
+  it("world: a double on the open ocean does nothing special (it clears the selection like a single click)", () => {
+    const { actions, store } = setup();
+    const selectRegion = vi.fn();
+    actions.selectRegion = selectRegion;
+    routePick(null, "world", store.get(), store, actions, 2);
+    expect(actions.navigate).not.toHaveBeenCalled();
+    expect(selectRegion).toHaveBeenCalledWith(null);
+  });
+
+  it("district and hall treat a double as one more plain click", () => {
+    const { store, actions } = setup();
+    const rack = { kind: "rack", datacenterId: "dc-1", rackId: "r1", row: 1, position: 2 } as const;
+    routePick(rack, "hall", store.get(), store, actions, 2);
+    expect(store.get().selection).toEqual(rack);
+    routePick({ kind: "buildLot", regionId: "r-1" }, "district", store.get(), store, actions, 2);
+    expect(actions.requestBuild).toHaveBeenCalledWith("r-1");
+  });
+});

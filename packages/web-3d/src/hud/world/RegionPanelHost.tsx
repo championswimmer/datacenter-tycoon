@@ -42,6 +42,10 @@ export function RegionPanelHost() {
           >
             Enter {region.city} district →
           </button>
+          <p className={styles.openHint} data-testid="region-open-hint">
+            <span className={styles.openHintMouse}>Tip: double-click a region on the map to open it.</span>
+            <span className={styles.openHintTouch}>Tip: double-tap a region on the map to open it.</span>
+          </p>
           <RegionPanel
             region={region}
             datacenters={datacenters}

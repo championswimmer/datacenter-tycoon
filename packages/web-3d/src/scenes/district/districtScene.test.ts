@@ -114,7 +114,7 @@ describe("district scene", () => {
     const { scene, select, camera, navigate } = mounted(model, regionId);
     const lot = scene.getLayout()!.lots[0]!;
     lookDownAt(camera, lot.origin.x, lot.origin.z);
-    select.emit({ clientX: 0, clientY: 0, ndcX: 0, ndcY: 0, pointerType: "mouse" });
+    select.emit({ clientX: 0, clientY: 0, ndcX: 0, ndcY: 0, pointerType: "mouse", clickCount: 1 });
     expect(navigate).not.toHaveBeenCalled();
     scene.dispose();
   });
