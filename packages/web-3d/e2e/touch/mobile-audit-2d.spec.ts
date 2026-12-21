@@ -64,7 +64,8 @@ for (const phone of PHONES) {
       test.setTimeout(120_000);
       await openLiquidFloor(page);
 
-      // One decorative branch per slot (hyperscale: 8 rows x 25), every piece of it inert to touch.
+      // One decorative branch per mounted slot (hyperscale: 8 rows x 25, windowed: only the cards near the screen mount),
+      // every piece of it inert to touch.
       const inert = await page.evaluate(`(function () {
         var branches = Array.prototype.slice.call(document.querySelectorAll('${FLOOR} [data-pipe-branch]'));
         var slots = document.querySelectorAll('${FLOOR} [data-slot-label]').length;
@@ -85,7 +86,8 @@ for (const phone of PHONES) {
         return { branches: branches.length, slots: slots, lists: lists.length, bad: bad, small: small,
           pageOverflowX: document.documentElement.scrollWidth - window.innerWidth };
       })()`) as { branches: number; slots: number; lists: number; bad: string[]; small: number; pageOverflowX: number };
-      expect(inert.branches).toBe(200);
+      expect(inert.branches).toBeGreaterThan(0);
+      expect(inert.branches, "the 200-card floor is windowed on a phone").toBeLessThan(120);
       expect(inert.branches).toBe(inert.slots);
       expect(inert.lists).toBe(8);
       expect(inert.bad).toEqual([]);
@@ -141,31 +143,77 @@ for (const phone of PHONES) {
 test.describe("2D liquid floor at desktop width", () => {
   test.use({ viewport: { width: 1440, height: 900 } });
 
-  test("pipe trunks span every slot column (hyperscale, 25 columns)", async ({ page }) => {
+  test("pipe trunks span every slot column (hyperscale, 25 columns, windowed)", async ({ page }) => {
     test.setTimeout(120_000);
     await openLiquidFloor(page);
-    const rows = (await page.evaluate(`(function () {
-      var out = [];
-      var seen = new Set();
-      document.querySelectorAll('${FLOOR} [data-pipe-branch]').forEach(function (b) {
-        var row = b.parentElement.parentElement;
-        if (seen.has(row)) return;
-        seen.add(row);
-        var slots = Array.prototype.slice.call(row.children).filter(function (c) { return c.querySelector("[data-pipe-branch]"); });
-        var first = slots[0].getBoundingClientRect(), last = slots[slots.length - 1].getBoundingClientRect();
-        var trunk = parseFloat(getComputedStyle(row, "::before").width), ret = parseFloat(getComputedStyle(row, "::after").width);
-        out.push({ slots: slots.length, span: last.right - first.left, trunk: trunk, ret: ret, rowWidth: row.getBoundingClientRect().width });
-      });
-      return out;
-    })()`)) as Array<{ slots: number; span: number; trunk: number; ret: number; rowWidth: number }>;
-    expect(rows).toHaveLength(8);
-    for (const row of rows) {
-      expect(row.slots).toBe(25);
-      expect(Math.abs(row.trunk - row.span), `supply trunk ${row.trunk} vs slots ${row.span}`).toBeLessThanOrEqual(1);
-      expect(Math.abs(row.ret - row.span), `return trunk ${row.ret} vs slots ${row.span}`).toBeLessThanOrEqual(1);
-    }
+    const measure = () =>
+      page.evaluate(`(function () {
+        var rowsEl = document.querySelector('${FLOOR} [data-floor-rows]');
+        var rows = Array.prototype.slice.call(rowsEl.children);
+        var first = rows.filter(function (r) { return r.querySelector("[data-pipe-branch]"); })[0];
+        var slots = Array.prototype.slice.call(first.children).filter(function (c) { return c.hasAttribute("data-slot-position"); });
+        var a = slots[0].getBoundingClientRect(), b = slots[1].getBoundingClientRect();
+        return {
+          scroller: rowsEl.parentElement.scrollLeft,
+          rowCount: rows.length,
+          placeholders: rows.filter(function (r) { return r.hasAttribute("data-placeholder"); }).length,
+          firstRowSlots: slots.length,
+          firstPosition: Number(slots[0].dataset.slotPosition),
+          lastPosition: Number(slots[slots.length - 1].dataset.slotPosition),
+          firstLeft: a.left, firstWidth: a.width, pitch: b.left - a.left,
+          lastRight: slots[slots.length - 1].getBoundingClientRect().right,
+          rowWidth: first.getBoundingClientRect().width,
+          trunks: rows.map(function (r) { return { trunk: parseFloat(getComputedStyle(r, "::before").width), ret: parseFloat(getComputedStyle(r, "::after").width) }; })
+        };
+      })()`) as Promise<{
+        scroller: number; rowCount: number; placeholders: number; firstRowSlots: number; firstPosition: number; lastPosition: number;
+        firstLeft: number; firstWidth: number; pitch: number; lastRight: number; rowWidth: number;
+        trunks: Array<{ trunk: number; ret: number }>;
+      }>;
+
+    const left = await measure();
+    expect(left.rowCount).toBe(8);
+    // Windowed: not every column of the 25-wide hall is mounted at 1440px, and the first column is.
+    expect(left.firstPosition).toBe(0);
+    expect(left.firstRowSlots).toBeLessThan(25);
+    expect(left.firstRowSlots).toBeGreaterThan(10);
+    // The trunks span all 25 columns in every row, mounted or a placeholder: 24 pitches plus one slot.
+    const fullSpan = 24 * left.pitch + left.firstWidth;
+    left.trunks.forEach((t, row) => {
+      expect(Math.abs(t.trunk - fullSpan), `row ${row} supply trunk ${t.trunk} vs ${fullSpan}`).toBeLessThanOrEqual(1);
+      expect(Math.abs(t.ret - fullSpan), `row ${row} return trunk ${t.ret} vs ${fullSpan}`).toBeLessThanOrEqual(1);
+    });
     // Tracks really do overflow the row box here, so this guards the case a width:100% trunk would get wrong.
-    expect(rows[0]!.span).toBeGreaterThan(rows[0]!.rowWidth);
+    expect(fullSpan).toBeGreaterThan(left.rowWidth);
+
+    // Scroll the hall sideways: the far columns mount and the trunk still ends exactly at the last slot.
+    await page.evaluate(`(function () { var s = document.querySelector('${FLOOR} [data-floor-rows]').parentElement; s.scrollLeft = s.scrollWidth; })()`);
+    await page.waitForTimeout(300);
+    const right = await measure();
+    expect(right.scroller).toBeGreaterThan(0);
+    expect(right.lastPosition).toBe(24);
+    const trunkRight = left.firstLeft - right.scroller + right.trunks[0]!.trunk;
+    expect(Math.abs(trunkRight - right.lastRight), "supply trunk ends at the last slot").toBeLessThanOrEqual(1);
     if (process.env.LIQUID_SHOT_DIR) await page.screenshot({ path: `${process.env.LIQUID_SHOT_DIR}/liquid-floor-1440.png` });
+  });
+
+  test("keyboard focus reaches slots that are not mounted and scrolls them into view (hyperscale)", async ({ page }) => {
+    test.setTimeout(120_000);
+    await openLiquidFloor(page);
+    const slot = (row: number, position: number) =>
+      page.locator(`${FLOOR} [data-slot-row="${row}"][data-slot-position="${position}"]`);
+    await expect(slot(0, 24)).toHaveCount(0);
+
+    await slot(0, 0).locator("xpath=descendant-or-self::button").first().focus();
+    await page.keyboard.press("End");
+    await expect(slot(0, 24)).toHaveCount(1);
+    await expect(slot(0, 24).locator("xpath=descendant-or-self::button").first()).toBeFocused();
+    await expect(slot(0, 24).locator("xpath=descendant-or-self::button").first()).toBeInViewport();
+
+    await page.keyboard.press("ArrowDown");
+    await expect(slot(1, 24).locator("xpath=descendant-or-self::button").first()).toBeFocused();
+    await page.keyboard.press("Home");
+    await expect(slot(1, 0).locator("xpath=descendant-or-self::button").first()).toBeFocused();
+    await expect(slot(1, 0).locator("xpath=descendant-or-self::button").first()).toBeInViewport();
   });
 });
