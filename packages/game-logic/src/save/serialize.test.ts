@@ -10,6 +10,8 @@ import { serialize, deserialize, migrate, SAVE_VERSION, type SaveEnvelope } from
 import { newGame } from "../state/newGame.js";
 import { reduce } from "../state/reduce.js";
 import { advanceSubtick } from "../sim/subtick.js";
+import { regionLotAutoPickOrder } from "../entities/region-grid.js";
+import { generateRegionGrid } from "../sim/region-grid.js";
 import { DAYS_PER_TICK } from "../balance/maintenance.js";
 
 const datacenterId = (value: string): DatacenterId => value as DatacenterId;
@@ -554,4 +556,109 @@ test("serialize mid-month state resumes deterministic failures, repairs, SLA out
 	assert.equal(fromOriginal.player.reliability.recentOutcomes.at(-1)?.kind, "fulfilled");
 	assert.ok(fromOriginal.ledger.length > 0);
 	assert.ok(fromOriginal.contractMarket.length > 0);
+});
+
+// ---- Region lot grid (save v15) ----
+
+function toLegacyV14(state: ReturnType<typeof newGame>): SaveEnvelope<never> {
+	// A v14 save has no region grids and no datacenter lotIds.
+	const legacy = JSON.parse(serialize(state)) as SaveEnvelope<PersistedGameState>;
+	legacy.saveVersion = 14;
+	for (const region of legacy.state.map.regions) {
+		delete (region as { grid?: unknown }).grid;
+	}
+	for (const datacenter of legacy.state.datacenters) {
+		delete (datacenter as { lotId?: string }).lotId;
+	}
+	return legacy as unknown as SaveEnvelope<never>;
+}
+
+test("SAVE_VERSION is 15 and serialize persists region grids and datacenter lotIds", () => {
+	assert.equal(SAVE_VERSION, 15);
+	let state = newGame(42, { startingCash: 3_000_000 });
+	state = reduce(state, {
+		type: "BuildDatacenter",
+		specId: DATACENTER_CATALOG.garage.id,
+		dcId: datacenterId("dc-lot"),
+		regionId: REGION_CATALOG.us_east.id,
+	});
+	const restored = deserialize(serialize(state));
+	assert.deepEqual(restored.map, state.map);
+	assert.equal(restored.datacenters[0]!.lotId, state.datacenters[0]!.lotId);
+	assert.deepEqual(restored.datacenters, state.datacenters);
+});
+
+test("migrate upgrades v14 saves by generating region grids from the seed and assigning lots in (builtAtTick, id) order", () => {
+	let state = newGame(42, { startingCash: 20_000_000 });
+	const regionId = REGION_CATALOG.us_east.id;
+	const build = (id: string, tick: number) => {
+		state = reduce({ ...state, tick }, {
+			type: "BuildDatacenter",
+			specId: DATACENTER_CATALOG.garage.id,
+			dcId: datacenterId(id),
+			regionId,
+		});
+	};
+	// Built out of id order on purpose: (builtAtTick, id) decides who gets the better lot.
+	build("dc-b", 0);
+	build("dc-a", 0);
+	build("dc-early-id-late-tick", 3);
+	const expectedOrder = regionLotAutoPickOrder(generateRegionGrid(42, regionId));
+	const legacy = toLegacyV14(state);
+
+	const migrated = migrate(legacy);
+	assert.equal(migrated.saveVersion, SAVE_VERSION);
+	for (const region of migrated.state.map.regions) {
+		assert.deepEqual(region.grid, generateRegionGrid(42, region.id));
+	}
+	const lotOf = (id: string) => migrated.state.datacenters.find((dc) => dc.id === id)!.lotId;
+	assert.equal(lotOf("dc-a"), expectedOrder[0]!.id);
+	assert.equal(lotOf("dc-b"), expectedOrder[1]!.id);
+	assert.equal(lotOf("dc-early-id-late-tick"), expectedOrder[2]!.id);
+
+	// Migrating twice (e.g. v15 passthrough of the result) is idempotent.
+	const again = migrate({ saveVersion: SAVE_VERSION, state: migrated.state });
+	assert.deepEqual(again.state.map, migrated.state.map);
+	assert.deepEqual(again.state.datacenters, migrated.state.datacenters);
+});
+
+test("migrate extends the grid with buildable rows when a region holds more datacenters than lots", () => {
+	let state = newGame(7, { startingCash: 100_000_000 });
+	const regionId = REGION_CATALOG.us_east.id;
+	const baseGrid = generateRegionGrid(7, regionId);
+	const buildable = baseGrid.lots.filter((lot) => lot.kind === "buildable").length;
+	// Build more datacenters than the grid has lots by shrinking the grid first, then dropping it from the save.
+	const small = { cols: 2, rows: 1, lots: [
+		{ id: `${regionId}:0:0`, col: 0, row: 0, kind: "buildable" as const },
+		{ id: `${regionId}:1:0`, col: 1, row: 0, kind: "buildable" as const },
+	] };
+	state = { ...state, map: { ...state.map, regions: state.map.regions.map((r) => (r.id === regionId ? { ...r, grid: small } : r)) } };
+	state = reduce(state, { type: "BuildDatacenter", specId: DATACENTER_CATALOG.garage.id, dcId: datacenterId("dc-1"), regionId });
+	state = reduce(state, { type: "BuildDatacenter", specId: DATACENTER_CATALOG.garage.id, dcId: datacenterId("dc-2"), regionId });
+	const legacy = toLegacyV14(state);
+	// Pile on extra datacenters (no lots) beyond what the generated grid can hold.
+	const extra = buildable + 3;
+	const template = legacy.state.datacenters[0]!;
+	for (let index = 0; index < extra; index += 1) {
+		legacy.state.datacenters.push({ ...template, id: datacenterId(`dc-extra-${String(index).padStart(3, "0")}`) } as never);
+	}
+
+	const migrated = migrate(legacy);
+	const region = migrated.state.map.regions.find((r) => r.id === regionId)!;
+	const lotIds = migrated.state.datacenters.map((dc) => dc.lotId);
+	assert.equal(new Set(lotIds).size, lotIds.length, "every datacenter has its own lot");
+	assert.ok(region.grid.rows > baseGrid.rows, "grid grew");
+	assert.equal(region.grid.lots.length, region.grid.cols * region.grid.rows);
+	assert.deepEqual(region.grid.lots.slice(0, baseGrid.lots.length), baseGrid.lots);
+	for (const id of lotIds) {
+		assert.equal(region.grid.lots.find((lot) => lot.id === id)?.kind, "buildable");
+	}
+});
+
+test("migrate keeps v13 saves loadable and gives them lots too", () => {
+	const legacy = toLegacyV14(newGame(11));
+	legacy.saveVersion = 13;
+	const migrated = migrate(legacy);
+	assert.equal(migrated.saveVersion, SAVE_VERSION);
+	assert.ok(migrated.state.map.regions.every((region) => region.grid.lots.length > 0));
 });

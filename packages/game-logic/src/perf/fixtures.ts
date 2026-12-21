@@ -7,6 +7,7 @@ import { withDerivedContractViews } from "../contracts/lifecycle.js";
 import { canMoveRack, canPlaceRack, datacenterContractCapacitySummary, datacenterInstalledCapacity } from "../entities/datacenter.js";
 import { summarizeDistinctCapacityPools, summarizeFabricCapacityForDatacenter, validateFabricLinkRequest } from "../entities/fabric.js";
 import { canBuildInRegion } from "../entities/region.js";
+import { regionLotAutoPickOrder } from "../entities/region-grid.js";
 import { generateMap } from "../sim/mapgen.js";
 import { createRng } from "../sim/rng.js";
 import type { Action } from "../state/reduce.js";
@@ -312,6 +313,10 @@ function buildDatacenters(
 			const spec = selectDatacenterSpec(profile, ordinal);
 			const fiberReady = dcIndex <= profile.fabricGroupSize;
 			const id = datacenterId(`dc-${region.id}-${dcIndex + 1}`);
+			const lot = regionLotAutoPickOrder(region.grid)[dcIndex];
+			if (!lot) {
+				throw new Error(`Performance fixture needs ${dcIndex + 1} lots in ${region.id}`);
+			}
 			return {
 				id,
 				name: `${spec.name} ${regionIndex + 1}-${dcIndex + 1}`,
@@ -319,6 +324,7 @@ function buildDatacenters(
 				placements: buildPlacements(rng, profile, { id, spec }, ordinal * profile.racksPerDatacenter),
 				builtAtTick: rackAgeTick(profile.currentTick, 1 + ((ordinal + regionIndex) % 12)),
 				regionId: region.id,
+				lotId: lot.id,
 				maintenanceStaff: 1 + ((ordinal + dcIndex) % 4),
 				upgrades: buildUpgradeProgress(spec.id, fiberReady),
 			} satisfies Datacenter;

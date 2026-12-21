@@ -17,6 +17,7 @@ See [`../skills/planning/SKILL.md`](../skills/planning/SKILL.md) for the full fo
 - [054 — Unified 2D & 3D Web Frontend](./054-unified-2d-3d-web-frontend.md) — status: completed
 - [055 — 3D Isometric Client (three.js / React Three Fiber)](./055-3d-isometric-client.md) — status: started
 - [056 — World Region Metric Bars](./056-world-region-metric-bars.md) — status: started
+- [057 — Region Lot Grid](./057-region-lot-grid.md) — status: started
 
 ## Archive
 
@@ -32,6 +33,7 @@ Completed plans have been moved to [`./archive`](./archive/README.md) so the act
 - If future work touches **online identity, leaderboard transport, backend persistence modes, CLI↔server score sync, localhost-vs-production API configuration, or server-stack migration to Bun/Elysia/Drizzle**, read [`038-backend-leaderboard-foundation.md`](./archive/038-backend-leaderboard-foundation.md), [`042-online-identity-cli-sync-and-dev-db-modes.md`](./042-online-identity-cli-sync-and-dev-db-modes.md), and [`043-server-migration-to-bun-elysia-and-drizzle.md`](./043-server-migration-to-bun-elysia-and-drizzle.md) first. Together they define the current server API surface, the follow-on online integration work, and the planned runtime/framework/ORM migration.
 - If future work touches **shared derived gameplay answers** like contract fit, capacity availability, live/history bucketing, maintenance affordances, move-target discovery, or upgrade affordances/effective infrastructure views, read [`035-shared-gameplay-query-surface.md`](./archive/035-shared-gameplay-query-surface.md) first. It defines the boundary between consumer formatting and authoritative `game-logic` queries.
 - If future work touches **datacenter upgrades, effective facility capacities, cooling/network/power retrofit progression, generator-vs-grid accounting, or fiber-fabric eligibility**, read [`036-datacenter-upgrade-framework.md`](./archive/036-datacenter-upgrade-framework.md) first. It defines the base-vs-effective infrastructure model, the catalog-driven upgrade-track architecture, and the rule that future upgrades extend catalog tracks instead of patching `Datacenter.spec` or UI-local helpers.
+- If future work touches **where datacenters are built inside a region, region lot grids/roads/infrastructure lots, `Datacenter.lotId`, the `BuildDatacenter` `lotId` option, or district rendering**, read [`057-region-lot-grid.md`](./057-region-lot-grid.md) first. It defines the game-logic lot model, the auto-pick rule, the save v15 migration and the per-client rollout phases.
 - Use `npm run audit:query-boundary` after touching `web` or `cli` contract/capacity/move code. It greps for common signs that gameplay interpretation has leaked back out of `game-logic`.
 
 ## Conventions

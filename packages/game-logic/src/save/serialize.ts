@@ -2,16 +2,19 @@ import { contractsFromState, stripDerivedContractViews, withDerivedContractViews
 import { withContractSlaDefaults } from "../contracts/sla.js";
 import { createEmptyRegionFabric } from "../entities/fabric.js";
 import { backfillFinancialHistoryFromLedger } from "../state/financial-history.js";
+import { attachRegionLots, type LegacyDatacenter, type LegacyRegion } from "../state/region-lots.js";
 import type { GameState, PersistedGameState, Subtick } from "../types.js";
 
-export const SAVE_VERSION = 14;
+export const SAVE_VERSION = 15;
 
 export interface SaveEnvelope<TState = PersistedGameState> {
 	saveVersion: number;
 	state: TState;
 }
 
-type LegacyPersistedGameState = PersistedGameState & {
+type LegacyPersistedGameState = Omit<PersistedGameState, "map" | "datacenters"> & {
+	map: Omit<PersistedGameState["map"], "regions"> & { regions: LegacyRegion[] };
+	datacenters: LegacyDatacenter[];
 	subtick?: Subtick;
 	financialHistory?: PersistedGameState["financialHistory"];
 };
@@ -37,7 +40,7 @@ function attachEmptyRegionalFabrics(state: LegacyPersistedGameState): LegacyPers
 	};
 }
 
-function attachInitialSubtick(state: LegacyPersistedGameState): PersistedGameState {
+function attachInitialSubtick(state: LegacyPersistedGameState): LegacyPersistedGameState {
 	return {
 		...state,
 		subtick: (state.subtick ?? (0 as Subtick)) as Subtick,
@@ -58,7 +61,7 @@ function attachContractSlaDefaults(state: PersistedGameState): PersistedGameStat
 	};
 }
 
-function attachFinancialHistory(state: LegacyPersistedGameState): PersistedGameState {
+function attachFinancialHistory(state: LegacyPersistedGameState): LegacyPersistedGameState {
 	return {
 		...state,
 		financialHistory:
@@ -77,13 +80,22 @@ function rehydrateDerivedContractViews(state: PersistedGameState): GameState {
 }
 
 function attachModernDefaults(state: LegacyPersistedGameState): GameState {
-	return rehydrateDerivedContractViews(attachContractSlaDefaults(attachFinancialHistory(attachInitialSubtick(state))));
+	return rehydrateDerivedContractViews(
+		attachContractSlaDefaults(attachRegionLots(attachFinancialHistory(attachInitialSubtick(state)))),
+	);
 }
 
 export function migrate(envelope: SaveEnvelope<LegacyPersistedGameState>): SaveEnvelope<GameState> {
 	if (envelope.saveVersion === SAVE_VERSION) {
 		return {
 			...envelope,
+			state: attachModernDefaults(envelope.state),
+		};
+	}
+
+	if (envelope.saveVersion === 14) {
+		return {
+			saveVersion: SAVE_VERSION,
 			state: attachModernDefaults(envelope.state),
 		};
 	}
