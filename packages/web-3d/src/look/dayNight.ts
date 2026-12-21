@@ -187,3 +187,41 @@ export class DayNightClock {
     return skyAt(timeOfDayAt(tick, subtick, this.held), seasonAt(tick, subtick, this.held));
   }
 }
+
+// ── per-scene lighting ────────────────────────────────────────────────────────────────────────────────────────────
+
+/**
+ * Which light a scene is lit by. Only the region (district) view follows the sun: the whole world is never day or night
+ * at once, so the world map stays in one fixed daylight, and the datacenter hall is indoors under constant ceiling lights.
+ */
+export type LightingEnvironment = "world" | "district" | "hall";
+
+/** Mild season (spring/autumn) used by every fixed sky. */
+export const FIXED_SEASON = seasonOf(3, 1);
+
+/** World map: a fixed noon. Bright, short shadows, nothing tied to the game clock. */
+export const WORLD_SKY: SkyState = skyAt(0.5, FIXED_SEASON);
+
+/**
+ * Datacenter hall: constant indoor lighting. A neutral cool-white key light from almost straight overhead (ceiling
+ * fixtures: short shadows under the racks), an even neutral fill and no night: LEDs keep their daytime strength.
+ */
+export const INDOOR_SKY: SkyState = (() => {
+  const d: [number, number, number] = [0.18, 1, 0.24];
+  const len = Math.hypot(d[0], d[1], d[2]);
+  const lightDirection: [number, number, number] = [d[0] / len, d[1] / len, d[2] / len];
+  return {
+    timeOfDay: 0.5,
+    sunElevationDeg: (Math.asin(lightDirection[1]) * 180) / Math.PI,
+    lightDirection,
+    lightColor: hexToRgb("#f4f8ff"),
+    lightIntensity: 2.1,
+    hemisphereSky: hexToRgb("#eef3fb"),
+    hemisphereGround: hexToRgb("#b8c2cc"),
+    hemisphereIntensity: 1.5,
+    background: hexToRgb("#c9d7e6"),
+    glassSky: hexToRgb("#8fb6d9"),
+    glassHorizon: hexToRgb("#e6eef6"),
+    night: 0,
+  };
+})();

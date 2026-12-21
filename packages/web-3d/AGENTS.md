@@ -236,8 +236,13 @@ the barrel `src/render/index.ts` exports them. Rules:
   `frameloop="demand"` idles look like low fps). Prefs persist in `dctycoon.web3d.look.v1`. `prefers-reduced-motion` drops tilt-shift
   and freezes the sun.
 - **QA URL flags** (not persisted): `?quality=low|medium|high|auto`, `?fx=-ao,-bloom,-tilt,-lut,-smaa,-post`,
-  `?tod=0..1` (pin time of day).
-- **Day/night:** a cosmetic day is 120 game days (`GAME_DAYS_PER_COSMETIC_DAY`), derived from tick + subtick + held tick
+  `?tod=0..1` (pin the district's time of day).
+- **Per-scene lighting:** only the **region (district) view** has a day/night cycle. The world map is one fixed daylight
+  (`WORLD_SKY`, noon: the whole world is never day or night at once) and the datacenter hall is constant indoor lighting
+  (`INDOOR_SKY`: neutral cool-white key light from almost overhead, no night glow). `LookRig` reads the shown scene from
+  `getActiveEngine().route` each frame (it switches at the transition's fade midpoint) and calls `LookController.setEnvironment`;
+  `?tod=` and the settings switch only affect the district.
+- **Day/night (district):** a cosmetic day is 120 game days (`GAME_DAYS_PER_COSMETIC_DAY`), derived from tick + subtick + held tick
   fraction; the season comes from `tickToGameDate`. `nightGlow` (0..1) drives window emissive, rack LED intensity and the glass.
   Night is a bright blue hour on purpose; anything that should light up at night multiplies by `nightGlow.value`.
 - **Theme:** `theme/sunny.css` overrides the shared `--bg-*`, `--fg-*`, `--neon-*`, radius and font tokens under
