@@ -413,16 +413,14 @@ export function createWorldScene(options: WorldSceneOptions = {}): WorldSceneMod
     const exact = hits[0]?.object.userData.regionId as string | undefined;
     if (exact) return exact;
     if (!viewport || viewport.width <= 0 || viewport.height <= 0) return null;
-    // Missed the cylinders: forgive a tap near a pin or on a region label (screen-space, so the target does not shrink as
-    // the camera zooms out on a phone).
+    // Missed the cylinders: forgive a tap near a pin (screen-space, so the target does not shrink as the camera zooms out on
+    // a phone). Label taps never get here: the interaction controller resolves them first via `pickRegionLabel`.
     camera.updateMatrixWorld();
     screenTargets.length = 0;
     for (const site of sites.values()) {
-      const anchor = scene.getRegionAnchor(site.region.id);
       screenTargets.push({
         id: site.region.id,
         pin: toPixels(site.x, site.baseY + site.targetHeight + PIN_LIFT, site.z, camera, viewport.width, viewport.height),
-        label: anchor ? toPixels(anchor.x, anchor.y, anchor.z, camera, viewport.width, viewport.height) : null,
       });
     }
     return pickRegionOnScreen({ x: (ndcX * 0.5 + 0.5) * viewport.width, y: (-ndcY * 0.5 + 0.5) * viewport.height }, screenTargets);

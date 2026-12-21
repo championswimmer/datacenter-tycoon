@@ -350,8 +350,8 @@ How the pieces fit:
 - **Shared modals under the HUD:** `Hud.module.css` keeps every `[role="presentation"]` backdrop below the top bar and caps phone sheets to what is left; the session notice
   (`App.tsx`) hides while an `aria-modal` dialog is open (`useModalDialogOpen`). Phone bottom sheets (region panel, rack inspector) use `z-index: 3` so they cover the
   bottom-left cluster instead of hiding behind it.
-- **Taps on the world map** (`scenes/world/regionHit.ts`): after the exact hit-cylinder ray, a tap within 28 CSS px of a pin or on a region label's pill selects that region
-  (`SceneModule.pick` gets the canvas size as a 4th argument). Other scenes ignore it.
+- **Taps on the world map** (`scenes/world/regionHit.ts`): after the exact hit-cylinder ray, a tap within 28 CSS px of a pin selects that region
+  (`SceneModule.pick` gets the canvas size as a 4th argument). Label taps have one path only: `labels/labelHit.ts` `pickRegionLabel` (DOM based, run first by the interaction controller). Double-tap works on both because the pick key is the region id.
 - **The sim pauses while the tutorial is open** (`@datacenter-tycoon/web/store/pauseWhileOpen`, used by 2D `Shell` and 3D `Hud`) and the previous speed returns on close.
 - **Touch audit** (`e2e/touch/mobile-audit.spec.ts`, 3D; `mobile-audit-2d.spec.ts`, 2D start screen + tutorial; helpers in `e2e/support/touch.ts`): at 390×844 and 360×640, with real
   touch input (raw `Input.dispatchTouchEvent` drags, `page.touchscreen.tap`), every screen is checked for (1) every control hit by `elementFromPoint` at its centre, (2) every scroll
