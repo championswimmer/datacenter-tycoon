@@ -8,8 +8,13 @@ import { newGame, reduce, serialize } from "@datacenter-tycoon/game-logic";
 import type { GameState } from "@datacenter-tycoon/game-logic";
 import {
   attachAutosave,
+  clearAllSaves,
+  clearSave,
   createLoadedSession,
+  estimateStorage,
   flushSaves,
+  subscribeSaveIndex,
+  suspendSaves,
   getLatestSaveInfo,
   getSaveIndex,
   getSaveKey,
@@ -525,5 +530,148 @@ describe("multi-tab safety", () => {
     expect(getStorageNoticeKind()).toBe("conflict");
     vi.advanceTimersByTime(CONFLICT_NOTICE_MS);
     expect(getStorageNotice()).toBeNull();
+  });
+});
+
+// ── edge paths ───────────────────────────────────────────────────────────────
+
+describe("storage edge cases", () => {
+  it("reports storage usage when the browser can estimate it, and null when it cannot", async () => {
+    vi.stubGlobal("navigator", { storage: { estimate: async () => ({ usage: 10, quota: 100 }) } });
+    expect(await estimateStorage()).toEqual({ usage: 10, quota: 100 });
+    vi.stubGlobal("navigator", { storage: { estimate: async () => ({}) } });
+    expect(await estimateStorage()).toBeNull();
+    vi.stubGlobal("navigator", { storage: { estimate: async () => { throw new Error("no"); } } });
+    expect(await estimateStorage()).toBeNull();
+  });
+
+  it("ignores a corrupt or non-array stored index", async () => {
+    await initPersistence();
+    localStorage.clear();
+    await resetPersistenceForTests();
+    vi.stubGlobal("indexedDB", undefined);
+    localStorage.setItem(SAVE_INDEX_KEY, "{not json");
+    await initPersistence();
+    expect(getSaveIndex()).toEqual([]);
+    await resetPersistenceForTests();
+    localStorage.setItem(SAVE_INDEX_KEY, JSON.stringify({ not: "an array" }));
+    await initPersistence();
+    expect(getSaveIndex()).toEqual([]);
+  });
+
+  it("notifies index subscribers when a save is queued, and stops after unsubscribe", async () => {
+    const listener = vi.fn();
+    const unsubscribe = subscribeSaveIndex(listener);
+    writeSave(newGame(30));
+    await flushSaves();
+    expect(listener).toHaveBeenCalled();
+    listener.mockClear();
+    unsubscribe();
+    writeSave(newGame(31));
+    await flushSaves();
+    expect(listener).not.toHaveBeenCalled();
+  });
+
+  it("stops writing after suspendSaves (a reset is about to reload the page)", async () => {
+    await initPersistence();
+    suspendSaves();
+    const state = newGame(32);
+    writeSave(state);
+    await flushSaves();
+    expect(await loadSave(state.gameId)).toBeNull();
+  });
+
+  it("reports unavailable when the fallback write fails too", async () => {
+    await initPersistence();
+    vi.spyOn(IDBDatabase.prototype, "transaction").mockImplementation(() => {
+      throw new DOMException("closing", "InvalidStateError");
+    });
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new DOMException("full", "QuotaExceededError");
+    });
+    // The localStorage fallback opens (probe fails → memory), so the write lands in memory with a notice.
+    writeSave(newGame(33));
+    await flushSaves();
+    expect(getStorageNoticeKind()).toBe("unavailable");
+  });
+
+  it("raises a quota notice when the localStorage fallback is full", async () => {
+    vi.stubGlobal("indexedDB", undefined);
+    await initPersistence();
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new DOMException("full", "QuotaExceededError");
+    });
+    writeSave(newGame(34));
+    await flushSaves();
+    expect(getStorageNoticeKind()).toBe("quota");
+  });
+
+  it("survives a clearSave / clearAllSaves that the store rejects", async () => {
+    const state = newGame(35);
+    writeSave(state);
+    await flushSaves();
+    vi.spyOn(IDBDatabase.prototype, "transaction").mockImplementation(() => {
+      throw new DOMException("closing", "InvalidStateError");
+    });
+    await expect(clearSave(state.gameId)).resolves.toBeUndefined();
+    await expect(clearAllSaves()).resolves.toBeUndefined();
+  });
+
+  it("keeps working when BroadcastChannel is missing or throws on send", async () => {
+    vi.stubGlobal("BroadcastChannel", undefined);
+    writeSave(newGame(36));
+    await flushSaves();
+    expect(getSaveIndex()).toHaveLength(1);
+
+    await resetPersistenceForTests();
+    vi.stubGlobal("BroadcastChannel", class {
+      onmessage: unknown = null;
+      postMessage(): void {
+        throw new Error("closed");
+      }
+      close(): void {}
+    });
+    writeSave(newGame(37));
+    await flushSaves();
+    expect(getSaveIndex()).toHaveLength(2);
+
+    await resetPersistenceForTests();
+    vi.stubGlobal("BroadcastChannel", class {
+      constructor() {
+        throw new Error("blocked");
+      }
+    });
+    writeSave(newGame(38));
+    await flushSaves();
+    expect(getSaveIndex()).toHaveLength(3);
+  });
+
+  it("logs and returns null when a state cannot be serialized", () => {
+    const circular = newGame(39) as unknown as Record<string, unknown>;
+    circular.self = circular;
+    expect(writeSave(circular as never)).toBeNull();
+  });
+
+  it("keeps the previous tick save when a non-tick action cancels the pending debounce", async () => {
+    await initPersistence();
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const state = newGame(40);
+    const store = createGameStore(state);
+    attachAutosave(store, 1, 60_000);
+    store.dispatch({ type: "Tick" });
+    store.dispatch({ type: "SetSpeed", speed: 2 });
+    await flushSaves();
+    expect((await loadSave(state.gameId))?.game.speed).toBe(2);
+    expect((await loadSave(state.gameId))?.tick).toBe(1);
+  });
+
+  it("falls back to the pre-index single-slot key when nothing is indexed", async () => {
+    vi.stubGlobal("indexedDB", undefined);
+    const legacy = newGame(41);
+    // Only reachable with the localStorage backend: a bare key that no index lists.
+    localStorage.setItem(SAVE_PREFIX, serialize(legacy));
+    const session = await createLoadedSession();
+    expect(session?.store.getState().gameId).toBe(legacy.gameId);
+    session?.stopAutosave();
   });
 });
