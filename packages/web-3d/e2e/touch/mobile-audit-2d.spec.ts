@@ -7,7 +7,7 @@ import { PHONES, auditScreen, type ScreenAudit } from "../support/touch";
  * The 2D client (served from `packages/web` on its own port by `playwright.config.ts`) shares the start screen and the
  * tutorial with the 3D client, so the same phone audit runs against it: real touch, 390×844 and 360×640.
  */
-const BASE_2D = "http://127.0.0.1:4175/";
+const BASE_2D = `http://127.0.0.1:${process.env.WEB3D_PREVIEW_PORT_2D ?? 4175}/`;
 const state = buildShowcase();
 
 function report(audits: ScreenAudit[]): void {
