@@ -11,9 +11,9 @@ import { describe, expect, it } from "vitest";
 const css = readFileSync(fileURLToPath(new URL("./sunny.css", import.meta.url)), "utf8");
 const tokensCss = readFileSync(fileURLToPath(new URL("../../../web/src/theme/tokens.css", import.meta.url)), "utf8");
 
-/** Custom properties declared in the first `.web3d-theme` block. */
+/** Custom properties declared in the `.web3d-theme` blocks (the token block and the surface-override block). */
 function themeTokens(): Map<string, string> {
-  const block = /:root\.web3d-theme,\s*\.web3d-theme\s*\{([\s\S]*?)\n\}/.exec(css)?.[1] ?? "";
+  const block = [...css.matchAll(/:root\.web3d-theme,\s*\.web3d-theme\s*\{([\s\S]*?)\n\}/g)].map((m) => m[1]).join("\n");
   return new Map([...block.matchAll(/(--[a-z0-9-]+):\s*([^;]+);/gi)].map((m) => [m[1] as string, (m[2] as string).trim()]));
 }
 
@@ -29,6 +29,8 @@ function contrast(a: string, b: string): number {
   const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x) as [number, number];
   return (hi + 0.05) / (lo + 0.05);
 }
+
+const hudCss = readFileSync(fileURLToPath(new URL("../hud/world/WorldHud.module.css", import.meta.url)), "utf8");
 
 const tokens = themeTokens();
 const hex = (name: string): string => {
@@ -131,5 +133,48 @@ describe("sunny theme tokens", () => {
     expect(contrast(start("--start-error-fg"), start("--start-error-bg"))).toBeGreaterThanOrEqual(4.5);
     expect(contrast(start("--start-play-fg"), start("--start-play-from"))).toBeGreaterThanOrEqual(4.5);
     expect(contrast(start("--start-play-fg"), start("--start-play-to"))).toBeGreaterThanOrEqual(4.5);
+  });
+
+  describe("world HUD: contract hints, overlay chips and legend", () => {
+    it("region-scope badges are dark text on a solid tint, AA for every scope (and the ACTIVE pill)", () => {
+      for (const scope of ["usa", "eu", "asia", "any"]) {
+        expect(contrast(hex(`--hint-scope-${scope}-fg`), hex(`--hint-scope-${scope}-bg`)), `${scope} badge`).toBeGreaterThanOrEqual(4.5);
+        // The pill carries its own fill, so it must also stand apart from the cream panel and the hover fill behind it.
+        expect(contrast(hex(`--hint-scope-${scope}-bg`), hex("--bg-1")), `${scope} pill vs panel`).toBeGreaterThanOrEqual(1.05);
+      }
+      expect(contrast(hex("--hint-active-fg"), hex("--hint-active-bg"))).toBeGreaterThanOrEqual(4.5);
+    });
+
+    it("scopes are told apart by more than the label: the four pill fills are distinct hues", () => {
+      const fills = ["usa", "eu", "asia", "any"].map((scope) => hex(`--hint-scope-${scope}-bg`));
+      expect(new Set(fills).size).toBe(4);
+    });
+
+    it("hover, selected and selected-hover rows keep their text AA", () => {
+      expect(contrast(hex("--fg-0"), hex("--hud-hover-bg"))).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(hex("--fg-1"), hex("--hud-hover-bg"))).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(hex("--hud-selected-fg"), hex("--hud-selected-bg"))).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(hex("--hud-selected-fg"), hex("--hud-selected-hover-bg"))).toBeGreaterThanOrEqual(4.5);
+    });
+
+    it("hover and selected are visibly different from the resting panel and from each other", () => {
+      expect(contrast(hex("--hud-selected-bg"), hex("--bg-1"))).toBeGreaterThanOrEqual(3);
+      expect(contrast(hex("--hud-hover-bg"), hex("--hud-selected-bg"))).toBeGreaterThanOrEqual(3);
+      expect(hex("--hud-hover-bg")).not.toBe(hex("--bg-1"));
+    });
+
+    it("the panel edge reads against the cream panel and is dark enough for the light land (≥ 3:1)", () => {
+      expect(contrast(hex("--hud-edge"), hex("--bg-1"))).toBeGreaterThanOrEqual(3);
+      expect(contrast(hex("--hud-edge"), "#dff2ff")).toBeGreaterThanOrEqual(3);
+    });
+
+    it("the HUD stylesheet takes colours from those tokens: no hard-coded pale text, and names are never clipped", () => {
+      const rules = hudCss.replace(/\/\*[\s\S]*?\*\//g, "");
+      // Colour literals may only appear as `var(--token, fallback)` fallbacks, or as white / shadow washes.
+      expect(rules).not.toMatch(/#ffd75e/i);
+      const hintName = /\.hintName\s*\{([^}]*)\}/.exec(rules)?.[1] ?? "";
+      expect(hintName).not.toMatch(/text-overflow|nowrap/);
+      expect(rules).toMatch(/\.hintBadge\[data-scope="usa"\]/);
+    });
   });
 });
