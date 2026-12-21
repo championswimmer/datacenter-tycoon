@@ -16,11 +16,16 @@ export function launchChromium(): Promise<Browser> {
   return chromium.launch({ args: SOFTWARE_GL_ARGS, executablePath: process.env.CHROME_PATH || undefined });
 }
 
-/** Writes the save before the app boots (first navigation only: later reloads must not clobber newer autosaves). */
+/**
+ * Writes the save before the app boots, in the `localStorage` format `persist.ts` migrates into IndexedDB on first load (#50;
+ * that migration is what this exercises). Once per tab: a later reload must not re-seed an older copy over newer autosaves
+ * (the migration would also keep the newer IndexedDB copy, but there is no reason to rely on that).
+ */
 export async function installSave(context: BrowserContext, state: GameState): Promise<void> {
   const save = seedSave(state);
   await context.addInitScript((seed) => {
-    if (!window.localStorage.getItem(seed.indexKey)) {
+    if (!window.sessionStorage.getItem("e2e:save-seeded")) {
+      window.sessionStorage.setItem("e2e:save-seeded", "1");
       window.localStorage.setItem(seed.gameKey, seed.gameJson);
       window.localStorage.setItem(seed.indexKey, seed.indexJson);
     }

@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { clearAllSaves } from "../../store/persist.js";
+import { clearAllSaves, suspendSaves } from "../../store/persist.js";
 import { resetTutorialSeen } from "../../store/tutorialPersist.js";
 import { useDialogFocus } from "../dialogFocus.js";
 import styles from "./ResetGameModal.module.css";
@@ -21,8 +21,10 @@ export function ResetGameModal({ onClose }: ResetGameModalProps) {
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
 
-  const handleConfirm = () => {
-    clearAllSaves();
+  const handleConfirm = async () => {
+    // The running game keeps autosaving; stop it so it cannot recreate what is being cleared.
+    suspendSaves();
+    await clearAllSaves();
     resetTutorialSeen();
     
     // Redirect to home path and reload to start fresh
@@ -66,7 +68,7 @@ export function ResetGameModal({ onClose }: ResetGameModalProps) {
             <button className={styles.cancelBtn} onClick={onClose}>
               CANCEL
             </button>
-            <button className={styles.confirmBtn} onClick={handleConfirm}>
+            <button className={styles.confirmBtn} onClick={() => void handleConfirm()}>
               YES, RESET
             </button>
           </div>

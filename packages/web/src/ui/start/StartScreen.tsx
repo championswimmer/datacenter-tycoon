@@ -18,6 +18,8 @@ const LeaderboardDialog = lazyWithPreload(() => import("./LeaderboardDialog.js")
 const START_IDLE_PREFETCH = [LeaderboardDialog.preload];
 
 interface StartScreenProps {
+  /** Saves are read asynchronously (IndexedDB, #50): until they are, the action row is a quiet placeholder, not a flash of "Play". */
+  isLoadingSaves?: boolean;
   hasSavedGame: boolean;
   latestSave: SaveInfo | null;
   playerIdentity: StoredPlayerIdentity | null;
@@ -58,6 +60,7 @@ const timestampFormatter = new Intl.DateTimeFormat(undefined, {
 });
 
 export function StartScreen({
+  isLoadingSaves = false,
   hasSavedGame,
   latestSave,
   playerIdentity,
@@ -190,7 +193,11 @@ export function StartScreen({
           </div>
         )}
 
-        {hasSavedGame ? (
+        {isLoadingSaves ? (
+          <div className={styles.actionsLoading} role="status" aria-live="polite" aria-busy="true" data-testid="saves-loading">
+            <span className={styles.loadingLabel}>Loading saves…</span>
+          </div>
+        ) : hasSavedGame ? (
           <>
             {latestSave && (
               <div className={styles.saveSummary}>

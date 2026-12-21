@@ -13,6 +13,7 @@ the numbers it produces say nothing about real GPUs: see "Real-device test scrip
 | Phone touch audit: every screen at 390×844 and 360×640 with real touch input (tap targets, swipe-to-last-item, no clipped page); 3D game screens + the 2D start screen / tutorial | `npx playwright test touch` (from `packages/web-3d`; needs `npm run build:web` too) | `touch/mobile-audit.spec.ts`, `touch/mobile-audit-2d.spec.ts`, helpers in `support/touch.ts` |
 | Region view + hall are orthographic only (no projection control); zooming out past the hall's furthest zoom leaves for its region and lands on that datacenter's lot; the region opens on the whole lot grid (1440×900 and 390×844) | `npx playwright test zoom-out-exit` (from `packages/web-3d`) | `zoom-out-exit.spec.ts` |
 | First-rack "start the clock" nudge on phones (new games start paused): clear of the top bar, ≥ 44 px targets, touch audit, Start runs the clock | `npx playwright test start-nudge` (from `packages/web-3d`) | `touch/start-nudge.spec.ts` |
+| Save storage (#50) in a real browser (2D client): an old `localStorage` save is migrated into IndexedDB, a rack placed in the game survives a reload via IndexedDB, a new game saves to IndexedDB | `npx playwright test storage` (from `packages/web-3d`; needs `npm run build:web`) | `storage/indexeddb-saves.spec.ts` |
 | Keyboard-only full build loop (start screen → build DC → place racks → inspect → accept contract) | `npx playwright test a11y` (from `packages/web-3d`) | `a11y/keyboard.spec.ts` |
 | Perf budgets (draw calls, triangles, leak check) per scene and quality tier at 1k / 5k racks | `npm run perf:budgets -w @datacenter-tycoon/web-3d` | `scripts/perf-budgets.ts` |
 | Download budgets | `npm run bundle:budgets -w @datacenter-tycoon/web-3d` (after a build) | `scripts/bundle-budgets.mjs` |
@@ -24,7 +25,7 @@ local non-Docker run is fine for debugging but will not match them. Updating a b
 commit message. The world shot uses the scene's default camera, so a deliberate change to world framing needs a new world baseline.
 
 `support/` holds the shared plumbing: `fixtures.ts` (1k/5k rack games), `showcase.ts` (the fixed-seed game for screenshots),
-`saves.ts` (seeds `localStorage` exactly as `persist.ts` writes it), `browser.ts` (launch, open a saved game, wait for a settled scene).
+`saves.ts` (seeds `localStorage` in the pre-#50 format, which `persist.ts` migrates into IndexedDB on first load, so every spec also exercises the migration), `browser.ts` (launch, open a saved game, wait for a settled scene).
 Specs read `window.__web3d` / `window.__web3dInteraction` / `window.__web3dProbe`, which exist only with `?debug=1`.
 
 ## Legacy manual scripts

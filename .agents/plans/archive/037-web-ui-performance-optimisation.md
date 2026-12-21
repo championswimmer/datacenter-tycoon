@@ -254,6 +254,7 @@ Optimisation principles:
 
 ## Changelog
 
+- 2026-12-21 — Follow-up #50 shipped: game saves moved to IndexedDB with a verified `localStorage` migration, a `localStorage`/memory fallback, a serial coalescing write queue and multi-tab conflict warnings (see `packages/web/AGENTS.md` → "Save storage").
 - 2026-05-18 — Completed Phase 6.3 by opening follow-up issues #48, #49, and #50 for code-splitting, floor-grid virtualization, and long-term save storage migration.
 - 2026-05-18 — Completed Phase 6.2 by recording final before/after measurements in `packages/web/docs/performance.md`, including asset-size deltas and render-path comparisons.
 - 2026-05-18 — Completed Phase 6.1 by re-running typecheck, the full web Vitest suite, production build/budget checks, and the query-boundary audit after fixing selector-closure cache invalidation in `useGameSelector`.

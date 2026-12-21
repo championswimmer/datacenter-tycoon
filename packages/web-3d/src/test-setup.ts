@@ -1,6 +1,8 @@
 // Vitest + Testing Library global setup.
 import { vi } from "vitest";
 import "@testing-library/react";
+// jsdom has no IndexedDB: saves live there (#50), so tests get a spec-complete in-memory one (a fresh factory per test file).
+import "fake-indexeddb/auto";
 
 // jsdom has no canvas 2D context; the shared 2D dialogs draw small charts on <canvas>.
 const canvas2dContextMock = new Proxy(

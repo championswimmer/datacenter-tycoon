@@ -94,6 +94,14 @@ Final save/load snapshot from the same harness:
 - Autosave writes now expose byte-audit metadata and warn on oversized/quota-constrained writes.
 - The start screen now ships responsive banner assets (`game-banner-001.jpg` + `game-banner-001-mobile.jpg`) through a `<picture>` element.
 
+## Save storage (#50, captured 2026-12)
+
+Saves moved from `localStorage` (synchronous, ~5 MB shared quota, blocks the main thread on every write) to IndexedDB. A save is ~28 KB+ since the region lot grid (`SAVE_VERSION` 15) and grows with play.
+
+- Autosave stays off the main thread's critical path: serialization happens at the dispatch, the write is an async transaction, and writes are coalesced to the newest snapshot per game (a burst of 25 saves costs ≤ 2 transactions).
+- Start-up reads the index once (one async read) instead of synchronous `localStorage` reads; the start screen shows a placeholder for that moment.
+- Bundle impact of the wrapper + migration + notices: **+3.25 kB gzip JS** (entry 125.41 → 128.66 kB), +0.07 kB gzip CSS; no new runtime dependency (`fake-indexeddb` is dev-only).
+
 ## Route-level code splitting (#48, captured 2026-12)
 
 By late 2026 the single entry chunk had grown back to **168.67 kB gzip** (React 19 had already forced the JS budget up from 150 to 175 kB, #83), i.e. the "if budgets tighten" condition of #48 held. Pages and dialogs that are not needed for first paint now load as their own chunks (`React.lazy` + `Suspense`, helper in `src/ui/lazy.tsx`):

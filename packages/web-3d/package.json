@@ -48,6 +48,7 @@
     "@types/topojson-specification": "^1.0.5",
     "@vitejs/plugin-react": "^4.5.1",
     "@vitest/coverage-v8": "^3.2.4",
+    "fake-indexeddb": "^6.2.9",
     "jsdom": "^26.1.0",
     "topojson-client": "^3.1.0",
     "typescript": "^5.6.3",

@@ -416,8 +416,8 @@ How the pieces fit:
   (override with `WEB3D_BASE`). Use `import.meta.env.BASE_URL` for any URL to a file in `public/` (the world mesh does); never a bare `/models/...`.
 - `scripts/assemble-pages.sh` (repo root) is what `deploy-web.yml` runs: build both, copy `packages/web-3d/dist` into `packages/web/dist/3d`, verify with
   `scripts/check-pages-layout.mjs` (static server without rewrites; assets, fonts, `world.glb`, the KTX2 transcoder, same API origin, links).
-- Same origin = same `localStorage` and no CORS change (the `Origin` header has no path). Save, identity and tutorial keys belong to the shared `@datacenter-tycoon/web`
-  modules; 3D-only prefs use the `dctycoon.web3d.` prefix. Do not add a 3D-only copy of a shared key.
+- Same origin = same IndexedDB (game saves, #50) and `localStorage` (identity, tutorial flag, prefs) and no CORS change (the `Origin` header has no path). Save, identity and tutorial keys belong to the shared `@datacenter-tycoon/web`
+  modules (saves are read asynchronously: see "Save storage" in `packages/web/AGENTS.md`); 3D-only prefs use the `dctycoon.web3d.` prefix. Do not add a 3D-only copy of a shared key.
 - GitHub Pages cannot set headers, so every asset is content-hashed by Vite; do not reference built assets by a fixed name.
 - API URL: resolved by `packages/web/src/online/config.ts` for both clients; the deploy builds both with the same environment.
 

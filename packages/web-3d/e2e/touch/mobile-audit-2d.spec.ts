@@ -20,6 +20,8 @@ async function openLiquidFloor(page: Page): Promise<void> {
   const name = page.getByRole("textbox").first();
   if (await name.isVisible().catch(() => false)) await name.fill("Tester");
   await page.getByRole("button", { name: /load game/i }).first().click();
+  // The start screen is a <main> too, and loading a save is async (IndexedDB, #50): wait for the start screen to be gone.
+  await page.getByRole("button", { name: /load game/i }).first().waitFor({ state: "detached" });
   await page.waitForSelector("main");
   await page.evaluate((id) => { window.location.hash = `#/dc/${id}/floor`; }, SHOWCASE_LIQUID_HALL_ID);
   await page.waitForSelector(`${FLOOR} [data-pipe-branch]`, { timeout: 30_000 });
