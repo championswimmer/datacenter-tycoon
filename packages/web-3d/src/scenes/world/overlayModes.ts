@@ -91,6 +91,8 @@ export interface RegionOverlayEntry {
   badness: number;
   /** Ramp step 0…RAMP.length-1. */
   step: number;
+  /** 0 (the lowest value shown) … 1 (the highest), whatever is better; the middle (0.5) when every value is equal. */
+  position: number;
 }
 
 export interface OverlayScale {
@@ -118,7 +120,7 @@ export function computeOverlayScale(
     const t = span > 0 ? (value - min) / span : 0.5;
     const badness = info.higherIsWorse ? t : 1 - t;
     const step = Math.min(OVERLAY_RAMP.length - 1, Math.round(badness * (OVERLAY_RAMP.length - 1)));
-    entries.set(id, { value, badness, step });
+    entries.set(id, { value, badness, step, position: t });
   }
   return { mode: info, min, max, entries };
 }

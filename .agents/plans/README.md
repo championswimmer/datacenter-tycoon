@@ -16,6 +16,7 @@ See [`../skills/planning/SKILL.md`](../skills/planning/SKILL.md) for the full fo
 - [053 — Isometric 3D Web Client](./053-isometric-3d-web-client.md) — status: completed
 - [054 — Unified 2D & 3D Web Frontend](./054-unified-2d-3d-web-frontend.md) — status: completed
 - [055 — 3D Isometric Client (three.js / React Three Fiber)](./055-3d-isometric-client.md) — status: started
+- [056 — World Region Metric Bars](./056-world-region-metric-bars.md) — status: started
 
 ## Archive
 
