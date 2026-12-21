@@ -1,6 +1,6 @@
 import { Profiler, type ReactElement } from "react";
 import { cleanup, render, act } from "@testing-library/react";
-import { describe, it, expect, afterEach } from "vitest";
+import { describe, it, expect, afterEach, vi } from "vitest";
 import {
   DATACENTER_CATALOG,
   RACK_CATALOG,
@@ -304,6 +304,142 @@ function measureSaveScenario(state: GameState): SaveMetric {
     bytes: new TextEncoder().encode(payload).byteLength,
   };
 }
+
+/** A fully stocked hyperscale hall: 8 rows × 25 positions, the largest floor in the catalogue. */
+function buildHyperscaleFloor(): GameState {
+  let state = newGame(42, { playerName: TEST_PLAYER, startingCash: 500_000_000 });
+  const dcId = nextDcId();
+  state = reduce(state, {
+    type: "BuildDatacenter",
+    specId: DATACENTER_CATALOG.hyperscale!.id,
+    dcId,
+    regionId: state.map.regions[0]!.id,
+  });
+  const spec = DATACENTER_CATALOG.hyperscale!;
+  const rackSpecs = [RACK_CATALOG.C1!.id, RACK_CATALOG.M1!.id, RACK_CATALOG.S1!.id, RACK_CATALOG.G1!.id] as const;
+  for (let row = 0; row < spec.rows; row += 1) {
+    for (let position = 0; position < spec.positionsPerRow; position += 1) {
+      state = reduce(state, {
+        type: "PlaceRack",
+        dcId,
+        specId: rackSpecs[(row * spec.positionsPerRow + position) % rackSpecs.length]!,
+        row,
+        position,
+        placementId: nextRackPlacementId(),
+      });
+    }
+  }
+  return state;
+}
+
+type FloorViewport = { name: "laptop" | "phone"; width: number; height: number };
+
+/**
+ * jsdom has no layout. Give the floor's row container (desktop) or slot lists (phone) a box so the grid sees
+ * a real viewport, with desktop rows 100px tall and 68px column pitch, phone cards 140px tall.
+ */
+function withViewport<T>(viewport: FloorViewport, run: () => T): T {
+  const originals = { w: window.innerWidth, h: window.innerHeight };
+  Object.defineProperty(window, "innerWidth", { configurable: true, writable: true, value: viewport.width });
+  Object.defineProperty(window, "innerHeight", { configurable: true, writable: true, value: viewport.height });
+  const offsetHeight = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "offsetHeight");
+  Object.defineProperty(HTMLElement.prototype, "offsetHeight", {
+    configurable: true,
+    get(this: HTMLElement) {
+      if (this.hasAttribute("data-floor-row")) return 100;
+      return this.dataset.slotPosition !== undefined && this.parentElement?.hasAttribute("data-floor-list") ? 140 : 0;
+    },
+  });
+  const rectSpy = vi
+    .spyOn(Element.prototype, "getBoundingClientRect")
+    .mockImplementation(function (this: Element) {
+      const box = (left: number, top: number, width: number, height: number) =>
+        ({ left, top, width, height, right: left + width, bottom: top + height, x: left, y: top, toJSON: () => ({}) }) as DOMRect;
+      if (this.hasAttribute("data-floor-rows")) return box(16, 120, 1200, 8 * 104);
+      if (this.hasAttribute("data-floor-list")) {
+        const row = Number((this as HTMLElement).dataset.floorList);
+        return box(16, 200 + row * (25 * 152 + 80), 358, 25 * 152);
+      }
+      return box(0, 0, 0, 0);
+    });
+  try {
+    return run();
+  } finally {
+    rectSpy.mockRestore();
+    if (offsetHeight) Object.defineProperty(HTMLElement.prototype, "offsetHeight", offsetHeight);
+    Object.defineProperty(window, "innerWidth", { configurable: true, writable: true, value: originals.w });
+    Object.defineProperty(window, "innerHeight", { configurable: true, writable: true, value: originals.h });
+  }
+}
+
+interface FloorMetric {
+  variant: string;
+  mountedSlots: number;
+  domNodes: number;
+  medianRenderMs: number;
+}
+
+function measureFloorVariant(variant: string, state: GameState, runs: number): FloorMetric {
+  const datacenter = state.datacenters[0]!;
+  const maintenanceMap = buildMaintenanceMap(state);
+  const activityMap = buildActivityMap(state);
+  const durations: number[] = [];
+  let mountedSlots = 0;
+  let domNodes = 0;
+  for (let run = 0; run < runs; run += 1) {
+    let actual = 0;
+    const view = render(
+      <Profiler id={variant} onRender={(_id, _phase, duration) => { actual += duration; }}>
+        <Grid
+          datacenter={datacenter}
+          rackMaintenanceByPlacementId={maintenanceMap}
+          rackActivityByPlacementId={activityMap}
+          hasActiveContract
+          hasFault={false}
+          liquidCooled
+          onSlotClick={() => {}}
+          onDecommission={() => {}}
+          onMove={() => {}}
+        />
+      </Profiler>,
+    );
+    durations.push(actual);
+    mountedSlots = view.container.querySelectorAll("[data-slot-row]").length;
+    domNodes = view.container.querySelectorAll("*").length;
+    view.unmount();
+  }
+  durations.sort((a, b) => a - b);
+  return { variant, mountedSlots, domNodes, medianRenderMs: roundMetric(durations[Math.floor(runs / 2)]!) };
+}
+
+describe("floor grid virtualization (issue #49)", () => {
+  it("mounts fewer slots and DOM nodes for a stocked hyperscale floor than rendering every slot", () => {
+    const state = buildHyperscaleFloor();
+    expect(state.datacenters[0]!.placements.length).toBe(200);
+
+    // Unlaid-out grids render every slot: the pre-virtualization path.
+    const full = measureFloorVariant("hyperscale-full", state, 7);
+    const laptop = withViewport({ name: "laptop", width: 1280, height: 720 }, () =>
+      measureFloorVariant("hyperscale-windowed-laptop-1280x720", state, 7),
+    );
+    window.innerWidth = 390; // phone layout: the stacked slot cards
+    const phone = withViewport({ name: "phone", width: 390, height: 844 }, () =>
+      measureFloorVariant("hyperscale-windowed-phone-390x844", state, 7),
+    );
+
+    console.table([full, laptop, phone]);
+
+    expect(full.mountedSlots).toBe(200);
+    // A 1280px laptop shows ~17 of the 25 columns, so the desktop win is smaller than the phone win.
+    expect(laptop.mountedSlots).toBeGreaterThan(0);
+    expect(laptop.mountedSlots).toBeLessThan(full.mountedSlots * 0.85);
+    expect(laptop.domNodes).toBeLessThan(full.domNodes * 0.85);
+    // The phone stacks 200 cards in one column; only the screenful (plus overscan) mounts.
+    expect(phone.mountedSlots).toBeGreaterThan(0);
+    expect(phone.mountedSlots).toBeLessThan(full.mountedSlots * 0.25);
+    expect(phone.domNodes).toBeLessThan(full.domNodes * 0.4);
+  });
+});
 
 describe("web performance baseline harness", () => {
   it("records repeatable render, tick, and save metrics for the main web scenarios", () => {

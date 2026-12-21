@@ -117,3 +117,28 @@ These start as warning budgets rather than merge blockers so the team can ratche
 | Large floor grid | Dense UI surface with the highest DOM count. |
 | Save/load cycle | Direct signal for autosave jank and startup/session replacement cost. |
 | High-speed tick burst | Detects avoidable subscriber and selector work during monthly updates. |
+
+## Floor-grid virtualization (issue #49)
+
+`Grid` windows the floor only when it is large: more than `VIRTUALIZE_MIN_SLOTS` (120) slots. In the catalogue that is the hyperscale hall (8 rows × 25 positions = 200 slots); garage (8) and warehouse (40) render every slot as before, and upgrades never change a datacenter's `rows` / `positionsPerRow`.
+
+How it works (`src/ui/floor/virtualization.ts`, `Grid.tsx`):
+
+- No dependency. The grid measures where it sits relative to the window viewport (`getBoundingClientRect`, re-run on any ancestor `scroll` via a capture listener and on resize, rAF-throttled) so it works whether the grid, the DC view (phone) or the 3D dialog body scrolls. State only changes when the window of indexes changes.
+- Desktop: rows outside the window become same-height `aria-hidden` placeholders (same row class, so the liquid-cooling pipe trunks keep running); inside a row only the visible columns mount, each on an explicit `grid-column`, so skipped slots leave their tracks and the layout does not shift.
+- Phone: slot cards stack in one column; each row's list mounts the cards near the screen and replaces skipped runs with one spacer whose height is the measured (else estimated) card heights plus gaps, so the pipe gutters and scroll extent are unchanged.
+- A grid with no layout box (jsdom, `display: none`) renders everything.
+- Accessibility: the floor gets `role="group"` with a label giving the full size ("8 rows by 25 slots"), desktop rows are labelled groups, and every mounted slot keeps its row/position aria-label. There is no `role="grid"`, so `aria-rowcount` / `aria-colcount` would be invalid; the group label is the equivalent.
+- Keyboard: arrow keys, Home and End move between any two slots (mounting and scrolling the target into view); Tab / Shift+Tab keep row-major order across slots that are not mounted. The focused slot stays mounted wherever the window is. Shift+Tab into the grid from after it lands on the last mounted control, not the last slot.
+
+### Measured (jsdom, stocked hyperscale hall, liquid, median of 7 mounts)
+
+From `src/performance/perfBaseline.test.tsx` ("floor grid virtualization"); layout is faked (100 px rows, 68 px column pitch, 140 px phone cards):
+
+| Variant | Mounted slots | DOM nodes | Render (Profiler) |
+| --- | ---: | ---: | ---: |
+| Full (before) | 200 | 4,652 | ~53 ms |
+| Laptop 1280×720 | 168 | 3,916 | ~46 ms |
+| Phone 390×844 | 9 | 263 | ~4 ms |
+
+A laptop shows ~17 of the 25 columns and most rows, so the desktop win is modest; the phone, which stacks all 200 cards, gains most.

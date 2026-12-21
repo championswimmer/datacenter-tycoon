@@ -32,6 +32,7 @@
 
 - **Money text goes through `src/store/formatMoney.ts`** (`formatMoney` abbreviated, `formatMoneyExact` full): the sign comes before the currency symbol (`-$9,888.79`, never `$-9,888.79`). Do not hand-roll `` `$${n.toLocaleString()}` `` in a component; `Intl.NumberFormat` currency formatters are fine.
 - **Embedded pages:** page-level scroll containers read `--embed-height` / `--embed-overflow` / `--embed-flex` (unset in 2D) so a host that owns the scroll area (the 3D dialog body) can make them flow at natural height. Horizontal-only scrollers set `overflow-y: hidden`.
+- **Large floors are windowed** (`ui/floor/Grid.tsx`, `virtualization.ts`): only grids above 120 slots (hyperscale) mount just the slots near the viewport. Anything that adds per-slot DOM or looks slots up by DOM order must work with unmounted slots; use `data-slot-row` / `data-slot-position`, and read state, not the DOM, for "all slots". See `docs/performance.md`.
 - **`TopBar compact`** is the 3D client's phone layout (two short rows, secondary stats behind a toggle); the default layout is unchanged.
 - **`usePauseWhileOpen(open)`** (`store/pauseWhileOpen.ts`) pauses the sim while a blocking first-run modal (the tutorial) is open and restores the previous speed after.
 
