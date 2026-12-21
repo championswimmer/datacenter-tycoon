@@ -3,6 +3,7 @@ import { useEffect, useMemo, type ReactNode, type RefObject } from "react";
 import type { OrthographicCamera } from "three";
 import { subscribeTickFraction, getTickFraction } from "@datacenter-tycoon/web/store/tickFractionStore";
 import { applyRendererSettings, setToneMappingOwner } from "../engine/rendererFactory.js";
+import { getActiveEngine } from "../interaction/engineRegistry.js";
 import { disposeGradeLut } from "./lut";
 import { LookController, type SimClock } from "./lookController";
 import { LookEffects } from "./LookEffects";
@@ -22,8 +23,8 @@ export interface LookRigProps {
 }
 
 /**
- * R3F wrapper around the look: lights every scene the same way (hemisphere + fitted sun, #149), runs the day/night cycle
- * (#152) and mounts the post-processing chain when the quality tier wants it (#150, #153). Place it AFTER `SceneHost` inside
+ * R3F wrapper around the look: lights every scene with the same rig (hemisphere + fitted sun, #149): a fixed daylight on the
+ * world map, constant indoor lighting in the datacenter hall, and the day/night cycle (#152) in the region view only and mounts the post-processing chain when the quality tier wants it (#150, #153). Place it AFTER `SceneHost` inside
  * the `<Canvas>` so its per-frame update runs once the camera has moved.
  */
 export function LookRig({ settings, dayNight, reducedMotion, sim, children }: LookRigProps) {
@@ -77,6 +78,10 @@ export function LookRig({ settings, dayNight, reducedMotion, sim, children }: Lo
   useEffect(() => () => disposeGradeLut(), []);
 
   useFrame(() => {
+    // Lighting follows the scene actually on screen (the controller's route switches at the fade midpoint), so the old
+    // scene never shows the new scene's light.
+    const shown = getActiveEngine()?.route?.scene;
+    if (shown) controller.setEnvironment(shown);
     const clock = sim.current;
     if (clock) controller.update(camera, size.width / Math.max(size.height, 1), clock, getTickFraction());
   });

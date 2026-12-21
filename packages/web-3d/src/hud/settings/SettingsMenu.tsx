@@ -94,7 +94,7 @@ export function SettingsPanel({ settings, projection, reducedMotion, onQuality, 
           <span className={styles.hint}>
             {reducedMotion
               ? " Your system asks for reduced motion, so the sun stays put."
-              : " The sun follows the game calendar; lights come on at night."}
+              : " In the region view the sun follows the game calendar and lights come on at night. The world map stays in daylight; datacenter halls have indoor lighting."}
           </span>
         </span>
       </label>

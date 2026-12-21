@@ -1,7 +1,7 @@
 import { Color, DirectionalLight, HemisphereLight, OrthographicCamera, PerspectiveCamera, Scene } from "three";
 import { describe, expect, it, vi } from "vitest";
 import { CASTER_HEIGHT, LightingRig, groundViewOf } from "./lighting";
-import { skyAt } from "./dayNight";
+import { INDOOR_SKY, WORLD_SKY, skyAt } from "./dayNight";
 import { LookController, FROZEN_SKY } from "./lookController";
 import { qualitySettingsFor } from "./quality";
 import { glassUniforms } from "../render/glass";
@@ -185,6 +185,49 @@ describe("LookController", () => {
     expect(controller.currentSky.timeOfDay).toBeCloseTo(0.5, 9);
     controller.setFixedTimeOfDay(undefined);
     expect(controller.animated).toBe(true);
+  });
+
+  it("lights the world map with one fixed daylight: no sun movement and no night, whatever the date", () => {
+    const { controller, glow } = make();
+    controller.setEnvironment("world");
+    expect(controller.animated).toBe(false);
+    for (const at of [sim, { tick: 2, subtick: 12, running: true }, { tick: 7, subtick: 4, running: true }]) {
+      controller.update(isoCamera(), 1.6, at, 0.5);
+      expect(controller.currentSky).toBe(WORLD_SKY);
+    }
+    expect(WORLD_SKY.night).toBe(0);
+    expect(glow).toHaveBeenLastCalledWith(0);
+    // `?tod=` pins the district only; the world stays in daylight.
+    controller.setFixedTimeOfDay(0.02);
+    controller.update(isoCamera(), 1.6, sim, 0);
+    expect(controller.currentSky).toBe(WORLD_SKY);
+  });
+
+  it("lights the datacenter hall with constant indoor light from overhead, not the sun", () => {
+    const { controller, glow } = make();
+    controller.setEnvironment("hall");
+    expect(controller.animated).toBe(false);
+    for (const at of [sim, { tick: 2, subtick: 12, running: true }]) {
+      controller.update(isoCamera(), 1.6, at, 0);
+      expect(controller.currentSky).toBe(INDOOR_SKY);
+    }
+    expect(glow).toHaveBeenLastCalledWith(0);
+    expect(Math.hypot(...INDOOR_SKY.lightDirection)).toBeCloseTo(1, 5);
+    expect(INDOOR_SKY.sunElevationDeg).toBeGreaterThan(70);
+  });
+
+  it("runs the day/night cycle in the region view only, and picks it up again when you come back", () => {
+    const { controller } = make();
+    const night = { tick: 2, subtick: 12, running: true };
+    controller.setEnvironment("hall");
+    controller.update(isoCamera(), 1.6, night, 0);
+    controller.setEnvironment("district");
+    expect(controller.animated).toBe(true);
+    controller.update(isoCamera(), 1.6, night, 0);
+    expect(controller.currentSky.night).toBeGreaterThan(0.5);
+    controller.setEnvironment("world");
+    controller.update(isoCamera(), 1.6, night, 0);
+    expect(controller.currentSky).toBe(WORLD_SKY);
   });
 
   it("applies the tier's shadow map size and clears the glow on dispose", () => {
