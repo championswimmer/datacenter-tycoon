@@ -18,6 +18,8 @@ export interface SlotProps {
   onMove:            (placementId: RackPlacement["id"]) => void;
   layoutMode?:       "desktop" | "phone";
   slotLabel?:        string;
+  /** Liquid-cooled floor: add the decorative pipe branch (coupling on racks, capped stub when empty). */
+  plumbed?:          boolean;
 }
 
 export const Slot = memo(function Slot({
@@ -34,12 +36,21 @@ export const Slot = memo(function Slot({
   onMove,
   layoutMode = "desktop",
   slotLabel,
+  plumbed = false,
 }: SlotProps) {
   const className = [
     styles.slot,
     layoutMode === "phone" ? styles.phone : "",
     slotLabel ? styles.phoneLabeled : "",
   ].join(" ");
+  const branch = plumbed ? (
+    <span
+      className={styles.pipeBranch}
+      data-pipe-branch
+      data-state={placement && spec ? "occupied" : "empty"}
+      aria-hidden="true"
+    />
+  ) : null;
   const slotTitle = `Empty slot — Row ${String.fromCharCode(65 + row)}, Position ${position + 1}`;
   const slotAriaLabel = `Empty slot row ${String.fromCharCode(65 + row)} position ${position + 1} — click to install rack`;
   if (placement && spec && maintenanceView) {
@@ -56,6 +67,7 @@ export const Slot = memo(function Slot({
           onMove={onMove}
           layoutMode={layoutMode}
         />
+        {branch}
       </div>
     );
   }
@@ -70,6 +82,7 @@ export const Slot = memo(function Slot({
       aria-label={slotAriaLabel}
     >
       <span className={styles.emptyPlus}>+</span>
+      {branch}
     </button>
   );
 });

@@ -81,3 +81,83 @@ div.slot {
     padding-bottom: var(--space-3);
   }
 }
+
+/* ── Liquid cooling: pipe branch (decorative) ─────────────────
+   Two nubs per slot: supply (top edge) and return (bottom edge). Colors come
+   from --pipe-supply / --pipe-return set on the Grid wrapper. The branch is
+   aria-hidden and never takes pointer events. */
+
+.pipeBranch {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.pipeBranch::before,
+.pipeBranch::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.pipeBranch::before { top: -4px;    --pipe-c: var(--pipe-supply); }
+.pipeBranch::after  { bottom: -4px; --pipe-c: var(--pipe-return); }
+
+/* Plumbed rack: a short coupling bridging the trunk gap into the tile edge. */
+.pipeBranch[data-state="occupied"]::before,
+.pipeBranch[data-state="occupied"]::after {
+  width: 10px;
+  height: 6px;
+  border-radius: 2px;
+  background: var(--pipe-c);
+  box-shadow: 0 0 0 1px var(--bg-0), 0 0 6px color-mix(in srgb, var(--pipe-c) 55%, transparent);
+}
+
+/* Empty slot: a capped stub that stops short of the middle. */
+.pipeBranch[data-state="empty"]::before,
+.pipeBranch[data-state="empty"]::after {
+  width: 6px;
+  height: 14px;
+  box-sizing: border-box;
+  border: 2px solid var(--pipe-c);
+  opacity: 0.7;
+}
+
+.pipeBranch[data-state="empty"]::before {
+  border-top: 0;
+  border-radius: 0 0 3px 3px;
+}
+
+.pipeBranch[data-state="empty"]::after {
+  border-bottom: 0;
+  border-radius: 3px 3px 0 0;
+}
+
+/* Phone: branches leave the card sideways into the gutter trunks
+   (supply on the left, return on the right). */
+.phone .pipeBranch::before,
+.phone .pipeBranch::after {
+  top: 50%;
+  bottom: auto;
+  width: 9px;
+  height: 6px;
+  transform: translateY(-50%);
+}
+
+.phone .pipeBranch::before { left: -9px; right: auto; }
+.phone .pipeBranch::after  { right: -9px; left: auto; }
+
+.phone .pipeBranch[data-state="empty"]::before {
+  border: 2px solid var(--pipe-c);
+  border-left: 0;
+  border-radius: 0 3px 3px 0;
+}
+
+.phone .pipeBranch[data-state="empty"]::after {
+  border: 2px solid var(--pipe-c);
+  border-right: 0;
+  border-radius: 3px 0 0 3px;
+}

@@ -3,6 +3,7 @@
  *
  *   structure   building shell (walls / roof / posts from `render/shells`, cutaway materials #137), raised floor and slot
  *               pads (#135), support equipment (#113), ground
+ *   plumbing    liquid-cooled halls only: coolant pipes under the raised floor, grating over the trunks, a fitting per slot
  *   racks       `RackSceneSync` per height class, repairing beacons, drop-in animation (#136)
  *   crew        walking maintenance staff + technicians (#138)
  *   overlays    power / thermal / network / health through instance attributes (#139)
@@ -20,13 +21,15 @@ import type { SceneBounds, SceneRoute } from "../../engine/types";
 import type { RenderDatacenter, RenderModel, RenderRack } from "../../model/types";
 import { box, mergeParts, meshOf } from "../../render/geo";
 import { getMaterials } from "../../render/materials";
-import { buildShell, shellStyleForSpec, type Shell } from "../../render/shells";
+import { buildFloorSlabGeometry, buildShell, shellStyleForSpec, type Shell } from "../../render/shells";
 import { setRackTime } from "../../render/rack";
 import { setWorkerTime } from "../../render/workers";
 import { AnimationClock, type TickFractionSource } from "../../sync/animationClock";
 import { tickFractionStoreSource } from "../../sync/tickFractionSource";
 import { applyCutawayMaterials, configureCutaway } from "./hallCutaway";
 import { buildHallEquipment, planHallEquipment } from "./hallEquipment";
+import { HallCoolantLayer } from "./hallCoolantLayer";
+import { coolantKey, planCoolantPipes } from "./hallCoolantPipes";
 import { HallFloor } from "./hallFloor";
 import { hallBounds, hallDimensions } from "./hallLayout";
 import { applyFloorOverlay, type HallOverlayMode } from "./hallOverlay";
@@ -47,6 +50,8 @@ export interface HallSceneState {
   datacenterId: DatacenterId | null;
   shell: Shell | null;
   floor: HallFloor | null;
+  /** Coolant plumbing of a liquid-cooled hall; `null` for air / hybrid halls. */
+  coolant: HallCoolantLayer | null;
   racks: HallRackLayer | null;
   crew: HallCrew;
   overlayMode: HallOverlayMode;
@@ -90,9 +95,12 @@ export function createHallScene(options: HallSceneOptions = {}): HallSceneModule
   let equipment: Group | null = null;
   let shell: Shell | null = null;
   let floor: HallFloor | null = null;
+  let coolant: HallCoolantLayer | null = null;
   let racks: HallRackLayer | null = null;
   let currentStructureKey = "";
   let currentEquipmentKey = "";
+  let currentCoolantKey = "";
+  let coolantRacks: unknown;
   let appliedMode: HallOverlayMode = "none";
   let lastRacksArray: unknown;
   let lastOverlays: unknown;
@@ -110,6 +118,7 @@ export function createHallScene(options: HallSceneOptions = {}): HallSceneModule
     get datacenterId() { return datacenterId; },
     get shell() { return shell; },
     get floor() { return floor; },
+    get coolant() { return coolant; },
     get racks() { return racks; },
     crew,
     get overlayMode() { return appliedMode; },
@@ -164,6 +173,7 @@ export function createHallScene(options: HallSceneOptions = {}): HallSceneModule
     Object.assign(bounds, hallBounds(dc));
     applyCutaway();
     currentStructureKey = structureKey(dc);
+    currentCoolantKey = ""; // the new floor has no grating yet
     lastRacksArray = undefined;
     lastOverlays = undefined;
     appliedMode = "none";
@@ -174,6 +184,29 @@ export function createHallScene(options: HallSceneOptions = {}): HallSceneModule
     equipment = buildHallEquipment(planHallEquipment(dc));
     root.add(equipment);
     currentEquipmentKey = equipmentKey(dc);
+  }
+
+  /** Pipes under the floor and the grating above them: built for liquid halls, removed again otherwise. */
+  function buildCoolant(dc: RenderDatacenter): void {
+    const hadPipes = coolant !== null;
+    coolant?.dispose();
+    coolant = null;
+    const plan = planCoolantPipes(dc);
+    if (plan.active || hadPipes) {
+      floor?.setGrates(plan.openings);
+      if (shell) {
+        // The slab is cut open under the grating, so the pipes lie in a real trench (an uncut slab again for air / hybrid).
+        const { width, depth } = shell.footprint;
+        shell.floor.geometry.dispose();
+        shell.floor.geometry = buildFloorSlabGeometry(width, depth, shell.floorSwatch, plan.network.trench);
+      }
+    }
+    if (plan.active) {
+      coolant = new HallCoolantLayer(plan);
+      root.add(coolant.object);
+    }
+    currentCoolantKey = coolantKey(dc);
+    coolantRacks = undefined;
   }
 
   /** Slot → rack index for picking; rebuilt only when the datacenter's rack array changes. */
@@ -207,6 +240,7 @@ export function createHallScene(options: HallSceneOptions = {}): HallSceneModule
       racks = null;
     }
     if (equipmentKey(dc) !== currentEquipmentKey) buildEquipment(dc);
+    if (coolantKey(dc) !== currentCoolantKey) buildCoolant(dc);
     if (!racks) {
       racks = new HallRackLayer(dc.id);
       root.add(racks.object);
@@ -217,6 +251,11 @@ export function createHallScene(options: HallSceneOptions = {}): HallSceneModule
     const mode = getHallOverlayMode();
     const rackList = model.racksByDatacenter.get(dc.id) ?? [];
     indexRacks(dc, rackList);
+    if (coolant && rackList !== coolantRacks) {
+      const taken = new Set(rackList.map((rack) => rack.slot.index));
+      coolant.setOccupancy((slotIndex) => taken.has(slotIndex));
+      coolantRacks = rackList;
+    }
     const overlaysChanged = rackList !== lastRacksArray || model.overlays.racks !== lastOverlays;
     if (mode !== appliedMode || overlaysChanged) {
       racks.setOverlayMode(mode, model);
@@ -310,6 +349,7 @@ export function createHallScene(options: HallSceneOptions = {}): HallSceneModule
       racks?.dispose();
       crew.dispose();
       floor?.dispose();
+      coolant?.dispose();
       clock.dispose();
       disposeGroup(equipment);
       disposeGroup(structure);

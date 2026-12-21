@@ -114,3 +114,146 @@
   letter-spacing: 0.12em;
   text-transform: uppercase;
 }
+
+/* ── Liquid cooling: decorative under-floor pipe loop ─────────
+   Supply (blue) and return (copper) trunks run in the gaps along each row;
+   each slot gets a short branch (see Slot.module.css). Everything here is
+   aria-hidden, pointer-events: none and sized inside existing gaps, so slot
+   sizes, tap targets and scrolling are unchanged. */
+
+.liquid {
+  --pipe-supply: var(--neon-blue);
+  --pipe-return: color-mix(in srgb, var(--neon-red) 50%, var(--neon-amber));
+  --pipe-w: 2px;
+}
+
+.pipeLegend {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  flex-shrink: 0;
+  margin-bottom: 6px;
+  font-family: var(--font-mono);
+  font-size: 0.6rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--fg-2);
+  pointer-events: none;
+  user-select: none;
+}
+
+.pipeLegendTitle {
+  color: var(--pipe-supply);
+}
+
+.pipeLegendKey {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.pipeLegendSep {
+  color: var(--fg-3);
+}
+
+.pipeSwatch {
+  display: inline-block;
+  width: 14px;
+  height: var(--pipe-w);
+  border-radius: 1px;
+}
+
+.pipeSwatchSupply {
+  background: var(--pipe-supply);
+}
+
+.pipeSwatchReturn {
+  background: var(--pipe-return);
+}
+
+/* Desktop: trunks sit in the 4px gaps above (supply) and below (return) each row.
+   They are absolutely positioned grid children pinned to the slot columns (grid-column 2 / -1),
+   so their containing block is the whole track area even when the 64px-minimum tracks
+   overflow the row box (hyperscale: 25 columns). */
+.rowPlumbed {
+  position: relative;
+}
+
+.rowPlumbed::before,
+.rowPlumbed::after {
+  content: "";
+  position: absolute;
+  grid-column: 2 / -1;
+  grid-row: 1 / 2;
+  left: 0;
+  right: 0;
+  height: var(--pipe-w);
+  border-radius: 1px;
+  pointer-events: none;
+  background-size: 14px 100%;
+}
+
+.rowPlumbed::before {
+  top: -4px;
+  background-image: repeating-linear-gradient(
+    90deg,
+    var(--pipe-supply) 0 9px,
+    color-mix(in srgb, var(--pipe-supply) 45%, transparent) 9px 14px
+  );
+}
+
+.rowPlumbed::after {
+  bottom: -4px;
+  background-image: repeating-linear-gradient(
+    90deg,
+    var(--pipe-return) 0 9px,
+    color-mix(in srgb, var(--pipe-return) 45%, transparent) 9px 14px
+  );
+}
+
+/* Phone: slots stack in a column, so the trunks run down the gutter on each side. */
+.mobileSlotListPlumbed {
+  position: relative;
+}
+
+.mobileSlotListPlumbed::before,
+.mobileSlotListPlumbed::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: var(--pipe-w);
+  border-radius: 1px;
+  pointer-events: none;
+}
+
+.mobileSlotListPlumbed::before {
+  left: -9px;
+  background: var(--pipe-supply);
+}
+
+.mobileSlotListPlumbed::after {
+  right: -9px;
+  background: var(--pipe-return);
+}
+
+/* Static by default. Without reduced motion the trunks breathe: opacity is compositor-only
+   (no per-frame repaint, unlike animating background-position); supply and return alternate. */
+@media (prefers-reduced-motion: no-preference) {
+  .rowPlumbed::before,
+  .rowPlumbed::after {
+    will-change: opacity;
+    animation: pipe-pulse 3.2s ease-in-out infinite;
+  }
+
+  .rowPlumbed::after {
+    animation-delay: -1.6s;
+  }
+}
+
+@keyframes pipe-pulse {
+  0%, 100% { opacity: 1; }
+  50%      { opacity: 0.55; }
+}

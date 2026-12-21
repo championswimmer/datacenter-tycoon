@@ -9,7 +9,7 @@
  * Orientation: +Z = south = the front (camera-facing, door side for garage); X runs along a row; Z across rows. The
  * interior is centred on the origin so `slotCenter()` positions land on the floor.
  */
-import { Box3, Group, Vector3, type BufferGeometry } from "three";
+import { Box3, Group, Vector3, type BufferGeometry, type Mesh } from "three";
 import { bakeGroup, box, cylinder, floorPlane, groupOf, instancesFrom, mergeParts, meshOf } from "./geo";
 import { getMaterials } from "./materials";
 import { WALL_THICKNESS, hallInterior } from "./dimensions";
@@ -52,6 +52,9 @@ export interface Shell {
   walls: Record<ShellSide, Group>;
   /** Always-visible structure: floor slab, corner posts. */
   frame: Group;
+  /** The floor slab mesh (in `frame`); the hall swaps its geometry for a cut one over the coolant trenches. */
+  floor: Mesh;
+  floorSwatch: SwatchName;
   /** Yard, wings, office block, props. `null` for garage/warehouse without extras. */
   extras: Group | null;
   interior: { width: number; depth: number };
@@ -61,6 +64,46 @@ export interface Shell {
   doorSide: ShellSide;
   /** Axis-aligned XZ bounds of everything in the shell (used to place upgrade attachments). */
   bounds: { minX: number; maxX: number; minZ: number; maxZ: number };
+}
+
+/** Rectangle on the floor plan (world space) cut out of the slab. */
+export interface SlabCut {
+  x0: number;
+  x1: number;
+  z0: number;
+  z1: number;
+}
+
+/**
+ * Floor slab of a hall (`width × depth`, centred, 0.2 m thick, top at y = 0), optionally with rectangular `cuts` through it
+ * (the open trenches of the coolant plumbing). Without cuts it is one box; with cuts it is a few boxes per z-band.
+ */
+export function buildFloorSlabGeometry(width: number, depth: number, swatch: SwatchName, cuts: readonly SlabCut[] = []): BufferGeometry {
+  const xMin = -width / 2;
+  const xMax = width / 2;
+  const zMin = -depth / 2;
+  const zMax = depth / 2;
+  const clipped = cuts
+    .map((c) => ({ x0: Math.max(xMin, c.x0), x1: Math.min(xMax, c.x1), z0: Math.max(zMin, c.z0), z1: Math.min(zMax, c.z1) }))
+    .filter((c) => c.x1 - c.x0 > 1e-6 && c.z1 - c.z0 > 1e-6);
+  const zs = [...new Set([zMin, zMax, ...clipped.flatMap((c) => [c.z0, c.z1])].map((z) => Math.round(z * 1e6) / 1e6))].sort((a, b) => a - b);
+  const parts: BufferGeometry[] = [];
+  for (let i = 0; i + 1 < zs.length; i += 1) {
+    const za = zs[i]!;
+    const zb = zs[i + 1]!;
+    if (zb - za < 1e-6) continue;
+    const mid = (za + zb) / 2;
+    const holes = clipped.filter((c) => c.z0 <= mid && c.z1 >= mid).sort((a, b) => a.x0 - b.x0);
+    let cursor = xMin;
+    const solid: Array<[number, number]> = [];
+    for (const hole of holes) {
+      if (hole.x0 > cursor) solid.push([cursor, hole.x0]);
+      cursor = Math.max(cursor, hole.x1);
+    }
+    if (cursor < xMax) solid.push([cursor, xMax]);
+    for (const [xa, xb] of solid) parts.push(box(xb - xa, 0.2, zb - za, swatch, { x: (xa + xb) / 2, y: -0.2, z: mid }));
+  }
+  return mergeParts(parts);
 }
 
 interface HallConfig {
@@ -115,7 +158,8 @@ function buildHall(cfg: HallConfig, name: string): Omit<Shell, "style" | "extras
     group.add(g);
   }
   // floor slab + corner posts
-  frame.add(meshOf(mergeParts([box(W + 2 * T, 0.2, D + 2 * T, cfg.floorSwatch, { y: -0.2 })]), m.palette, "floor"));
+  const floor = meshOf(buildFloorSlabGeometry(W + 2 * T, D + 2 * T, cfg.floorSwatch), m.palette, "floor");
+  frame.add(floor);
   const posts: BufferGeometry[] = [];
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) posts.push(buildCornerPost(cfg.height, cfg.cornerSwatch).translate(sx * (W / 2 + T / 2), 0, sz * (D / 2 + T / 2)));
   frame.add(meshOf(mergeParts(posts), m.palette, "corner-posts"));
@@ -124,7 +168,7 @@ function buildHall(cfg: HallConfig, name: string): Omit<Shell, "style" | "extras
   roof.name = "roof";
   roof.position.y = cfg.height;
   group.add(roof);
-  return { group, roof, walls, frame, interior: cfg.interior, wallHeight: cfg.height, doorSide: cfg.doorSide };
+  return { group, roof, walls, frame, floor, floorSwatch: cfg.floorSwatch, interior: cfg.interior, wallHeight: cfg.height, doorSide: cfg.doorSide };
 }
 
 const FLAT_BOUNDS = (w: number, d: number): Shell["bounds"] => ({ minX: -w / 2, maxX: w / 2, minZ: -d / 2, maxZ: d / 2 });

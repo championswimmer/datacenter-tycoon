@@ -2,6 +2,7 @@ import { PerspectiveCamera } from "three";
 import { hallCutawayUniforms } from "./hallCutaway";
 import { setReducedMotionOverride } from "../../engine/motionPrefs";
 import { Color, Matrix4, Quaternion, Vector3, type InstancedMesh } from "three";
+import { FLOOR_BASE } from "./hallFloor";
 import {
   RACK_CATALOG,
   selectDatacenterMaintenanceStaffingViewFromState,
@@ -15,7 +16,7 @@ import type { RenderModel } from "../../model/types";
 import { countDrawCallsByMaterial } from "../../render/materials";
 import { getRackFormFactor, rackHeightWorld } from "../../render/rackFormFactor";
 import { rackLedColor } from "../../render/rack";
-import { placeRack } from "../../testing/gameStates";
+import { placeRack, removeRack, upgradeCooling } from "../../testing/gameStates";
 import { createHallScene, type HallSceneModule } from "./hallScene";
 import { HALL_RACK_BASE_Y, hallRackYaw, hallSlotPosition } from "./hallLayout";
 import { HALL_OVERLAY_MODES, OVERLAY_MIX, overlayRampColor } from "./hallOverlay";
@@ -312,5 +313,105 @@ describe("animation clock", () => {
     } finally {
       setReducedMotionOverride(null);
     }
+  });
+});
+
+describe("liquid cooling pipes", () => {
+  const names = (s: HallSceneModule): string[] => {
+    const found: string[] = [];
+    s.root.traverse((o) => found.push(o.name));
+    return found;
+  };
+
+  it("shows no pipes and no grating in air and hybrid halls", () => {
+    const air = createHallState({ racks: 8 });
+    const { scene: s } = open(air);
+    expect(s.state.coolant).toBeNull();
+    expect(s.state.floor!.grates).toBeNull();
+    expect(names(s)).not.toContain("hall-coolant");
+    s.update(projectRenderModel(upgradeCooling(air, HALL_DC, "hybrid"), projectRenderModel(air)), 0.016);
+    expect(s.state.coolant).toBeNull();
+    expect(names(s)).not.toContain("floor-grates");
+  });
+
+  it("adds the pipes (three draw calls) and the grating live when the cooling upgrade reaches liquid", () => {
+    const air = createHallState({ racks: 14 });
+    const hybrid = upgradeCooling(air, HALL_DC, "hybrid");
+    const { scene: s, model } = open(hybrid);
+    expect(model.datacenters.get(HALL_DC)!.infrastructure.coolingType).toBe("hybrid");
+    const before = countDrawCallsByMaterial(s.root).total;
+    const floor = s.state.floor!;
+    const plainBefore = floor.plain.count;
+
+    const liquid = upgradeCooling(hybrid, HALL_DC, "liquid");
+    const liquidModel = projectRenderModel(liquid, model);
+    expect(liquidModel.datacenters.get(HALL_DC)!.infrastructure.coolingType).toBe("liquid");
+    s.update(liquidModel, 0.016);
+
+    const coolant = s.state.coolant!;
+    expect(coolant).not.toBeNull();
+    expect(floor.plain.count).toBe(plainBefore); // the tile instances stay, the opened ones are hidden
+    expect(floor.grates!.count).toBeGreaterThan(10);
+    expect(coolant.object.parent).toBe(s.root);
+    expect(countDrawCallsByMaterial(coolant.object).total).toBe(3);
+    // pipes (3) + grating (1) on top of the same hall; the equipment group keeps its three draw calls
+    expect(countDrawCallsByMaterial(s.root).total - before).toBe(4);
+    expect(coolant.plan.slots).toHaveLength(40);
+    // the slab is open over the trenches: more boxes than the single uncut slab
+    expect(s.state.shell!.floor.geometry.getAttribute("position").count).toBeGreaterThan(24);
+    expect(coolant.connected.count).toBe(14);
+    expect(coolant.capped.count).toBe(40 - 14);
+  });
+
+  it("keeps one connected fitting per rack as racks come and go, without rebuilding the pipes", () => {
+    const base = upgradeCooling(createHallState({ racks: 6 }), HALL_DC, "liquid");
+    const { scene: s, model } = open(base);
+    const coolant = s.state.coolant!;
+    const network = coolant.network;
+    expect(coolant.connected.count).toBe(6);
+    const added = placeRack(base, HALL_DC, "C1", "hall-extra").state;
+    const addedModel = projectRenderModel(added, model);
+    s.update(addedModel, 0.016);
+    expect(s.state.coolant).toBe(coolant);
+    expect(coolant.network).toBe(network);
+    expect(coolant.connected.count).toBe(7);
+    const removed = removeRack(added, HALL_DC, "hall-extra" as never);
+    s.update(projectRenderModel(removed, addedModel), 0.016);
+    expect(coolant.connected.count).toBe(6);
+    expect(coolant.capped.count).toBe(34);
+  });
+
+  it("tints the grating like the tiles around it under the thermal overlay", () => {
+    const { scene: s, model } = open(upgradeCooling(createHallState({ racks: 10 }), HALL_DC, "liquid"));
+    setHallOverlayMode("thermal");
+    s.update(model, 0.016);
+    const floor = s.state.floor!;
+    const grates = floor.grates!;
+    const hidden = (tile: (typeof floor.tiles)[number]): boolean =>
+      (tile.mesh === "plain" ? floor.plain : floor.perforated).getMatrixAt(tile.index, new Matrix4()).elements[0] === 0;
+    const grated = floor.tiles.filter(hidden);
+    expect(grated.length).toBe(grates.count);
+    const openTile = grated.find((tile) => tile.zone === "cold")!;
+    const closed = floor.tiles.find((tile) => tile.zone === "cold" && tile.row === openTile.row && tile.mesh === "plain" && !hidden(tile))!;
+    const grateColor = grates.getColorAt(grated.indexOf(openTile), new Color());
+    const tileColor = floor.plain.getColorAt(closed.index, new Color());
+    expect(grateColor.b).toBeGreaterThan(grateColor.r); // the cold aisle goes blue in thermal, grating included
+    expect(tileColor.b).toBeGreaterThan(tileColor.r);
+    expect(grateColor.getHex()).toBe(tileColor.getHex());
+    setHallOverlayMode("none");
+    s.update(model, 0.016);
+    expect(grates.getColorAt(grated.indexOf(openTile), new Color()).getHex()).toBe(new Color(FLOOR_BASE.cold).getHex());
+  });
+
+  it("shows the pipes in a hyperscale hall from the start, with a branch to every slot", () => {
+    const state = createHallState({ racks: 20, spec: "hyperscale" });
+    const { scene: s, model } = open(state);
+    const dc = model.datacenters.get(HALL_DC)!;
+    expect(dc.infrastructure.coolingType).toBe("liquid");
+    const coolant = s.state.coolant!;
+    expect(coolant.plan.slots).toHaveLength(dc.grid.rows * dc.grid.positionsPerRow);
+    expect(coolant.connected.count).toBe(20);
+    expect(countDrawCallsByMaterial(coolant.object).total).toBe(3);
+    expect(names(s)).toContain("floor-grates");
   });
 });

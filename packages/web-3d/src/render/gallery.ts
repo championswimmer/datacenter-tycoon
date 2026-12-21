@@ -14,6 +14,7 @@ import { buildCoolingPlant } from "./cooling";
 import { buildGeneratorYard, buildSubstation } from "./power";
 import { buildPowerLine } from "./powerLines";
 import { assembleRoadGrid, buildFence, buildParkingLot, getRoadTileGeometry, type RoadTileKind } from "./roads";
+import { buildCoolantSample } from "./coolantPipes";
 import { buildHallCoolingUnit, buildNetworkRack, buildPdu, buildRaisedFloor } from "./hallEquipment";
 import { buildShell, type ShellStyle } from "./shells";
 import { buildUpgradeAttachments } from "./attachments";
@@ -160,6 +161,7 @@ export function buildGallery({ includeShells = true, rowWidth = 90 }: GalleryOpt
   place("pdu", buildPdu());
   for (const n of ["cat6", "cat8", "fiber"] as const) place(`network ${n}`, buildNetworkRack(n));
   place("raised floor", buildRaisedFloor({ width: 6, depth: 4.2 }));
+  place("coolant pipes", buildCoolantSample(4));
 
   // --- nature, city, people, vehicles
   startSection("world");

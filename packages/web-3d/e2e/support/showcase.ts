@@ -9,6 +9,8 @@ import { paused } from "./saves.js";
 
 export const SHOWCASE_REGION_INDEX = 0;
 export const SHOWCASE_HALL_ID = "dc-warehouse";
+/** The hyperscale campus is liquid-cooled from the start, so its hall shows the coolant pipes (60 racks, 140 capped slots). */
+export const SHOWCASE_LIQUID_HALL_ID = "dc-hyperscale";
 
 export function buildShowcase(): GameState {
   let state = createTestGame();
@@ -16,7 +18,7 @@ export function buildShowcase(): GameState {
   const plan: Array<[id: string, spec: string, racks: number]> = [
     ["dc-garage", "garage", 4],
     [SHOWCASE_HALL_ID, "warehouse", 26],
-    ["dc-hyperscale", "hyperscale", 60],
+    [SHOWCASE_LIQUID_HALL_ID, "hyperscale", 60],
   ];
   const specs = ["C0", "M0", "S0", "G0", "C1", "S1"];
   let counter = 0;

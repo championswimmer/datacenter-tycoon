@@ -116,7 +116,7 @@ packages/web-3d/src/
 │   └── SceneHost.tsx, LoadingOverlay.tsx                   # the thin React layer
 ├── scenes/world/          # world map scene (#123): `world.glb` land, region dioramas, pins, overlays, `worldUiStore`
 ├── scenes/district/       # city district scene (#129): generator, campus lots, links, traffic + steam; HUD panel in hud/district/
-├── scenes/hall/           # datacenter hall scene (#134): layout, floor, racks, cutaway, staff, overlays
+├── scenes/hall/           # datacenter hall scene (#134): layout, floor, coolant pipes, racks, cutaway, staff, overlays
 ├── hud/                   # overlay HUD: pointer-events none container, `auto` panels (shared TopBar, dialogs, scene nav, HUD menu, `HudDialog` panels for the shared 2D pages, rack inspector, placement/move hosts, 3D tutorial steps, hall overlay switcher in `hud/hall/`)
 ├── interaction/           # picking (hallPicking.ts, scene `pick()`), interaction store (hover/selection/placement/move), highlight frames + ghost, routePick
 ├── labels/                # pooled DOM in-world labels (projected on `engine.frameDone`, clipped around HUD)
@@ -216,6 +216,16 @@ the barrel `src/render/index.ts` exports them. Rules:
 - To add a prop: write `src/render/<prop>.ts` + `<prop>.test.ts` (vertex budget, bounding box vs requested size, determinism,
   `usesOnlyRegisteredMaterials`), export it from `index.ts`, add it to `gallery.ts`. Assets other than code (GLB) follow
   `scripts/assets/README.md`; credits live in `assets/credits.json` (→ `assets/LICENSES.md`).
+
+## Hall coolant pipes (liquid halls only)
+
+When the EFFECTIVE cooling type (`RenderDatacenter.infrastructure.coolingType`) is `liquid` (a hyperscale hall, or a warehouse after its cooling track reaches liquid) the hall shows pipes under the raised floor; air and hybrid halls show none.
+
+- `scenes/hall/hallCoolantPipes.ts` (pure, tested): `planCoolantPipes(dc)` → trunks, one slot entry per grid slot, pipe segments and floor openings. One SUPPLY (blue `skyDeep`) + RETURN (`copper`) trunk pair per cold aisle (outer ones included), snapped to a floor-tile row; the north outer aisle doubles as the CDU header (a supply and a return drop per CDU); a two-pipe header on the east end joins the trunks. Every slot (occupied or empty) gets a supply + return branch to two risers in front of the slot. `coolantKey(dc)` is the rebuild key.
+- `render/coolantPipes.ts`: geometry builders (`buildCoolantNetworkGeometry` = every pipe + flange + trench liner merged into ONE mesh, `buildGrateTileGeometry`, `buildCoolantFittingGeometry("connected" | "capped")`, `buildCoolantSample` for the gallery). Heights: `COOLANT_Y` (trunks right under the grating, branches lower, supply header lowest).
+- `HallFloor.setGrates(openings)` swaps the tiles under the trunks for open grating (an extra instanced mesh tinted like the tiles it replaces, so every overlay incl. thermal stays consistent; the replaced tile instances are scaled to 0). `shell.floor` (the slab) is re-cut with `buildFloorSlabGeometry(width, depth, swatch, trench)` so the trench is real: **the shell slab fills y = -0.2…0, so pipes below its top would be invisible**; the ground under the cut is at y = -0.24. The two pipes of a trunk pair shift across their tile row (`PAIR_SHIFTS`) so slot risers keep `MIN_RISER_CLEARANCE` (0.1 m) from them; a sweep test covers rows 1–12 × positions 1–25.
+- `scenes/hall/hallCoolantLayer.ts`: 2–3 draw calls (pipes, connected fittings, capped valves; a fitting mesh with no instances is hidden); the two fitting meshes follow occupancy (`setOccupancy`), nothing is rebuilt when racks come and go. `hallScene.ts` rebuilds it off `coolantKey`, so an `UpgradeDatacenter` to liquid shows it live. Cost: +3–4 draw calls (2–3 pipe layer + the grating) and about 15k triangles (warehouse) / 65k (hyperscale); no quality-tier switch yet because the hall scene does not see the tier.
+- Visual baseline: `hall-liquid` (the hyperscale hall) in `e2e/visual/scenes.spec.ts`; regenerate in Docker when the look changes.
 
 ## District scene (`src/scenes/district`, #129)
 
