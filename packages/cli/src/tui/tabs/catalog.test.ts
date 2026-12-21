@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { REGION_CATALOG } from "@datacenter-tycoon/game-logic";
+import { newGame, regionLotCounts, REGION_CATALOG } from "@datacenter-tycoon/game-logic";
 import { renderCatalogTab } from "./catalog.js";
 
 test("renderCatalogTab includes datacenter and rack catalog entries", () => {
@@ -15,4 +15,14 @@ test("renderCatalogTab includes datacenter and rack catalog entries", () => {
 	assert.match(rendered, /Racks:/);
 	assert.match(rendered, /C0/);
 	assert.match(rendered, /G3/);
+});
+
+test("renderCatalogTab shows free lots per region when a snapshot is given", () => {
+	const snapshot = newGame(1);
+	const rendered = renderCatalogTab(snapshot).join("\n");
+	for (const region of snapshot.map.regions) {
+		const counts = regionLotCounts(snapshot, region.id);
+		assert.match(rendered, new RegExp(`${region.code}.*lots free ${counts.free}/${counts.buildable}`));
+	}
+	assert.doesNotMatch(renderCatalogTab().join("\n"), /lots free/);
 });

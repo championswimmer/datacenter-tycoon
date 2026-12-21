@@ -11,6 +11,7 @@ import type { QueryParams } from "../protocol/messages.js";
 import type { ParsedArgv } from "../argv.js";
 import { DctClient, type DctClientOptions } from "../client/client.js";
 import { resolvePaths } from "../paths.js";
+import { formatLotErrorMessage, isLotErrorCode, type LotErrorPayload } from "./lot-errors.js";
 import { formatRegionLabel } from "./region-labels.js";
 
 export interface CommandClient {
@@ -170,6 +171,10 @@ export function formatTextError(errorOrMessage: unknown): string {
 		return `Cannot place rack in ${dcId}: row/col out of bounds (valid rows: 0-${Math.max(rows - 1, 0)}, cols: 0-${Math.max(positionsPerRow - 1, 0)})`;
 	}
 
+	if (isLotErrorCode(payload.code)) {
+		return formatLotErrorMessage(payload as LotErrorPayload);
+	}
+
 	return payload.message;
 }
 
@@ -305,4 +310,10 @@ export function copyStateFile(sourcePath: string, destinationPath: string): void
 
 export function isGameState(value: unknown): value is GameState {
 	return Boolean(value && typeof value === "object" && "tick" in (value as Record<string, unknown>) && "player" in (value as Record<string, unknown>));
+}
+
+/** True for a daemon snapshot carrying the region map and datacenters needed by the region-lot queries. */
+export function hasRegionMap(value: unknown): value is GameState {
+	const candidate = value as Partial<GameState> | null | undefined;
+	return Boolean(candidate && Array.isArray(candidate.datacenters) && Array.isArray(candidate.map?.regions));
 }

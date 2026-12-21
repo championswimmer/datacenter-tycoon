@@ -206,6 +206,7 @@ test("runLsCommand datacenters text output shows layout bounds", async () => {
 							regionId: REGION_CATALOG.us_west.id,
 							maintenanceStaff: 2,
 						},
+						lot: { id: `${REGION_CATALOG.us_west.id}:3:4`, col: 3, row: 4, kind: "buildable" },
 						capacity: { vCpu: 0, ramGb: 0, storageTb: 0, gpuFlops: 0 },
 						capacitySummary: {
 							dcId: "dc-1" as never,
@@ -233,7 +234,7 @@ test("runLsCommand datacenters text output shows layout bounds", async () => {
 	}
 
 	assert.equal(logged.length, 1);
-	assert.match(logged[0] ?? "", /Region: PDX · Boardman · US West/);
+	assert.match(logged[0] ?? "", /Region: PDX · Boardman · US West \| Lot: 3,4 \| Slots/);
 	assert.match(logged[0] ?? "", /Layout: 2 rows × 4 cols \(8 slots\)/);
 	assert.match(logged[0] ?? "", /Bounds: rows 0-1, cols 0-3/);
 	assert.match(logged[0] ?? "", /Maintenance:/, "should show maintenance line");

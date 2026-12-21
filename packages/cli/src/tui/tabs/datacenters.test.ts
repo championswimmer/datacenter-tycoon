@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { DATACENTER_CATALOG, newGame, reduce, RACK_CATALOG } from "@datacenter-tycoon/game-logic";
+import { DATACENTER_CATALOG, datacenterLot, newGame, reduce, regionLotCounts, RACK_CATALOG } from "@datacenter-tycoon/game-logic";
 
 import { renderDatacentersTab } from "./datacenters.js";
 
@@ -111,4 +111,16 @@ test("renderDatacentersTab with no datacenters shows empty message", () => {
 	const snapshot = newGame(1, { startingCash: 3_000_000 });
 	const rendered = renderDatacentersTab(snapshot, 0).join("\n");
 	assert.match(rendered, /No datacenters yet/);
+});
+
+test("renderDatacentersTab shows the lot of each datacenter and the region's free lots", () => {
+	let snapshot = newGame(1, { startingCash: 3_000_000 });
+	const region = snapshot.map.regions[0]!;
+	snapshot = reduce(snapshot, { type: "BuildDatacenter", specId: DATACENTER_CATALOG.garage.id, dcId: "dc-1" as never, regionId: region.id });
+	const lot = datacenterLot(snapshot, "dc-1" as never)!;
+	const counts = regionLotCounts(snapshot, region.id);
+
+	const rendered = renderDatacentersTab(snapshot, 0).join("\n");
+	assert.match(rendered, new RegExp(`> dc-1 .*\\[${region.code}\\]  lot ${lot.col},${lot.row}  racks 0`));
+	assert.ok(rendered.includes(`Lot ${lot.col},${lot.row} (${lot.id}) · region lots free ${counts.free}/${counts.buildable}`));
 });
