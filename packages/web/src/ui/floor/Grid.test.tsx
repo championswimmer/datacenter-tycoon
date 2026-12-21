@@ -184,4 +184,64 @@ describe("Grid", () => {
     );
     expect(emptySlots).toHaveLength(7);
   });
+
+  describe("liquid pipe layer", () => {
+    function renderGrid(liquidCooled: boolean | undefined, withRack = false) {
+      const { state: s0, dcId } = buildState();
+      const state = withRack
+        ? reduce(s0, {
+            type: "PlaceRack",
+            dcId,
+            specId: RACK_CATALOG["C1"]!.id,
+            row: 0,
+            position: 1,
+            placementId: nextRackPlacementId(),
+          })
+        : s0;
+      const dc = state.datacenters.find(d => d.id === dcId)!;
+      return render(
+        <Grid
+          datacenter={dc}
+          rackMaintenanceByPlacementId={maintenanceMapFor(dc.placements)}
+          rackActivityByPlacementId={activityMapFor(dc.placements)}
+          hasActiveContract={false}
+          hasFault={false}
+          liquidCooled={liquidCooled}
+          onSlotClick={vi.fn()}
+          onDecommission={vi.fn()}
+          onMove={vi.fn()}
+        />,
+      );
+    }
+
+    it("renders no pipes or legend unless liquid cooled", () => {
+      for (const flag of [undefined, false]) {
+        const { container, unmount } = renderGrid(flag);
+        expect(container.querySelectorAll("[data-pipe-branch]")).toHaveLength(0);
+        expect(container.querySelector("[data-liquid-loop-legend]")).toBeNull();
+        unmount();
+      }
+    });
+
+    it("renders one aria-hidden branch per slot (2×4=8) and a legend when liquid cooled", () => {
+      const { container } = renderGrid(true);
+      const branches = container.querySelectorAll("[data-pipe-branch]");
+      expect(branches).toHaveLength(8);
+      branches.forEach(b => expect(b.getAttribute("aria-hidden")).toBe("true"));
+      const legend = container.querySelector("[data-liquid-loop-legend]");
+      expect(legend?.getAttribute("aria-hidden")).toBe("true");
+    });
+
+    it("marks occupied slots as plumbed and empty slots as capped stubs", () => {
+      const { container } = renderGrid(true, true);
+      const states = Array.from(container.querySelectorAll("[data-pipe-branch]")).map(b => b.getAttribute("data-state"));
+      expect(states.filter(s => s === "occupied")).toHaveLength(1);
+      expect(states.filter(s => s === "empty")).toHaveLength(7);
+    });
+
+    it("does not change the interactive controls", () => {
+      renderGrid(true);
+      expect(screen.getAllByRole("button")).toHaveLength(8);
+    });
+  });
 });

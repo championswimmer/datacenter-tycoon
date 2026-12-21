@@ -5,6 +5,7 @@ import {
   selectActiveContracts,
   selectDatacenter,
   selectDatacenterRackActivityViews,
+  selectDatacenterInfrastructureSummary,
   selectDatacenterRackMaintenanceViews,
 } from "../../store/selectors.js";
 import { Grid } from "./Grid.js";
@@ -21,6 +22,10 @@ export function FloorView({ dcId }: FloorViewProps) {
   const activeContracts = useSelector(selectActiveContracts);
   const rackMaintenanceViews = useSelector((state) => selectDatacenterRackMaintenanceViews(state, dcId));
   const rackActivityViews = useSelector((state) => selectDatacenterRackActivityViews(state, dcId));
+  // Effective (upgrade-aware) cooling, never `spec.coolingType`; a primitive keeps re-renders cheap.
+  const effectiveCooling = useSelector(
+    (state) => selectDatacenterInfrastructureSummary(state, dcId)?.effective.coolingType,
+  );
   const dispatch = useGameDispatch();
 
   const [pickerSlot, setPickerSlot] = useState<GridPosition | null>(null);
@@ -60,13 +65,14 @@ export function FloorView({ dcId }: FloorViewProps) {
   );
 
   return (
-    <div className={styles.floor}>
+    <div className={styles.floor} data-testid="floor-view">
       <Grid
         datacenter={datacenter}
         rackMaintenanceByPlacementId={rackMaintenanceByPlacementId}
         rackActivityByPlacementId={rackActivityByPlacementId}
         hasActiveContract={hasActiveContract}
         hasFault={hasFault}
+        liquidCooled={effectiveCooling === "liquid"}
         onSlotClick={handleSlotClick}
         onDecommission={handleDecommission}
         onMove={handleMove}

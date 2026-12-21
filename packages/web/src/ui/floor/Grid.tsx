@@ -17,6 +17,8 @@ export interface GridProps {
   rackActivityByPlacementId: Map<RackPlacementId, RackActivityView>;
   hasActiveContract: boolean;
   hasFault:          boolean;
+  /** Effective cooling is liquid: draw the decorative under-floor pipe loop. */
+  liquidCooled?:     boolean;
   onSlotClick:       (row: number, position: number) => void;
   onDecommission:    (placementId: RackPlacementId) => void;
   onMove:            (placementId: RackPlacementId) => void;
@@ -89,12 +91,31 @@ export function getGridColumnIndexes(positionsPerRow: number): readonly number[]
   return columns;
 }
 
+/** Decorative key for the under-floor loop; the cooling text elsewhere stays the accessible source. */
+function LiquidLoopLegend() {
+  return (
+    <div className={styles.pipeLegend} aria-hidden="true" data-liquid-loop-legend>
+      <span className={styles.pipeLegendTitle}>Liquid loop</span>
+      <span className={styles.pipeLegendKey}>
+        <span className={`${styles.pipeSwatch} ${styles.pipeSwatchSupply}`} />
+        supply
+      </span>
+      <span className={styles.pipeLegendSep}>/</span>
+      <span className={styles.pipeLegendKey}>
+        <span className={`${styles.pipeSwatch} ${styles.pipeSwatchReturn}`} />
+        return
+      </span>
+    </div>
+  );
+}
+
 export const Grid = memo(function Grid({
   datacenter,
   rackMaintenanceByPlacementId,
   rackActivityByPlacementId,
   hasActiveContract,
   hasFault,
+  liquidCooled = false,
   onSlotClick,
   onDecommission,
   onMove,
@@ -111,7 +132,8 @@ export const Grid = memo(function Grid({
 
   if (isPhoneViewport) {
     return (
-      <div className={styles.mobileWrapper}>
+      <div className={`${styles.mobileWrapper} ${liquidCooled ? styles.liquid : ""}`}>
+        {liquidCooled && <LiquidLoopLegend />}
         {rowModels.map((rowModel) => (
           <section
             key={rowModel.row}
@@ -124,7 +146,7 @@ export const Grid = memo(function Grid({
               <span className={styles.mobileRowMeta}>{positionsPerRow} slots</span>
             </div>
 
-            <div className={styles.mobileSlotList}>
+            <div className={`${styles.mobileSlotList} ${liquidCooled ? styles.mobileSlotListPlumbed : ""}`}>
               {rowModel.slots.map((slot) => {
                 const placement = placementMap.get(`${slot.row},${slot.position}`);
                 const spec = placement ? RACK_CATALOG[placement.specId] : undefined;
@@ -151,6 +173,7 @@ export const Grid = memo(function Grid({
                     onDecommission={onDecommission}
                     onMove={onMove}
                     layoutMode="phone"
+                    plumbed={liquidCooled}
                   />
                 );
               })}
@@ -162,7 +185,8 @@ export const Grid = memo(function Grid({
   }
 
   return (
-    <div className={styles.wrapper}>
+    <div className={`${styles.wrapper} ${liquidCooled ? styles.liquid : ""}`}>
+      {liquidCooled && <LiquidLoopLegend />}
       {/* ── Column headers ── */}
       <div
         className={styles.colHeaders}
@@ -179,7 +203,7 @@ export const Grid = memo(function Grid({
         {rowModels.map((rowModel) => (
           <div
             key={rowModel.row}
-            className={styles.row}
+            className={`${styles.row} ${liquidCooled ? styles.rowPlumbed : ""}`}
             style={desktopGridStyle}
           >
             {/* Row label (A, B, C…) */}
@@ -212,6 +236,7 @@ export const Grid = memo(function Grid({
                   onDecommission={onDecommission}
                   onMove={onMove}
                   layoutMode="desktop"
+                  plumbed={liquidCooled}
                 />
               );
             })}
