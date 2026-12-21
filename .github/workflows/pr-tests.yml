@@ -110,9 +110,10 @@ jobs:
       - name: Install Chromium (with system dependencies)
         run: npx playwright install --with-deps chromium
 
-      - name: Build game-logic and the 3D client
+      - name: Build game-logic and both clients (the phone touch audit also drives the 2D start screen)
         run: |
           npm run build:logic
+          npm run build:web
           npm run build:web3d
 
       - name: Render budgets (draw calls, triangles, leak check)
@@ -158,7 +159,7 @@ jobs:
           npm run build:logic
           npm run build:web3d
 
-      - name: Visual regression
+      - name: Visual regression and phone touch audit
         working-directory: packages/web-3d
         run: npx playwright test
 
