@@ -116,8 +116,12 @@ Set these on the Railway service (the Go service is in a different Railway proje
 | --- | --- |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | `https://app.duckparq.com` |
 | `OTEL_EXPORTER_OTLP_PROTOCOL` | `http/protobuf` |
-| `OTEL_EXPORTER_OTLP_HEADERS` | `Authorization=Bearer <dpq_ ingest key from duckparq Connect>` (a secret: set it as a Railway variable, never commit it) |
+| `OTEL_EXPORTER_OTLP_HEADERS` | `X-API-Key=<dpq_ ingest key from duckparq Connect>` (a secret: set it as a Railway variable, never commit it). duckparq accepts either `X-API-Key=<key>` (what production uses) or `Authorization=Bearer <key>`. |
 | `OTEL_SERVICE_NAME` | `dctycoon-api` (also the built-in default; backend tags hang off `service.name`, so keep it distinct) |
+| `OTEL_EXPORTER_OTLP_COMPRESSION` | `gzip` (compress OTLP payloads) |
+| `OTEL_RESOURCE_ATTRIBUTES` | `deployment.environment=production` (extra resource attributes as `k=v,k=v`; applied last, so they override the table below) |
+
+These six are also declared for `dctycoon-api-v2` in `.railway/railway.ts` so that a Railway IaC apply never removes them: the endpoint, protocol, service name, compression and resource attributes as literals, and the secret `OTEL_EXPORTER_OTLP_HEADERS` as `preserve()` (the value stays in Railway only). Because the project uses `variables: { managed: true }`, any variable *not* declared there is deleted by an apply, so add new service variables to that file too.
 
 Resource attributes. `OTEL_SERVICE_NAME` and `OTEL_RESOURCE_ATTRIBUTES` are applied last and override everything below.
 

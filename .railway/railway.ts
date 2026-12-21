@@ -25,7 +25,19 @@ export default defineRailway(() => {
       restartPolicyMaxRetries: 10,
     },
     replicas: { "europe-west4-drams3a": 1 },
-    env: { CORS_ALLOWED_ORIGINS: preserve(), DATABASE_URL: preserve(), NODE_ENV: preserve() },
+    env: {
+      CORS_ALLOWED_ORIGINS: preserve(),
+      DATABASE_URL: preserve(),
+      NODE_ENV: preserve(),
+      // OpenTelemetry export to duckparq (see packages/server-go/README.md, "Telemetry").
+      // The headers value is a secret (X-API-Key=<key>): it stays in Railway and is only preserve()d here.
+      OTEL_EXPORTER_OTLP_ENDPOINT: "https://app.duckparq.com",
+      OTEL_EXPORTER_OTLP_PROTOCOL: "http/protobuf",
+      OTEL_EXPORTER_OTLP_HEADERS: preserve(),
+      OTEL_SERVICE_NAME: "dctycoon-api",
+      OTEL_EXPORTER_OTLP_COMPRESSION: "gzip",
+      OTEL_RESOURCE_ATTRIBUTES: "deployment.environment=production",
+    },
   });
 
   return project("datacenter-tycoon", {
