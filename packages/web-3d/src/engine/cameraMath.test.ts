@@ -7,6 +7,10 @@ import {
   baseYawOf,
   clampDistance,
   clampTargetForView,
+  clampTargetForFit,
+  diagonalViewFit,
+  distanceToFitView,
+  orthographicHalfExtents,
   resolveBounds,
   yawStepsForDeg,
   clampTarget,
@@ -268,5 +272,67 @@ describe("viewport framing", () => {
     // The phone sees far more than 120 units of depth: z is pinned to the rectangle's centre whatever was asked.
     expect(clampTargetForView([0, 50], resolved, view)[1]).toBe(0);
     expect(clampTargetForView([0, -50], resolved, view)[1]).toBe(0);
+  });
+});
+
+describe("content fit (the district's lot grid)", () => {
+  const fitted: SceneBounds = {
+    minX: -600,
+    maxX: 600,
+    minZ: -300,
+    maxZ: 300,
+    minDistance: 30,
+    maxDistance: 380,
+    defaultDistance: 135,
+    fit: { halfWidth: 500, halfHeight: 380 },
+  };
+
+  it("a ground rectangle's diagonal-yaw screen extents: (w+d)/√2 wide, (w+d)/2 tall at 45° pitch, plus the height", () => {
+    const fit = diagonalViewFit(1000, 400);
+    expect(fit.halfWidth).toBeCloseTo(1400 / Math.SQRT2 / 2, 9);
+    expect(fit.halfHeight).toBeCloseTo(1400 / 4, 9);
+    expect(diagonalViewFit(1000, 400, 40).halfHeight).toBeCloseTo(1400 / 4 + (40 * Math.cos(Math.PI / 4)) / 2, 9);
+  });
+
+  it("the distance that fits the content is the tighter of the height and the width, for any aspect", () => {
+    const tall = Math.tan((CAMERA_FOV_DEG * Math.PI) / 360);
+    expect(distanceToFitView(fitted.fit!, 1.6)).toBeCloseTo(Math.max(380 / tall, 500 / (tall * 1.6)), 6);
+    expect(distanceToFitView(fitted.fit!, 0.46)).toBeCloseTo(500 / (tall * 0.46), 6);
+    // At that distance the orthographic frustum holds the content exactly in the tight dimension.
+    const { halfWidth, halfHeight } = orthographicHalfExtents(distanceToFitView(fitted.fit!, 0.46), 0.46);
+    expect(halfWidth).toBeCloseTo(500, 6);
+    expect(halfHeight).toBeGreaterThan(380);
+  });
+
+  it("resolves the default AND the furthest zoom-out to the fitting distance; close-up stays the scene's", () => {
+    for (const aspect of [1.6, 1, 0.46]) {
+      const resolved = resolveBounds(fitted, aspect);
+      expect(resolved.defaultDistance).toBeCloseTo(distanceToFitView(fitted.fit!, aspect), 6);
+      expect(resolved.maxDistance).toBe(resolved.defaultDistance);
+      expect(resolved.minDistance).toBe(30);
+    }
+    // A tiny scene on a big screen never zooms in past the close-up limit.
+    expect(resolveBounds({ ...fitted, fit: { halfWidth: 1, halfHeight: 1 } }, 1.6).maxDistance).toBe(30);
+  });
+
+  it("pan room: none at the furthest zoom-out, the whole rectangle from 80 % of the way in", () => {
+    const resolved = resolveBounds(fitted, 1.6);
+    const far = resolved.maxDistance;
+    expect(clampTargetForFit([400, -200], resolved, far)).toEqual([0, 0]);
+    const half = clampTargetForFit([400, -200], resolved, far * 0.9);
+    expect(half[0]).toBeCloseTo(600 * 0.125, 6);
+    expect(half[1]).toBeCloseTo(-300 * 0.125, 6);
+    expect(clampTargetForFit([900, -900], resolved, far * 0.2)).toEqual([600, -300]);
+    expect(clampTargetForFit([5, 5], resolved, far * 0.2)).toEqual([5, 5]);
+    // The view clamp uses it for fit scenes, in both projections, whatever the viewport shape.
+    for (const aspect of [1.6, 0.46]) {
+      const r = resolveBounds(fitted, aspect);
+      const view = { yawDeg: 45, distance: r.maxDistance * 0.1, aspect, orthographic: true };
+      expect(clampTargetForView([9999, 9999], r, view)).toEqual([600, 300]);
+    }
+  });
+
+  it("scenes without `fit` are untouched", () => {
+    expect(resolveBounds(bounds, 0.46)).toBe(bounds);
   });
 });

@@ -2,6 +2,7 @@ import {
   RACK_CATALOG,
   datacenterUsage,
   reduce,
+  regionLotViews,
   selectDatacenterMaintenanceStaffingViewFromState,
   selectDatacenterRackActivityViewFromState,
   selectDatacenterRackPowerSummaryFromState,
@@ -226,6 +227,42 @@ describe("projectRenderModel — shape and canonical values", () => {
           PERFORMANCE_FIXTURE_PROFILES[profile].racksPerDatacenter,
       );
     }
+  });
+});
+
+describe("projectRenderModel — region lot grid (plan 057)", () => {
+  it("carries the game-logic grid with kinds and occupants, and every datacenter's lotId", () => {
+    let state = createTestGame();
+    const region = state.map.regions[0]!;
+    state = buildDatacenter(state, "dc-a", "garage", region.id);
+    state = buildDatacenter(state, "dc-b", "warehouse", region.id);
+    const free = regionLotViews(state, region.id).filter((v) => v.available).pop()!;
+    state = buildDatacenter(state, "dc-c", "garage", region.id, free.id);
+    const model = projectRenderModel(state);
+    const projected = model.regions.get(region.id)!;
+    expect(projected.grid.cols).toBe(region.grid.cols);
+    expect(projected.grid.rows).toBe(region.grid.rows);
+    expect(projected.grid.lots).toEqual(
+      regionLotViews(state, region.id).map((v) => ({ id: v.id, col: v.col, row: v.row, kind: v.kind, ...(v.occupantDatacenterId ? { occupantDatacenterId: v.occupantDatacenterId } : {}) })),
+    );
+    for (const dc of state.datacenters) {
+      expect(model.datacenters.get(dc.id)!.lotId).toBe(dc.lotId);
+      expect(projected.grid.lots.find((l) => l.id === dc.lotId)!.occupantDatacenterId).toBe(dc.id);
+    }
+    expect(model.datacenters.get(dcId("dc-c"))!.lotId).toBe(free.id);
+    expect(projected.grid.lots.filter((l) => l.kind !== "buildable")).not.toHaveLength(0);
+  });
+
+  it("reuses the grid across an idle tick and rebuilds it only when occupancy changes", () => {
+    let state = createTestGame();
+    const region = state.map.regions[0]!;
+    const first = projectRenderModel(state);
+    const again = projectRenderModel(reduce(state, { type: "Subtick" }), first);
+    expect(again.regions.get(region.id)!.grid).toBe(first.regions.get(region.id)!.grid);
+    state = buildDatacenter(state, "dc-a", "garage", region.id);
+    const built = projectRenderModel(state, first);
+    expect(built.regions.get(region.id)!.grid).not.toBe(first.regions.get(region.id)!.grid);
+    expect(built.regions.get(state.map.regions[1]!.id)!.grid).toBe(first.regions.get(state.map.regions[1]!.id)!.grid);
   });
 });
 

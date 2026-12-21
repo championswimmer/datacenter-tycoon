@@ -5,7 +5,7 @@ const OUT = `${process.env.E2E_OUT ?? "/tmp"}/web3d-e2e`;
 import fs from "node:fs";
 fs.mkdirSync(OUT, { recursive: true });
 
-const url = process.argv[2] ?? "http://localhost:4173/?debug=1";
+const url = process.argv[2] ?? "http://localhost:4173/3d/?debug=1";
 const browser = await chromium.launch({
   executablePath: process.env.CHROME_PATH,
   args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist", "--no-sandbox"],
@@ -41,7 +41,7 @@ const regionId = await page.evaluate(() => { const m = window.__web3d.engine; re
 await page.evaluate(() => (location.hash = "#/region/us_east"));
 await page.waitForFunction(() => window.__web3d.engine.controller.activeId === "district" && window.__web3d.engine.controller.activeModule.getLayout(), null, { timeout: 15000 });
 await sleep(1200);
-await page.mouse.move(640, 420); await page.mouse.wheel(0, 700); await sleep(1200);
+await sleep(1200); // the district opens on the whole lot grid: every lot is on screen
 await shot("02-district-empty");
 // click the BUILD HERE lot on the canvas
 const screenOf = (kind) => page.evaluate((kind) => {

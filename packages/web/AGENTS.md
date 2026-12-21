@@ -35,6 +35,7 @@
 - **Large floors are windowed** (`ui/floor/Grid.tsx`, `virtualization.ts`): only grids above 120 slots (hyperscale) mount just the slots near the viewport. Anything that adds per-slot DOM or looks slots up by DOM order must work with unmounted slots; use `data-slot-row` / `data-slot-position`, and read state, not the DOM, for "all slots". See `docs/performance.md`.
 - **`TopBar compact`** is the 3D client's phone layout (two short rows, secondary stats behind a toggle); the default layout is unchanged.
 - **`usePauseWhileOpen(open)`** (`store/pauseWhileOpen.ts`) pauses the sim while a blocking first-run modal (the tutorial) is open and restores the previous speed after.
+- **New games start paused.** `createFreshSession` (`store/persist.ts`) reduces `SetSpeed 0` onto the fresh state (not in `game-logic`'s `newGame()`: the CLI and Go server keep their defaults); loaded saves keep their saved speed. `useFirstRackNudge()` (`store/useFirstRackNudge.ts`) fires on the 0 → ≥1 total-rack transition while mounted and paused (never on mount, once per session; cleared by speed > 0 or `dismiss()`); `Shell` and the 3D `Hud` pass it to `TopBar` (`highlightPlay` pulses ▶, `underBar` slot) and render `ui/onboarding/StartTimelineNudge` (`role="status"`, Start ▶ = `SetSpeed 1`, ✕). Placement tokens `--nudge-*` (2D floats under the bar; 3D `sunny.css` makes it in flow like `--alert-*`).
 
 ## Code splitting (#48)
 

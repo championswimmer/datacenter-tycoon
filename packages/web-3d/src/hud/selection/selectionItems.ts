@@ -3,7 +3,7 @@
  * Pure data (no React, no three.js). Each item carries the `ScenePick` the canvas would produce for a click on it, so
  * activating an item goes through `routePick` and behaves exactly like clicking — one code path for build, place, select.
  */
-import { RACK_CATALOG, type Datacenter, type Region } from "@datacenter-tycoon/game-logic";
+import { RACK_CATALOG, defaultLotForNewDatacenter, type Datacenter, type Region, type RegionId } from "@datacenter-tycoon/game-logic";
 import type { ScenePick } from "../../engine/scenePick.js";
 import { scenePickKey } from "../../engine/scenePick.js";
 import type { SceneRoute } from "../../engine/types.js";
@@ -50,7 +50,9 @@ export function buildSelectionList(route: SceneRoute, source: SelectionSource): 
     const items = here.map((dc) =>
       item({ kind: "datacenter", datacenterId: String(dc.id) }, dc.name ?? String(dc.id), `${dc.placements.length}/${dc.spec.rows * dc.spec.positionsPerRow} slots used`),
     );
-    items.push(item({ kind: "buildLot", regionId: route.regionId }, "Build a datacenter here"));
+    // Keyboard: build on the lot game logic would pick (the dialog lets the player change it). A full region has none.
+    const lot = defaultLotForNewDatacenter({ map: { regions: source.regions }, datacenters: source.datacenters } as Parameters<typeof defaultLotForNewDatacenter>[0], route.regionId as RegionId);
+    if (lot) items.push(item({ kind: "buildLot", regionId: route.regionId, lotId: lot.id }, "Build a datacenter here"));
     return { heading: "Datacenters", items, columns: 1 };
   }
 

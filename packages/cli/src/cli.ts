@@ -7,6 +7,7 @@ import { runLsCommand } from "./commands/ls.js";
 import { runContractCommand } from "./commands/contracts.js";
 import { runDcCommand } from "./commands/dc.js";
 import { runRacksCommand } from "./commands/racks.js";
+import { runRegionCommand } from "./commands/region.js";
 import { runQueryCommand } from "./commands/query.js";
 import { formatJsonError, formatTextError } from "./commands/common.js";
 import { runPauseCommand, runResumeCommand, runSpeedCommand } from "./commands/control.js";
@@ -141,6 +142,7 @@ const COMMANDS: CommandHandler[] = [
 	{ name: "contract", summary: "Contract subcommands (accept, cancel, details)", run: async ({ parsed }) => runContractCommand(parsed) },
 	{ name: "ls", summary: "List datacenters, racks, contracts, or catalog data", run: async ({ parsed }) => runLsCommand(parsed) },
 	{ name: "racks", summary: "Rack subcommands (add, decom, move)", run: async ({ parsed }) => runRacksCommand(parsed) },
+	{ name: "region", summary: "Region subcommands (lots)", run: async ({ parsed }) => runRegionCommand(parsed) },
 	{ name: "query", summary: "Execute a raw protocol query (JSON)", run: async ({ parsed }) => runQueryCommand(parsed) },
 	{ name: "tick", summary: "Advance one or more months", run: async ({ parsed }) => runTickCommand(parsed) },
 	{ name: "pause", summary: "Pause the daemon tick loop", run: async ({ parsed }) => runPauseCommand(parsed) },

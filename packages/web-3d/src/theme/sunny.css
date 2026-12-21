@@ -207,6 +207,13 @@ body.web3d-theme {
   --alert-right: 0;
   --alert-margin-inline: auto;
   --alert-margin-block: var(--space-2, 8px);
+  /* Same for the first-rack "start the clock" nudge (`StartTimelineNudge`). */
+  --nudge-position: relative;
+  --nudge-top: 0;
+  --nudge-right: 0;
+  --nudge-right-phone: 0;
+  --nudge-margin-inline: auto;
+  --nudge-margin-block: var(--space-2, 8px) 0;
 
   /* World HUD (contract hints, overlay chips, legend): selected / hover fills and the region-scope badge pills. Every pair is
      audited at ≥ 4.5:1 by `theme/sunny.test.ts`. Badges are solid tinted pills (dark text on a light tint), so they read the

@@ -151,6 +151,11 @@ export interface Datacenter {
 	builtAtTick: Tick;
 	regionId: RegionId;
 	maintenanceStaff: number;
+	/**
+	 * The region lot (`RegionLot.id`) this datacenter occupies. Source of truth for lot occupancy: the region grid
+	 * never stores occupants, it is derived from the datacenters.
+	 */
+	lotId: string;
 	upgrades?: DatacenterUpgradeProgress;
 }
 
@@ -314,6 +319,36 @@ export interface RegionFabric {
 	memberDcIds: DatacenterId[];
 }
 
+/** Region lot kinds that are occupied by regional infrastructure and can never host a datacenter. */
+export type InfrastructureKind = "power_station" | "network_switch" | "substation" | "cooling_plant";
+
+/** What stands on a region lot: nothing yet (`buildable`) or a piece of regional infrastructure. */
+export type RegionLotKind = "buildable" | InfrastructureKind;
+
+/**
+ * One cell of a region's lot grid. Lot `(col, row)` covers the unit square `[col, col + 1] x [row, row + 1]` in lot-grid
+ * coordinates (x grows with `col`, y grows with `row`).
+ */
+export interface RegionLot {
+	/** `${regionId}:${col}:${row}`. Stable for the life of the save. */
+	id: string;
+	col: number;
+	row: number;
+	kind: RegionLotKind;
+}
+
+/**
+ * The deterministic lot layout of a region (see `generateRegionGrid`). Roads are implicit: every grid line between and
+ * around the lots is a road (see `regionGridRoads`). Occupancy is NOT stored here; it is derived from
+ * `Datacenter.lotId` (see `regionLotViews`).
+ */
+export interface RegionGrid {
+	cols: number;
+	rows: number;
+	/** Row-major (`index = row * cols + col`), length `cols * rows`. */
+	lots: RegionLot[];
+}
+
 export interface Region {
 	id: RegionId;
 	name: string;
@@ -328,7 +363,12 @@ export interface Region {
 	powerUsed: number;
 	staffUsed: number;
 	fabric?: RegionFabric;
+	/** Lot layout of the region, generated from the game seed. Persisted in state. */
+	grid: RegionGrid;
 }
+
+/** A catalog region before the per-game lot grid is generated (`generateMap` attaches `grid`). */
+export type RegionBlueprint = Omit<Region, "grid">;
 
 export interface MapState {
 	regions: Region[];

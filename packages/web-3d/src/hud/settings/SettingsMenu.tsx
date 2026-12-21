@@ -31,10 +31,12 @@ export interface SettingsPanelProps {
   onQuality: (quality: QualityPreference) => void;
   onDayNight: (enabled: boolean) => void;
   onProjection: (projection: Projection) => void;
+  /** The region view and the datacenter hall are always orthographic: there is no projection choice to show. */
+  projectionLocked?: boolean;
 }
 
 /** The settings form itself (pure props → UI, so it can be tested without the global store). */
-export function SettingsPanel({ settings, projection, reducedMotion, onQuality, onDayNight, onProjection }: SettingsPanelProps) {
+export function SettingsPanel({ settings, projection, reducedMotion, onQuality, onDayNight, onProjection, projectionLocked = false }: SettingsPanelProps) {
   const qualityName = useId();
   const tier = effectiveTier(settings);
   return (
@@ -62,25 +64,27 @@ export function SettingsPanel({ settings, projection, reducedMotion, onQuality, 
         </p>
       </fieldset>
 
-      <fieldset className={styles.group}>
-        <legend className={styles.legend}>Camera</legend>
-        <div className={styles.segmented} role="radiogroup" aria-label="Camera projection">
-          {(["perspective", "orthographic"] as const).map((option) => (
-            <label key={option} className={styles.segment} data-checked={projection === option}>
-              <input
-                type="radio"
-                name="projection"
-                className={styles.radio}
-                value={option}
-                checked={projection === option}
-                onChange={() => onProjection(option)}
-              />
-              {option === "perspective" ? "Perspective" : "Orthographic"}
-            </label>
-          ))}
-        </div>
-        {projection === "orthographic" && <p className={styles.hint}>Ambient occlusion is skipped in orthographic mode.</p>}
-      </fieldset>
+      {!projectionLocked && (
+        <fieldset className={styles.group}>
+          <legend className={styles.legend}>Camera</legend>
+          <div className={styles.segmented} role="radiogroup" aria-label="Camera projection">
+            {(["perspective", "orthographic"] as const).map((option) => (
+              <label key={option} className={styles.segment} data-checked={projection === option}>
+                <input
+                  type="radio"
+                  name="projection"
+                  className={styles.radio}
+                  value={option}
+                  checked={projection === option}
+                  onChange={() => onProjection(option)}
+                />
+                {option === "perspective" ? "Perspective" : "Orthographic"}
+              </label>
+            ))}
+          </div>
+          {projection === "orthographic" && <p className={styles.hint}>Ambient occlusion is skipped in orthographic mode.</p>}
+        </fieldset>
+      )}
 
       <label className={styles.toggleRow}>
         <input
@@ -122,6 +126,8 @@ function SettingsActions({ onOpenCredits }: { onOpenCredits?: (() => void) | und
 export interface SettingsMenuProps {
   projection: Projection;
   onProjectionChange: (projection: Projection) => void;
+  /** The current scene is the region view or the datacenter hall (always orthographic): the projection setting is hidden. */
+  projectionLocked?: boolean;
   /** Opens the credits panel (the HUD owns panels). Omitted: no Credits button. */
   onOpenCredits?: () => void;
 }
@@ -130,7 +136,7 @@ export interface SettingsMenuProps {
  * Gear button + disclosure panel (not a modal: camera keys keep working while it is open). Wires the persisted look
  * settings store (quality tier, day/night) and the projection choice.
  */
-export function SettingsMenu({ projection, onProjectionChange, onOpenCredits }: SettingsMenuProps) {
+export function SettingsMenu({ projection, onProjectionChange, projectionLocked = false, onOpenCredits }: SettingsMenuProps) {
   const [open, setOpen] = useState(false);
   const panelId = useId();
   const settings = useLookSettings();
@@ -181,6 +187,7 @@ export function SettingsMenu({ projection, onProjectionChange, onOpenCredits }: 
             onQuality={(quality) => getLookSettings().set({ quality })}
             onDayNight={(dayNight) => getLookSettings().set({ dayNight })}
             onProjection={onProjectionChange}
+            projectionLocked={projectionLocked}
           />
         </section>
       )}

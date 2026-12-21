@@ -97,8 +97,35 @@ function crosswalk(rot: number): BufferGeometry[] {
   return out;
 }
 
+/** `"low"`: flat layers instead of boxes (≈ 4× fewer triangles): the phone tier's district shows every road tile at once. */
+export type RoadDetail = "high" | "low";
+
+/** The low-detail tile: grass, asphalt, sidewalk and paint as stacked flat planes (no kerb walls, no hidden box faces). */
+function buildLowRoadTileGeometry(kind: RoadTileKind): BufferGeometry {
+  const mask = CANONICAL_MASK[kind];
+  const half = T / 2;
+  const parts: BufferGeometry[] = [floorPlane(T, T, "grassDark", { y: -0.001 }), floorPlane(ROAD_W, ROAD_W, "asphalt", { y: 0.1 })];
+  for (const dir of DIR_ORDER) {
+    if (mask & dir) {
+      parts.push(rotateAroundY(floorPlane(half, ROAD_W, "asphalt", { x: half / 2, y: 0.1 }), DIR_ORDER.indexOf(dir)));
+    } else {
+      parts.push(rotateAroundY(floorPlane(WALK, T, "sidewalk", { x: T / 2 - WALK / 2, y: 0.18 }), DIR_ORDER.indexOf(dir)));
+    }
+  }
+  const corners: [number, number, number, number][] = [
+    [1, -1, E, N],
+    [1, 1, E, S],
+    [-1, 1, W, S],
+    [-1, -1, W, N],
+  ];
+  for (const [sx, sz, a, b] of corners) if (mask & a && mask & b) parts.push(floorPlane(WALK, WALK, "sidewalk", { x: sx * (T / 2 - WALK / 2), y: 0.18, z: sz * (T / 2 - WALK / 2) }));
+  for (const dir of DIR_ORDER.filter((d) => mask & d)) parts.push(...dashes(T / 2 - ROAD_W / 2 - 0.2, "roadMarkingYellow", ROAD_W / 2 + 0.2, DIR_ORDER.indexOf(dir)));
+  return mergeParts(parts);
+}
+
 /** Build the geometry of one tile (canonical orientation). Tile is `ROAD_TILE` m square, centred on the origin. */
-export function buildRoadTileGeometry(kind: RoadTileKind): BufferGeometry {
+export function buildRoadTileGeometry(kind: RoadTileKind, detail: RoadDetail = "high"): BufferGeometry {
+  if (detail === "low") return buildLowRoadTileGeometry(kind);
   const mask = CANONICAL_MASK[kind];
   const parts: BufferGeometry[] = [box(T, 0.06, T, "grassDark", { y: -0.06 })];
   // centre square
@@ -128,27 +155,30 @@ export function buildRoadTileGeometry(kind: RoadTileKind): BufferGeometry {
   return mergeParts(parts);
 }
 
-const tileCache = new Map<RoadTileKind, BufferGeometry>();
+const tileCache = new Map<string, BufferGeometry>();
 
-export function getRoadTileGeometry(kind: RoadTileKind): BufferGeometry {
-  let g = tileCache.get(kind);
+export function getRoadTileGeometry(kind: RoadTileKind, detail: RoadDetail = "high"): BufferGeometry {
+  const key = `${kind}:${detail}`;
+  let g = tileCache.get(key);
   if (!g) {
-    g = buildRoadTileGeometry(kind);
+    g = buildRoadTileGeometry(kind, detail);
     g.name = `road-${kind}`;
-    tileCache.set(kind, g);
+    tileCache.set(key, g);
   }
   return g;
 }
 
 export interface RoadGridOptions {
   tileSize?: number;
+  /** Default `"high"`. */
+  detail?: RoadDetail;
 }
 
 /**
  * Assemble any road layout from a boolean grid (rows = Z, cols = X, `true` = road). Returns a group with one
  * `InstancedMesh` per tile kind used. Grid is centred on the group origin. `userData.counts` lists tiles per kind.
  */
-export function assembleRoadGrid(grid: readonly (readonly boolean[])[], { tileSize = T }: RoadGridOptions = {}): Group {
+export function assembleRoadGrid(grid: readonly (readonly boolean[])[], { tileSize = T, detail = "high" }: RoadGridOptions = {}): Group {
   const rows = grid.length;
   const cols = grid.reduce((m, r) => Math.max(m, r.length), 0);
   const byKind = new Map<RoadTileKind, { x: number; z: number; ry: number; scale: number }[]>();
@@ -167,7 +197,7 @@ export function assembleRoadGrid(grid: readonly (readonly boolean[])[], { tileSi
   const m = getMaterials().palette;
   for (const [kind, placements] of byKind) {
     counts[kind] = placements.length;
-    g.add(instancesFrom(getRoadTileGeometry(kind), m, placements, `roads-${kind}`));
+    g.add(instancesFrom(getRoadTileGeometry(kind, detail), m, placements, `roads-${kind}`));
   }
   g.userData = { counts, rows, cols, tileSize };
   return g;

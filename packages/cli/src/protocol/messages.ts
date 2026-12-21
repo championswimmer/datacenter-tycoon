@@ -13,6 +13,7 @@ import type {
 	LedgerEntry,
 	RackHealthStatus,
 	RackSpec,
+	RegionLot,
 } from "@datacenter-tycoon/game-logic";
 import type { CliVerifiedRunState } from "../online/verified-run.js";
 
@@ -161,6 +162,8 @@ export interface StatusView extends RuntimeStatus {
 
 export interface DatacenterListItem {
 	datacenter: Datacenter;
+	/** The region lot the datacenter stands on (from game-logic `datacenterLot`). */
+	lot?: RegionLot;
 	capacity: Capacity;
 	capacitySummary: DatacenterCapacityFromStateSummary;
 	infrastructure: DatacenterInfrastructureView;

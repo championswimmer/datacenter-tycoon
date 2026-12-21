@@ -96,3 +96,23 @@ test("parseVerifiedRunCheckpointSubmission rejects extra action fields", () => {
     },
   );
 });
+
+test("parseVerifiedRunCheckpointSubmission treats BuildDatacenter.lotId as optional", () => {
+  const base = { playerId: "player_123", clientRunId: "run-lot", parentHeadHash: null };
+  const build = { type: "BuildDatacenter", specId: "garage", dcId: "dc-1", regionId: "us_east" };
+
+  const withLot = parseVerifiedRunCheckpointSubmission({ ...base, actions: [{ ...build, lotId: "us_east:1:2" }] });
+  assert.deepEqual(withLot.actions[0], { ...build, lotId: "us_east:1:2" });
+
+  const withoutLot = parseVerifiedRunCheckpointSubmission({ ...base, actions: [build] });
+  assert.equal("lotId" in withoutLot.actions[0]!, false);
+
+  assert.throws(
+    () => parseVerifiedRunCheckpointSubmission({ ...base, actions: [{ ...build, lotId: null }] }),
+    (error: unknown) => error instanceof LeaderboardValidationError && /lotId must be a string/.test(error.message),
+  );
+  assert.throws(
+    () => parseVerifiedRunCheckpointSubmission({ ...base, actions: [{ type: "CancelContract", contractId: "c", lotId: "x" }] }),
+    (error: unknown) => error instanceof LeaderboardValidationError && /Unsupported field\(s\): lotId/.test(error.message),
+  );
+});

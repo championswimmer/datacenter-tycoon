@@ -41,7 +41,8 @@ export async function runDcCommand(
 	throw new Error(
 		"Usage: dct dc <subcommand>\n\n" +
 			"Subcommands:\n" +
-			"  build <specId> [--id <dcId>] [--region <regionId>]   Build a datacenter\n" +
+			"  build <specId> [--id <dcId>] [--region <regionId>] [--lot <lotId|col,row>]\n" +
+			"                                                       Build a datacenter (omit --lot to auto-pick; see 'dct region lots')\n" +
 			"  maint <dcId>                                         Inspect maintenance staffing\n" +
 			"  maint inc <dcId> [--by <n>]                          Increase maintenance staff\n" +
 			"  maint dec <dcId> [--by <n>]                          Decrease maintenance staff\n" +

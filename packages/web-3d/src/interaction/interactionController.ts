@@ -16,6 +16,7 @@ import { sceneRouteKey, type SceneId, type SceneRoute } from "../engine/types";
 import { scenePickKey, type ScenePick } from "../engine/scenePick";
 import type { RenderModel } from "../model/types";
 import { clientToNdc } from "../engine/inputEvents";
+import type { WorldRect } from "../scenes/district/districtGenerator";
 import type { DistrictSceneModule } from "../scenes/district/districtScene";
 import type { HallSceneModule } from "../scenes/hall/hallScene";
 import { planHighlights, type HighlightContext } from "./highlightPlan";
@@ -157,8 +158,11 @@ export class InteractionController {
       const layout = (module as unknown as DistrictSceneModule).getLayout();
       if (!layout) return {};
       const lots = new Map(layout.lots.map((lot) => [lot.datacenterId, lot.rect] as const));
+      const lotRects = new Map<string, WorldRect>();
+      for (const lot of layout.freeLots) lotRects.set(lot.lotId, lot.rect);
+      for (const site of layout.infrastructure) lotRects.set(site.lotId, site.rect);
       const move = this.options.store.get().move;
-      return { district: { lots, available: layout.available.rect, legalTargets: new Set(move?.legalTargets ?? []) } };
+      return { district: { lots, lotRects, legalTargets: new Set(move?.legalTargets ?? []) } };
     }
     return {};
   }
@@ -177,7 +181,8 @@ export class InteractionController {
     const clickCount = event.clickCount === 2 && pickKey !== "" && pickKey === this.lastSelectKey ? 2 : 1;
     this.lastSelectKey = clickCount === 2 ? "" : pickKey;
     routePick(pick, sceneId, store.get(), store, this.options.actions, clickCount);
-    store.setHover(event.pointerType === "touch" ? null : pick);
+    // A touch has no hover, except that a tapped infrastructure lot keeps its label up until the next tap.
+    store.setHover(event.pointerType === "touch" && pick?.kind !== "infrastructure" ? null : pick);
   }
 
   private onPointerMove(event: PointerEvent): void {

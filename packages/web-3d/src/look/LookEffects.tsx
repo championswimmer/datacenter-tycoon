@@ -3,6 +3,7 @@ import { BlendFunction, KernelSize, ToneMappingMode } from "postprocessing";
 import { HalfFloatType } from "three";
 import type { ReactNode } from "react";
 import { getGradeLut } from "./lut";
+import { patchN8aoDispose } from "./n8aoDispose";
 import type { QualitySettings } from "./quality";
 
 /**
@@ -45,6 +46,7 @@ export function LookEffects({ settings, orthographic, children }: LookEffectsPro
   return (
     <EffectComposer multisampling={0} frameBufferType={HalfFloatType} depthBuffer>
       <N8AO
+        ref={patchN8aoDispose}
         enabled={settings.ao && !orthographic}
         aoRadius={1.6}
         distanceFalloff={1.2}

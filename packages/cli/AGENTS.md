@@ -5,7 +5,7 @@ Guidance for contributors working in `packages/cli`.
 ## Scope
 
 This package provides:
-- one-shot CLI commands (`dct status`, `dct ls`, `dct dc ...`, `dct racks ...`, `dct contract ...`, ...)
+- one-shot CLI commands (`dct status`, `dct ls`, `dct dc ...`, `dct racks ...`, `dct region lots ...`, `dct contract ...`, ...)
 - the local daemon transport/client bridge
 - the interactive terminal UI
 
@@ -20,6 +20,7 @@ It must consume `@datacenter-tycoon/game-logic` rather than reimplementing rules
 - Respect `--json` and machine-readable envelopes for all one-shot commands.
 - TUI state should be derived from daemon snapshots and events, not from duplicate game rules.
 - Shared gameplay interpretation (contract buckets, live/history classification, datacenter capacity availability, maintenance staffing affordances, upgrade affordances, effective infrastructure envelopes) must come from exported `@datacenter-tycoon/game-logic` queries or daemon payloads derived from those queries — never from CLI-local status filters over raw state layout.
+- Region lot occupancy, free-lot counts and the auto-pick default come from `regionLotViews` / `regionLotCounts` / `datacenterLot` / `defaultLotForNewDatacenter`. `dc build --lot` may pre-check a lot for friendlier errors, but the reducer stays the authority and `lotId` is omitted from the action when `--lot` is not given.
 - Contract-market reporting and assignment UX must preserve canonical region-affinity labels/whitelists and surface structured `region_not_allowed` payloads from game-logic instead of inventing CLI-local region rules.
 - Treat `datacenter.spec.powerCapacityKw`, `coolingCapacityBtuPerHr`, `bandwidthGbps`, `networkType`, and `coolingType` as blueprint-display fields only. Command/TUI logic must read live upgrade-aware values from canonical daemon/query payloads.
 

@@ -1,9 +1,9 @@
 import { Fragment, useMemo, useState } from "react";
-import { regionalOpexMultiplierLabel } from "@datacenter-tycoon/game-logic";
+import { regionLotCounts, regionalOpexMultiplierLabel } from "@datacenter-tycoon/game-logic";
 import type { Datacenter, Region, RegionId } from "@datacenter-tycoon/game-logic";
 import styles from "./RegionTable.module.css";
 
-type SortKey = "code" | "city" | "name" | "powerCost" | "laborCost" | "opexProfile" | "power" | "staff" | "tax";
+type SortKey = "code" | "city" | "name" | "powerCost" | "laborCost" | "opexProfile" | "power" | "staff" | "lots" | "tax";
 type SortDirection = "asc" | "desc";
 
 interface RegionTableProps {
@@ -13,12 +13,14 @@ interface RegionTableProps {
   onSelectRegion: (id: RegionId) => void;
 }
 
+type LotFreeCounts = ReadonlyMap<RegionId, number>;
+
 interface ColumnDefinition {
   key: SortKey;
   label: string;
   align?: "left" | "right";
-  getValue: (region: Region) => string | number;
-  render: (region: Region) => string;
+  getValue: (region: Region, lotsFree: LotFreeCounts) => string | number;
+  render: (region: Region, lotsFree: LotFreeCounts) => string;
 }
 
 const COLUMNS: ColumnDefinition[] = [
@@ -75,6 +77,13 @@ const COLUMNS: ColumnDefinition[] = [
     render: (region) => region.totalStaffAvailable.toLocaleString(),
   },
   {
+    key: "lots",
+    label: "Lots free",
+    align: "right",
+    getValue: (region, lotsFree) => lotsFree.get(region.id) ?? 0,
+    render: (region, lotsFree) => String(lotsFree.get(region.id) ?? 0),
+  },
+  {
     key: "tax",
     label: "Tax",
     align: "right",
@@ -104,13 +113,19 @@ export function RegionTable({ regions, datacenters, selectedRegionId, onSelectRe
     return grouped;
   }, [datacenters]);
 
+  // Free buildable lots per region, from the game-logic query (no occupancy logic in the client).
+  const lotsFree = useMemo<LotFreeCounts>(() => {
+    const queryState = { map: { regions }, datacenters };
+    return new Map(regions.map((region) => [region.id, regionLotCounts(queryState, region.id).free] as const));
+  }, [regions, datacenters]);
+
   const sortedRegions = useMemo(() => {
     const column = COLUMNS.find((entry) => entry.key === sortKey) ?? COLUMNS[0]!;
     const directionFactor = sortDirection === "asc" ? 1 : -1;
 
     return [...regions].sort((left, right) => {
-      const leftValue = column.getValue(left);
-      const rightValue = column.getValue(right);
+      const leftValue = column.getValue(left, lotsFree);
+      const rightValue = column.getValue(right, lotsFree);
 
       if (typeof leftValue === "number" && typeof rightValue === "number") {
         if (leftValue !== rightValue) {
@@ -127,7 +142,7 @@ export function RegionTable({ regions, datacenters, selectedRegionId, onSelectRe
 
       return left.name.localeCompare(right.name, undefined, { sensitivity: "base" });
     });
-  }, [regions, sortDirection, sortKey]);
+  }, [regions, lotsFree, sortDirection, sortKey]);
 
   const handleSort = (key: SortKey) => {
     if (key === sortKey) {
@@ -136,7 +151,7 @@ export function RegionTable({ regions, datacenters, selectedRegionId, onSelectRe
     }
 
     setSortKey(key);
-    setSortDirection(key === "power" || key === "staff" ? "desc" : "asc");
+    setSortDirection(key === "power" || key === "staff" || key === "lots" ? "desc" : "asc");
   };
 
   const toggleExpandedRegion = (regionId: RegionId) => {
@@ -235,7 +250,7 @@ export function RegionTable({ regions, datacenters, selectedRegionId, onSelectRe
                           ) : null}
                         </div>
                       ) : (
-                        column.render(region)
+                        column.render(region, lotsFree)
                       )}
                     </td>
                   ))}

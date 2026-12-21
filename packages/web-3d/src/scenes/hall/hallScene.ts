@@ -339,6 +339,7 @@ export function createHallScene(options: HallSceneOptions = {}): HallSceneModule
     state,
     getRackAt,
     getDatacenter: () => shownDatacenter,
+    parentRoute: () => (shownDatacenter ? { scene: "district", regionId: String(shownDatacenter.regionId) } : null),
     pick,
     mount,
     update,

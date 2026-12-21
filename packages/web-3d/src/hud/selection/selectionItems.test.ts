@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { defaultLotForNewDatacenter } from "@datacenter-tycoon/game-logic";
 import { buildDatacenter, createTestGame, dcId, placeRack } from "../../testing/gameStates.js";
 import { activeKeyFor, buildSelectionList, nextIndex, slotLabel } from "./selectionItems.js";
 
@@ -23,6 +24,11 @@ describe("selection items", () => {
     const { regionId, source: src } = source();
     const list = buildSelectionList({ scene: "district", regionId }, src);
     expect(list.items.map((entry) => entry.pick.kind)).toEqual(["datacenter", "buildLot"]);
+    // The build item targets the lot game logic would pick, so activating it builds exactly there.
+    const region = src.regions.find((r) => String(r.id) === regionId)!;
+    const free = defaultLotForNewDatacenter({ map: { regions: src.regions }, datacenters: src.datacenters } as Parameters<typeof defaultLotForNewDatacenter>[0], region.id)!;
+    expect(list.items[1]!.pick).toEqual({ kind: "buildLot", regionId, lotId: free.id });
+    expect(list.items[1]!.key).toBe(`build:${regionId}:${free.id}`);
     expect(list.items[0]!.detail).toMatch(/1\/8 slots used/);
   });
 
@@ -47,7 +53,8 @@ describe("selection items", () => {
     expect(activeKeyFor({ selection: null, placement: { datacenterId: "d", row: 1, position: 2 }, hover: null })).toBe("slot:d:1:2");
     expect(activeKeyFor({ selection: { kind: "rack", datacenterId: "d", rackId: "r" }, placement: null, hover: null })).toBe("rack:d:r");
     expect(activeKeyFor({ selection: { kind: "datacenter", datacenterId: "d" }, placement: null, hover: null })).toBe("dc:d");
-    expect(activeKeyFor({ selection: null, placement: null, hover: { kind: "buildLot", regionId: "us" } })).toBe("build:us");
+    expect(activeKeyFor({ selection: null, placement: null, hover: { kind: "buildLot", regionId: "us", lotId: "us:1:2" } })).toBe("build:us:us:1:2");
+    expect(activeKeyFor({ selection: null, placement: null, hover: { kind: "infrastructure", regionId: "us", lotId: "us:0:0", infrastructureKind: "substation" } })).toBe("infra:us:us:0:0");
     expect(activeKeyFor({ selection: null, placement: null, hover: null })).toBeNull();
   });
 

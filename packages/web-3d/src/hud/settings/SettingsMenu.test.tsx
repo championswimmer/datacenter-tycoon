@@ -30,6 +30,13 @@ describe("SettingsPanel", () => {
     expect(onDayNight).toHaveBeenCalledWith(false);
   });
 
+  it("hides the camera projection choice when it is locked (datacenter hall)", () => {
+    render(<SettingsPanel settings={settings} projection="perspective" reducedMotion={false} onQuality={noop} onDayNight={noop} onProjection={noop} projectionLocked />);
+    expect(screen.queryByRole("radio", { name: "Perspective" })).toBeNull();
+    expect(screen.queryByRole("radio", { name: "Orthographic" })).toBeNull();
+    expect(screen.getByRole("radio", { name: "Auto" })).toBeTruthy();
+  });
+
   it("explains reduced motion and the orthographic AO fallback", () => {
     render(<SettingsPanel settings={settings} projection="orthographic" reducedMotion onQuality={noop} onDayNight={noop} onProjection={noop} />);
     expect(screen.getByText(/reduced motion/i)).toBeTruthy();

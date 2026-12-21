@@ -76,7 +76,8 @@ Main exports from `src/index.ts`:
 - `RACK_CATALOG`
 - `DATACENTER_CATALOG`
 - `REGION_CATALOG`
-- `generateMap(seed)` — deterministic world map generator
+- `generateMap(seed)` — deterministic world map generator (power/wage stream unchanged; attaches each region's lot grid)
+- `generateRegionGrid(seed, regionId)`, `regionGridRoads(grid)`, `regionLotAutoPickOrder(grid)` — region lot grid (see [Region lots](#region-lots))
 - maintenance balance constants such as `RACK_FAILURE_YEAR_ONE_CHANCE`, `RACK_FAILURE_MAX_CHANCE`, `BASE_REPAIR_DAYS`, and `DAYS_PER_TICK`
 - starter rack catalog entries `C0`, `M0`, `S0`, and `G0` for lower-capex early expansion
 - reliability balance helpers such as `RELIABILITY_BASELINE_SCORE`, `RELIABILITY_MARKET_OFFER_COUNT`, `reliabilityBandForScore()`, and `reliabilityMarketPolicyForScore()`
@@ -109,6 +110,7 @@ Consumer packages should prefer exported query helpers over reconstructing gamep
 - `selectDatacenterRackActivityViewFromState(state, dcId)`
 - `selectDatacenterRackPowerSummaryFromState(state, dcId)`
 - `listRackMoveTargets(state, sourceDcId, placementId)`
+- `regionLotViews(state, regionId)`, `availableRegionLots(state, regionId)`, `regionLotCounts(state, regionId)`, `datacenterLot(state, dcId)`, `defaultLotForNewDatacenter(state, regionId)` — region lots (see [Region lots](#region-lots))
 
 Use these in `web`, `cli`, and any future consumers whenever the answer should be identical across interfaces — for example contract bucketing, capacity availability, contract-fit checks, maintenance affordances, and legal rack-move destinations.
 
@@ -322,7 +324,7 @@ Datacenter upgrades now follow the same extension path everywhere in the repo:
 
 ```ts
 export type Action =
-  | { type: "BuildDatacenter"; specId: DatacenterSpecId; dcId: DatacenterId; regionId: RegionId }
+  | { type: "BuildDatacenter"; specId: DatacenterSpecId; dcId: DatacenterId; regionId: RegionId; lotId?: string }
   | {
       type: "PlaceRack";
       dcId: DatacenterId;
@@ -501,6 +503,8 @@ interface Region {
   totalStaffAvailable: number;
   powerUsed: number;
   staffUsed: number;
+  fabric?: RegionFabric;
+  grid: RegionGrid; // lot layout, see "Region lots"
 }
 
 interface MapState {
@@ -514,6 +518,34 @@ interface MapState {
 - **Finite pools**: `totalPowerAvailable` and `totalStaffAvailable` cap how many datacenters can be built in a region.
 
 `generateMap(seed)` creates a deterministic set of regions with minor randomized variations (±10% power cost, ±5% wages) for replayability.
+
+## Region lots
+
+Every region has a `grid` of lots, generated deterministically from the game seed (`generateRegionGrid(seed, regionId)`, an
+independent hash: it never changes `rngState` or the power/wage stream of `generateMap`). Each datacenter occupies exactly one
+lot (`Datacenter.lotId`).
+
+```ts
+type InfrastructureKind = "power_station" | "network_switch" | "substation" | "cooling_plant";
+type RegionLotKind = "buildable" | InfrastructureKind;
+interface RegionLot { id: string /* `${regionId}:${col}:${row}` */; col: number; row: number; kind: RegionLotKind }
+interface RegionGrid { cols: number; rows: number; lots: RegionLot[] /* row-major */ }
+```
+
+- **Roads are implicit**: every grid line between and around the lots is a road. `regionGridRoads(grid)` returns one
+  `RegionRoadSegment` per line (`{ orientation, position, from, to, perimeter }`) in lot-grid coordinates: lot `(col, row)` covers
+  `[col, col + 1] x [row, row + 1]`; a `horizontal` road runs along `y = position` from `x = from` to `x = to`, a `vertical`
+  one along `x = position` from `y = from` to `y = to`.
+- **Building**: `BuildDatacenter` takes an optional `lotId`. Omitted → the first free buildable lot in auto-pick order
+  (`regionLotAutoPickOrder`: Manhattan distance to the power station, then row, then col; element 0 of `availableRegionLots`,
+  also `defaultLotForNewDatacenter`). Errors carry `error.data = { code, regionId, lotId? }` with codes `lot_not_found`,
+  `lot_not_buildable`, `lot_occupied`, `region_full`. `canBuildInRegion` is also false when no lot is free;
+  `regionBuildBlockReason` says why (`no_free_lots` | `power` | `staff`).
+- **Occupancy is derived** from `Datacenter.lotId`, never stored on the grid: use `regionLotViews` (lot + `occupantDatacenterId?` +
+  `available`), `regionLotCounts` (`{ total, buildable, occupied, free }`) and `datacenterLot`.
+- **Tunables** (size bounds, infrastructure counts, spread jitter, minimum buildable lots) live in `src/balance/region-grid.ts`.
+- **Saves**: `SAVE_VERSION` 15. Older saves get grids from `state.seed` and lots assigned in `(builtAtTick, id)` order with the
+  same auto-pick rule; a region with more datacenters than lots gets extra rows of buildable lots.
 
 ## Determinism contract
 
@@ -555,4 +587,4 @@ interface MapState {
 }
 ```
 
-Use `deserialize(json)` to restore a saved game. Saves from earlier versions are intentionally rejected and must be recreated after incompatible updates; the current incompatible boundary is `saveVersion: 7`, which introduced persisted datacenter upgrade progress.
+Use `deserialize(json)` to restore a saved game (the current `saveVersion` is 15: region lot grids and `Datacenter.lotId`; saves from v7 onward are migrated). Saves from earlier versions are intentionally rejected and must be recreated after incompatible updates; the current incompatible boundary is `saveVersion: 7`, which introduced persisted datacenter upgrade progress.

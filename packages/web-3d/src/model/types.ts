@@ -22,6 +22,7 @@ import type {
   RackSpecId,
   RackTier,
   RegionId,
+  RegionLotKind,
 } from "@datacenter-tycoon/game-logic";
 
 /** Slot of a rack on the datacenter floor grid (`row` × `position`). */
@@ -114,6 +115,8 @@ export interface RenderDatacenter {
   fabric: { eligible: boolean; connected: boolean };
   /** Rack ids in grid order (row-major). Stable reference while the datacenter's racks are unchanged. */
   rackIds: readonly RackPlacementId[];
+  /** The region lot (`Region.grid`, `RenderRegionLot.id`) this datacenter stands on (game logic, plan 057). */
+  lotId: string;
 }
 
 /** What a building shell needs to show: its tier and the upgrade attachments. Changes rarely, so refs are stable. */
@@ -133,6 +136,24 @@ export interface RenderBuilding {
   gridImportKw: number;
   fabricConnected: boolean;
   maintenanceStaff: number;
+}
+
+/** One lot of a region's grid (`regionLotViews`): game logic decides the kind and who stands on it. */
+export interface RenderRegionLot {
+  /** `${regionId}:${col}:${row}`. */
+  id: string;
+  col: number;
+  row: number;
+  kind: RegionLotKind;
+  /** The datacenter on this lot; omitted for free lots and infrastructure lots. */
+  occupantDatacenterId?: DatacenterId;
+}
+
+/** A region's lot grid (row-major `lots`); roads follow its grid lines (`regionGridRoads`). */
+export interface RenderRegionGrid {
+  cols: number;
+  rows: number;
+  lots: readonly RenderRegionLot[];
 }
 
 export interface RenderRegion {
@@ -155,6 +176,8 @@ export interface RenderRegion {
   affinityKeys: readonly ContractRegionAffinityKey[];
   fabric: { active: boolean; memberDcIds: readonly DatacenterId[]; eligibleDcIds: readonly DatacenterId[] };
   datacenterIds: readonly DatacenterId[];
+  /** The region's lot grid with occupancy, from the game-logic lot queries. */
+  grid: RenderRegionGrid;
 }
 
 /** Normalised (0–1) per-rack overlay intensities. `health` is 1 for a healthy low-risk rack and 0 while repairing. */

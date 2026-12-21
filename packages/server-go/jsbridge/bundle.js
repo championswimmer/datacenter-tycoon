@@ -1121,6 +1121,34 @@
     });
   }
 
+  // packages/game-logic/src/entities/region-grid.ts
+  function regionLotId(regionId2, col, row) {
+    return `${regionId2}:${col}:${row}`;
+  }
+  function manhattan(a, b) {
+    return Math.abs(a.col - b.col) + Math.abs(a.row - b.row);
+  }
+  function regionLotAutoPickOrder(grid) {
+    const stations = grid.lots.filter((lot) => lot.kind === "power_station");
+    const distance = (lot) => stations.length === 0 ? 0 : Math.min(...stations.map((station) => manhattan(lot, station)));
+    return grid.lots.filter((lot) => lot.kind === "buildable").map((lot) => ({ lot, distance: distance(lot) })).sort((a, b) => a.distance - b.distance || a.lot.row - b.lot.row || a.lot.col - b.lot.col).map((entry) => entry.lot);
+  }
+  function pickDefaultRegionLot(grid, occupiedLotIds) {
+    return regionLotAutoPickOrder(grid).find((lot) => !occupiedLotIds.has(lot.id));
+  }
+  function extendRegionGridWithBuildableRows(regionId2, grid, extraRows) {
+    if (extraRows <= 0) {
+      return grid;
+    }
+    const lots = [...grid.lots];
+    for (let row = grid.rows; row < grid.rows + extraRows; row += 1) {
+      for (let col = 0; col < grid.cols; col += 1) {
+        lots.push({ id: regionLotId(regionId2, col, row), col, row, kind: "buildable" });
+      }
+    }
+    return { cols: grid.cols, rows: grid.rows + extraRows, lots };
+  }
+
   // packages/game-logic/src/entities/region.ts
   function regionPowerUsed(regionId2, datacenters) {
     return datacenters.filter((dc) => dc.regionId === regionId2).reduce((total, dc) => total + datacenterBaseInfrastructure(dc.spec).gridImportCapacityKw, 0);
@@ -1128,7 +1156,19 @@
   function regionStaffUsed(regionId2, datacenters) {
     return datacenters.filter((dc) => dc.regionId === regionId2).reduce((total, dc) => total + dc.spec.staffCount + dc.maintenanceStaff, 0);
   }
-  function canBuildInRegion(region, spec, datacenters) {
+  function regionOccupiedLotIds(regionId2, datacenters) {
+    const occupied = /* @__PURE__ */ new Set();
+    for (const datacenter of datacenters) {
+      if (datacenter.regionId === regionId2 && typeof datacenter.lotId === "string") {
+        occupied.add(datacenter.lotId);
+      }
+    }
+    return occupied;
+  }
+  function regionDefaultLot(region, datacenters) {
+    return pickDefaultRegionLot(region.grid, regionOccupiedLotIds(region.id, datacenters));
+  }
+  function regionHasPowerAndStaffFor(region, spec, datacenters) {
     const powerNeeded = regionPowerUsed(region.id, datacenters) + datacenterBaseInfrastructure(spec).gridImportCapacityKw;
     const staffNeeded = regionStaffUsed(region.id, datacenters) + spec.staffCount;
     return powerNeeded <= region.totalPowerAvailable && staffNeeded <= region.totalStaffAvailable;
@@ -2558,6 +2598,18 @@
     return createRng(state);
   }
 
+  // packages/game-logic/src/balance/region-grid.ts
+  var REGION_GRID_MIN_COLS = 6;
+  var REGION_GRID_MAX_COLS = 9;
+  var REGION_GRID_MIN_ROWS = 5;
+  var REGION_GRID_MAX_ROWS = 7;
+  var REGION_GRID_POWER_STATION_COUNT = { min: 1, max: 1 };
+  var REGION_GRID_NETWORK_SWITCH_COUNT = { min: 1, max: 2 };
+  var REGION_GRID_SUBSTATION_COUNT = { min: 1, max: 2 };
+  var REGION_GRID_COOLING_PLANT_COUNT = { min: 0, max: 1 };
+  var REGION_GRID_MIN_BUILDABLE_LOTS = 16;
+  var REGION_GRID_INFRASTRUCTURE_SPREAD_JITTER = 1.5;
+
   // packages/game-logic/src/economy/capex.ts
   var ledgerEntryId = (value) => value;
   function createLedgerEntry(state, amount, reason) {
@@ -3314,6 +3366,109 @@
     }));
   }
 
+  // packages/game-logic/src/sim/region-grid.ts
+  var REGION_GRID_SALT = 1078557;
+  function hashString(text) {
+    let hash = 2166136261;
+    for (let index = 0; index < text.length; index += 1) {
+      hash ^= text.charCodeAt(index);
+      hash = Math.imul(hash, 16777619);
+    }
+    return hash >>> 0;
+  }
+  function mixHash(...values) {
+    let hash = 2166136261;
+    for (const value of values) {
+      hash ^= value | 0;
+      hash = Math.imul(hash, 16777619);
+      hash ^= hash >>> 15;
+      hash = Math.imul(hash, 739982445);
+      hash ^= hash >>> 12;
+    }
+    return hash >>> 0;
+  }
+  function regionGridSeed(gameSeed, regionId2) {
+    return mixHash(gameSeed >>> 0, hashString(regionId2), REGION_GRID_SALT);
+  }
+  function randomInt(rng, min, max) {
+    return min + Math.floor(rng.next() * (max - min + 1));
+  }
+  function randomCount(rng, range) {
+    return randomInt(rng, range.min, range.max);
+  }
+  function manhattan2(a, b) {
+    return Math.abs(a.col - b.col) + Math.abs(a.row - b.row);
+  }
+  function isPerimeter(cell, cols, rows) {
+    return cell.col === 0 || cell.row === 0 || cell.col === cols - 1 || cell.row === rows - 1;
+  }
+  function pickCell(candidates, rng, score) {
+    let best;
+    let bestScore = -Infinity;
+    for (const cell of candidates) {
+      const value = score(cell, rng.next());
+      if (value > bestScore) {
+        best = cell;
+        bestScore = value;
+      }
+    }
+    if (!best) {
+      throw new Error("Region grid has no free cell left for infrastructure.");
+    }
+    return best;
+  }
+  function generateRegionGrid(gameSeed, regionId2) {
+    const rng = createRng(regionGridSeed(gameSeed, regionId2));
+    const cols = randomInt(rng, REGION_GRID_MIN_COLS, REGION_GRID_MAX_COLS);
+    const rows = randomInt(rng, REGION_GRID_MIN_ROWS, REGION_GRID_MAX_ROWS);
+    const counts = [
+      ["power_station", randomCount(rng, REGION_GRID_POWER_STATION_COUNT)],
+      ["network_switch", randomCount(rng, REGION_GRID_NETWORK_SWITCH_COUNT)],
+      ["substation", randomCount(rng, REGION_GRID_SUBSTATION_COUNT)],
+      ["cooling_plant", randomCount(rng, REGION_GRID_COOLING_PLANT_COUNT)]
+    ];
+    const free = [];
+    for (let row = 0; row < rows; row += 1) {
+      for (let col = 0; col < cols; col += 1) {
+        free.push({ col, row });
+      }
+    }
+    const placed = [];
+    const kindAt = /* @__PURE__ */ new Map();
+    const key = (cell) => `${cell.col}:${cell.row}`;
+    for (const [kind, count] of counts) {
+      for (let index = 0; index < count; index += 1) {
+        const candidates = free.filter((cell) => !kindAt.has(key(cell)));
+        const chosen = kind === "power_station" ? pickCell(
+          candidates.filter((cell) => isPerimeter(cell, cols, rows)),
+          rng,
+          (_cell, jitter) => jitter
+        ) : pickCell(candidates, rng, (cell, jitter) => {
+          const nearest = placed.length === 0 ? 0 : Math.min(...placed.map((other) => manhattan2(cell, other)));
+          return nearest + jitter * REGION_GRID_INFRASTRUCTURE_SPREAD_JITTER;
+        });
+        kindAt.set(key(chosen), kind);
+        placed.push(chosen);
+      }
+    }
+    const lots = free.map((cell) => {
+      var _a;
+      return {
+        id: regionLotId(regionId2, cell.col, cell.row),
+        col: cell.col,
+        row: cell.row,
+        kind: (_a = kindAt.get(key(cell))) != null ? _a : "buildable"
+      };
+    });
+    const buildable = lots.filter((lot) => lot.kind === "buildable").length;
+    if (buildable < REGION_GRID_MIN_BUILDABLE_LOTS) {
+      throw new Error(
+        `Region grid for ${regionId2} has ${buildable} buildable lots, below the minimum of ${REGION_GRID_MIN_BUILDABLE_LOTS}. Adjust balance/region-grid.ts.`
+      );
+    }
+    return { cols, rows, lots };
+  }
+
   // packages/game-logic/src/sim/mapgen.ts
   var POWER_COST_VARIATION = 0.1;
   var STAFF_WAGE_VARIATION = 0.05;
@@ -3326,12 +3481,15 @@
   }
   function generateMap(seed) {
     const rng = createRng(seed);
-    const regions = Object.values(REGION_CATALOG).map((region) => {
+    const varied = Object.values(REGION_CATALOG).map((region) => {
       const cloned = cloneRegion(region);
       cloned.powerCostPerKwh = applyVariation(region.powerCostPerKwh, POWER_COST_VARIATION, rng);
       cloned.staffWage = Math.round(applyVariation(region.staffWage, STAFF_WAGE_VARIATION, rng));
       return cloned;
     });
+    const regions = varied.map((region) => __spreadProps(__spreadValues({}, region), {
+      grid: generateRegionGrid(seed, region.id)
+    }));
     return { regions };
   }
 
@@ -3405,6 +3563,59 @@
     });
   }
 
+  // packages/game-logic/src/state/region-lots.ts
+  function compareForLotAssignment(a, b) {
+    if (a.builtAtTick !== b.builtAtTick) {
+      return a.builtAtTick - b.builtAtTick;
+    }
+    return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+  }
+  function attachRegionLots(state) {
+    const grids = new Map(
+      state.map.regions.map((region) => {
+        var _a;
+        return [region.id, (_a = region.grid) != null ? _a : generateRegionGrid(state.seed, region.id)];
+      })
+    );
+    const lotIdByDatacenter = /* @__PURE__ */ new Map();
+    for (const region of state.map.regions) {
+      let grid = grids.get(region.id);
+      const inRegion = state.datacenters.filter((datacenter) => datacenter.regionId === region.id);
+      const occupied = new Set(inRegion.flatMap((datacenter) => datacenter.lotId ? [datacenter.lotId] : []));
+      const unassigned = inRegion.filter((datacenter) => !datacenter.lotId).sort(compareForLotAssignment);
+      for (const datacenter of unassigned) {
+        let lot = pickDefaultRegionLot(grid, occupied);
+        if (!lot) {
+          grid = extendRegionGridWithBuildableRows(region.id, grid, 1);
+          lot = pickDefaultRegionLot(grid, occupied);
+        }
+        if (!lot) {
+          throw new Error(`Unable to assign a lot to datacenter ${datacenter.id} in region ${region.id}.`);
+        }
+        occupied.add(lot.id);
+        lotIdByDatacenter.set(datacenter.id, lot.id);
+      }
+      grids.set(region.id, grid);
+    }
+    return __spreadProps(__spreadValues({}, state), {
+      map: __spreadProps(__spreadValues({}, state.map), {
+        regions: state.map.regions.map((region) => __spreadProps(__spreadValues({}, region), { grid: grids.get(region.id) }))
+      }),
+      datacenters: state.datacenters.map((datacenter) => {
+        var _a;
+        return __spreadProps(__spreadValues({}, datacenter), {
+          lotId: (_a = datacenter.lotId) != null ? _a : lotIdByDatacenter.get(datacenter.id)
+        });
+      })
+    });
+  }
+  function hasRegionLots(state) {
+    return state.map.regions.every((region) => region.grid !== void 0) && state.datacenters.every((datacenter) => Boolean(datacenter.lotId));
+  }
+  function ensureRegionLots(state) {
+    return hasRegionLots(state) ? state : attachRegionLots(state);
+  }
+
   // packages/game-logic/src/state/reduce.ts
   function getDatacenterSpec(specId) {
     const spec = DATACENTER_CATALOG[specId];
@@ -3453,14 +3664,41 @@
       throw new Error(`Rack placement already exists: ${placementId}`);
     }
   }
-  function buildDatacenter(state, specId, dcId, regionId2) {
+  function createBuildLotError(code, regionId2, lotId) {
+    const detail = code === "region_full" ? `no free lot in region ${regionId2}` : code === "lot_not_found" ? `lot ${lotId} does not exist in region ${regionId2}` : code === "lot_not_buildable" ? `lot ${lotId} is reserved for infrastructure` : `lot ${lotId} already has a datacenter`;
+    const error = new Error(`Cannot build datacenter: ${detail}`);
+    error.data = lotId === void 0 ? { code, regionId: regionId2 } : { code, regionId: regionId2, lotId };
+    return error;
+  }
+  function resolveBuildLot(state, region, requestedLotId) {
+    if (requestedLotId === void 0) {
+      const lot2 = regionDefaultLot(region, state.datacenters);
+      if (!lot2) {
+        throw createBuildLotError("region_full", region.id);
+      }
+      return lot2;
+    }
+    const lot = region.grid.lots.find((candidate) => candidate.id === requestedLotId);
+    if (!lot) {
+      throw createBuildLotError("lot_not_found", region.id, requestedLotId);
+    }
+    if (lot.kind !== "buildable") {
+      throw createBuildLotError("lot_not_buildable", region.id, requestedLotId);
+    }
+    if (regionOccupiedLotIds(region.id, state.datacenters).has(lot.id)) {
+      throw createBuildLotError("lot_occupied", region.id, requestedLotId);
+    }
+    return lot;
+  }
+  function buildDatacenter(state, specId, dcId, regionId2, requestedLotId) {
     const indexedState = createEntityIndexView(state);
     assertUniqueDatacenterId(indexedState.datacenterById, dcId);
     const spec = getDatacenterSpec(specId);
     const region = getRegion(indexedState.regionById, regionId2);
-    if (!canBuildInRegion(region, spec, state.datacenters)) {
+    if (!regionHasPowerAndStaffFor(region, spec, state.datacenters)) {
       throw new Error(`Insufficient power or staff in region: ${regionId2}`);
     }
+    const lot = resolveBuildLot(state, region, requestedLotId);
     const sameSpecCount = state.datacenters.filter((datacenter) => datacenter.spec.id === spec.id).length;
     const namedDatacenter = {
       id: dcId,
@@ -3469,6 +3707,7 @@
       placements: [],
       builtAtTick: state.tick,
       regionId: regionId2,
+      lotId: lot.id,
       maintenanceStaff: DEFAULT_MAINTENANCE_STAFF,
       upgrades: createDatacenterUpgradeProgress(spec.id)
     };
@@ -3651,7 +3890,7 @@
     var _a;
     switch (action.type) {
       case "BuildDatacenter":
-        return buildDatacenter(state, action.specId, action.dcId, action.regionId);
+        return buildDatacenter(ensureRegionLots(state), action.specId, action.dcId, action.regionId, action.lotId);
       case "PlaceRack":
         return placeRack(state, action.dcId, action.specId, action.row, action.position, action.placementId);
       case "RemoveRack":

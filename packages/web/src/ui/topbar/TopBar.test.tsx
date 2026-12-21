@@ -24,6 +24,24 @@ afterEach(() => {
 });
 
 describe("TopBar", () => {
+  it("highlights the play button only while paused and highlightPlay is set, and renders the underBar slot", () => {
+    const { rerender } = render(
+      <Wrapper>
+        <TopBar speed={0} onSpeedChange={() => {}} highlightPlay underBar={<p>under the bar</p>} />
+      </Wrapper>,
+    );
+    expect(screen.getByTitle("1× speed").getAttribute("data-highlight")).toBe("true");
+    expect(screen.getByTitle("2× speed").getAttribute("data-highlight")).toBeNull();
+    expect(screen.getByText("under the bar")).toBeTruthy();
+
+    rerender(
+      <Wrapper>
+        <TopBar speed={1} onSpeedChange={() => {}} highlightPlay />
+      </Wrapper>,
+    );
+    expect(screen.getByTitle("1× speed").getAttribute("data-highlight")).toBeNull();
+  });
+
   it("renders player name and difficulty badge", () => {
     render(
       <Wrapper>

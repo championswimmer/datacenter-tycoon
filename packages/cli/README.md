@@ -33,6 +33,10 @@ dct ls racks <dcId>
 dct ls catalog
 
 dct dc build garage --region us_west
+dct dc build garage --region us_west --lot 3,4            # pick a lot by col,row
+dct dc build garage --lot us_west:3:4                      # or by full lot id (implies the region)
+dct region lots                                            # free-lot counts for every region
+dct region lots us_west                                    # site plan of a region (--ascii, --json)
 dct racks add dc-123 0 0 C0
 dct racks decom dc-123 rp-123
 dct racks move dc-123 rp-123 dc-456 0 1
@@ -66,6 +70,9 @@ dct online logout
   - `completed` — historical, term ended successfully; capacity already released
   - `market_expired` — historical, offer expired before acceptance
 - `GameState.contracts` is the canonical contract collection. `contractMarket` and `activeContracts` are deprecated compatibility views; use lifecycle helpers from `@datacenter-tycoon/game-logic` for new code.
+- Every region is a grid of lots. `dct region lots <regionId>` draws it: roads are the box-drawing lines, `P` power station, `N` network switch, `S` substation, `C` cooling plant, `·` a free lot, and occupied lots show the datacenter's short id (or `■`). Column/row numbers on the axes are what `--lot col,row` takes. `--json` returns game-logic's `regionLotViews` plus `regionLotCounts`.
+- `dct dc build` without `--lot` lets game-logic auto-pick the lot (the action carries no `lotId`); the result reports the lot it landed on. Lot errors (`lot_not_found`, `lot_not_buildable`, `lot_occupied`, `region_full`) come back as friendly messages and keep their `code` in `--json` output.
+- `dct ls datacenters` and the TUI datacenters tab show each datacenter's lot; the TUI catalog tab shows `lots free x/y` per region.
 - `dct ls catalog` shows datacenter geometry as `rows × cols (slots)`.
 - The rack catalog now spans tiers `0–3`; tier 0 is the starter line, and only tier 3 requires liquid cooling.
 - `dct ls datacenters` shows both the layout summary and valid row/column bounds for rack placement.

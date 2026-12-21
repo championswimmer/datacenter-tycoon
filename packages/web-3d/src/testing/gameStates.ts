@@ -18,6 +18,7 @@ import {
   type RackSpecId,
   type RegionId,
 } from "@datacenter-tycoon/game-logic";
+import { projectRenderModel } from "../model/index.js";
 
 export const TEST_SEED = 4242;
 
@@ -42,6 +43,7 @@ export function buildDatacenter(
   id: string,
   specId: string = "warehouse",
   regionId?: RegionId,
+  lotId?: string,
 ): GameState {
   const region = regionId ?? state.map.regions[0]!.id;
   return reduce(state, {
@@ -49,7 +51,16 @@ export function buildDatacenter(
     specId: DATACENTER_CATALOG[specId]!.id as DatacenterSpecId,
     dcId: dcId(id),
     regionId: region,
+    // Without a lotId game logic auto-picks the lot nearest the power station (omit the key, never send `undefined`).
+    ...(lotId ? { lotId } : {}),
   });
+}
+
+/** The lot grid of a region as the district scene gets it (`RenderRegion.grid`), for a fresh game of `seed`. */
+export function regionGridFor(seed: number, regionId: string) {
+  const region = projectRenderModel(createTestGame(seed)).regions.get(regionId as RegionId);
+  if (!region) throw new Error(`Test helper: unknown region ${regionId}`);
+  return region.grid;
 }
 
 function findDatacenter(state: GameState, id: DatacenterId): Datacenter {

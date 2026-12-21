@@ -1,19 +1,22 @@
 import { describe, expect, it } from "vitest";
-import { generateDistrict } from "./districtGenerator";
+import { regionGridFor } from "../../testing/gameStates";
+import { LOT_TILES, generateDistrict } from "./districtGenerator";
 import { createSteam, PUFFS_PER_EMITTER } from "./steam";
 import { createTraffic, findRoadLoops, patchTrafficShader, planTraffic } from "./traffic";
 
-const district = generateDistrict(5, "eu_central");
+const district = generateDistrict(5, "eu_central", regionGridFor(5, "eu_central"));
 
 describe("traffic (#133)", () => {
-  it("finds closed road loops around blocks, nearest the campus first", () => {
+  it("finds closed road loops on the grid lines, around one or two lots, nearest the middle first", () => {
     const loops = findRoadLoops(district);
     expect(loops.length).toBeGreaterThanOrEqual(3);
     const dist = loops.map((l) => Math.hypot(l.cx, l.cz));
     expect([...dist].sort((a, b) => a - b)).toEqual(dist);
+    const { rows, cols } = district.gridLines;
+    expect(loops).toHaveLength(((rows.length - 1) + (rows.length - 2)) * ((cols.length - 1) + (cols.length - 2)));
     for (const l of loops) {
-      expect(l.hx).toBeGreaterThan(7);
-      expect(l.hz).toBeGreaterThan(7);
+      expect(l.hx).toBeGreaterThanOrEqual((LOT_TILES.w + 1) * district.tile / 2);
+      expect(l.hz).toBeGreaterThanOrEqual((LOT_TILES.h + 1) * district.tile / 2);
     }
   });
 

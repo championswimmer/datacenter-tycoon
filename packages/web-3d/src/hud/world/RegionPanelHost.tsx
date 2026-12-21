@@ -18,6 +18,8 @@ export function RegionPanelHost() {
   const region = useSelector((state) => (selectedId ? selectRegionById(state, selectedId as RegionId) ?? null : null));
   const datacenters = useSelector(selectAllDatacenters);
   const [buildingIn, setBuildingIn] = useState<RegionId | null>(null);
+  /** The lot the player tapped on the region's site plan (`RegionPanel` calls `onBuild(lotId)`); `undefined` = let the dialog preselect. */
+  const [buildingLotId, setBuildingLotId] = useState<string | undefined>(undefined);
 
   const buildingRef = useRef<RegionId | null>(null);
   buildingRef.current = buildingIn;
@@ -29,6 +31,7 @@ export function RegionPanelHost() {
       navigateToScene({ scene: "district", regionId }, { replace: true });
     }
     setBuildingIn(null);
+    setBuildingLotId(undefined);
   }, []);
 
   return (
@@ -50,11 +53,14 @@ export function RegionPanelHost() {
             region={region}
             datacenters={datacenters}
             onClose={() => setWorldUi({ selectedRegionId: null })}
-            onBuild={() => setBuildingIn(region.id as RegionId)}
+            onBuild={(lotId) => {
+              setBuildingLotId(lotId);
+              setBuildingIn(region.id as RegionId);
+            }}
           />
         </aside>
       )}
-      {buildingIn && <NewDatacenterModal regionId={buildingIn} onClose={closeBuild} />}
+      {buildingIn && <NewDatacenterModal regionId={buildingIn} {...(buildingLotId ? { lotId: buildingLotId } : {})} onClose={closeBuild} />}
     </>
   );
 }

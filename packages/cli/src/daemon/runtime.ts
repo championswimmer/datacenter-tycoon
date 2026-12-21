@@ -3,6 +3,7 @@ import { EventEmitter } from "node:events";
 import {
 	DATACENTER_CATALOG,
 	DAYS_PER_TICK,
+	datacenterLot,
 	RACK_CATALOG,
 	datacenterUsage,
 	rackFailureRiskView,
@@ -103,8 +104,11 @@ function createDatacenterList(state: GameState): DatacenterListItem[] {
 		const upgrades = summarizeDatacenterUpgradeViewFromState(state, datacenter.id);
 		const usage = datacenterUsage(datacenter);
 
+		const lot = datacenterLot(state, datacenter.id);
+
 		return {
 			datacenter,
+			...(lot ? { lot } : {}),
 			capacity: capacitySummary.installed,
 			capacitySummary,
 			infrastructure,

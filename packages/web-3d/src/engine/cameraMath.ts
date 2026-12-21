@@ -5,7 +5,7 @@
  * `h = cos(pitch)·d`, looking at the target. Yaw index 0 is the classic isometric diagonal (45°); every step adds 90°.
  * Increasing yaw moves the camera counter-clockwise as seen from above, i.e. the world appears to turn clockwise.
  */
-import type { SceneBounds } from "./types.js";
+import type { SceneBounds, ViewFit } from "./types.js";
 
 export const CAMERA_FOV_DEG = 30;
 export const CAMERA_PITCH_DEG = 45;
@@ -67,6 +67,10 @@ export function clampDistance(distance: number, bounds: SceneBounds): number {
 export function resolveBounds(bounds: SceneBounds, aspect: number): SceneBounds {
   const framing = bounds.framing;
   if (!(aspect > 0)) return bounds;
+  if (bounds.fit && !framing) {
+    const need = Math.max(distanceToFitView(bounds.fit, aspect), bounds.minDistance);
+    return { ...bounds, defaultDistance: need, maxDistance: need };
+  }
   if (!framing) {
     const fit = bounds.portraitFit;
     if (!fit || aspect >= 1) return bounds;
@@ -95,6 +99,7 @@ export interface ViewClampInput {
  * rectangle the target is centred on the rectangle instead (so a portrait phone sees the full map width, never an arbitrary slice).
  */
 export function clampTargetForView(target: Vec2, bounds: SceneBounds, view: ViewClampInput): [number, number] {
+  if (!bounds.framing && bounds.fit) return clampTargetForFit(target, bounds, view.distance);
   if (!bounds.framing) return clampTarget(target, bounds);
   const at = (ndc: Vec2): [number, number] =>
     rayGroundHit({ target: [0, 0], yawDeg: view.yawDeg, distance: view.distance, ndc, aspect: view.aspect, orthographic: view.orthographic }) ?? [0, 0];
@@ -111,6 +116,24 @@ export function clampTargetForView(target: Vec2, bounds: SceneBounds, view: View
   };
   return [axis(target[0], bounds.minX, bounds.maxX, offX), axis(target[1], bounds.minZ, bounds.maxZ, offZ)];
 }
+
+/**
+ * `bounds.fit` scenes: the target may roam the whole rectangle when zoomed in, and the further out the view, the less
+ * room there is, down to none at the furthest zoom-out (which already shows everything). Unlike the footprint rule of
+ * `framing` this never depends on the viewport's shape, so on a portrait phone any spot of the rectangle can still be centred.
+ * `bounds` must be the resolved ones (`maxDistance` = the distance at which the content fits).
+ */
+export function clampTargetForFit(target: Vec2, bounds: SceneBounds, distance: number): [number, number] {
+  const roam = clamp((1 - distance / Math.max(bounds.maxDistance, 1e-6)) * FIT_ROAM_GAIN, 0, 1);
+  const cx = (bounds.minX + bounds.maxX) / 2;
+  const cz = (bounds.minZ + bounds.maxZ) / 2;
+  const hx = ((bounds.maxX - bounds.minX) / 2) * roam;
+  const hz = ((bounds.maxZ - bounds.minZ) / 2) * roam;
+  return [clamp(target[0], cx - hx, cx + hx), clamp(target[1], cz - hz, cz + hz)];
+}
+
+/** How quickly the pan room opens up when zooming in from a `fit` scene's furthest zoom-out: full room from 80 % of the way in. */
+const FIT_ROAM_GAIN = 1.25;
 
 /** Zoom is expressed relative to the scene's default distance: `zoom = defaultDistance / distance`. */
 export function zoomForDistance(distance: number, bounds: SceneBounds): number {
@@ -302,6 +325,25 @@ export function zoomTowardCursor(
   if (!before || !after) return { ...goal, distance: nextDistance };
   const target = clampFor([goal.target[0] + before[0] - after[0], goal.target[1] + before[1] - after[1]], nextDistance);
   return { target, yawSteps: goal.yawSteps, distance: nextDistance };
+}
+
+/** Distance at which a view of `aspect` (width / height) shows `fit` completely (the FOV is the vertical one). */
+export function distanceToFitView(fit: ViewFit, aspect: number, fovDeg = CAMERA_FOV_DEG): number {
+  const perUnit = Math.tan((fovDeg * DEG) / 2);
+  return Math.max(fit.halfHeight / perUnit, fit.halfWidth / (perUnit * Math.max(aspect, 1e-6)));
+}
+
+/**
+ * What a ground rectangle of `width` (x) by `depth` (z) metres occupies on screen at a diagonal yaw (45° + k·90°, the
+ * district and the hall) and the fixed pitch, plus content standing `height` metres above the ground. At a diagonal yaw
+ * the rectangle's screen extents are the same for all four yaw steps, so the framing holds through Q/E rotation.
+ */
+export function diagonalViewFit(width: number, depth: number, height = 0, pitchDeg = CAMERA_PITCH_DEG): ViewFit {
+  const diagonal = (width + depth) / Math.SQRT2; // screen-horizontal extent, and the ground extent along the view direction
+  return {
+    halfWidth: diagonal / 2,
+    halfHeight: (diagonal * Math.sin(pitchDeg * DEG) + height * Math.cos(pitchDeg * DEG)) / 2,
+  };
 }
 
 /** Vertical and horizontal half-extents of the orthographic frustum that matches the perspective framing. */

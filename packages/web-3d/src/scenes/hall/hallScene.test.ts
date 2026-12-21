@@ -47,6 +47,15 @@ function open(state: GameState): { scene: HallSceneModule; model: RenderModel; c
   return { scene, model, ctx };
 }
 
+describe("zoom-out exit target", () => {
+  it("leads to the region of the shown datacenter", () => {
+    const state = createHallState();
+    const dc = state.datacenters.find((candidate) => String(candidate.id) === HALL_DC)!;
+    const { scene: opened } = open(state);
+    expect(opened.parentRoute?.()).toEqual({ scene: "district", regionId: String(dc.regionId) });
+  });
+});
+
 describe("roof fade follows the aspect-dependent zoom-out limit", () => {
   it("a portrait phone keeps the roof hidden at its (further) default distance", () => {
     const model = projectRenderModel(createHallState());

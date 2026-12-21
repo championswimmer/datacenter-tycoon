@@ -31,8 +31,16 @@ describe("routePick (#141): one place for click / tap routing", () => {
     const { actions, route } = setup();
     route({ kind: "datacenter", datacenterId: "dc-3" }, "district");
     expect(actions.navigate).toHaveBeenCalledWith({ scene: "hall", datacenterId: "dc-3" });
-    route({ kind: "buildLot", regionId: "r-1" }, "district");
-    expect(actions.requestBuild).toHaveBeenCalledWith("r-1");
+    route({ kind: "buildLot", regionId: "r-1", lotId: "r-1:4:2" }, "district");
+    expect(actions.requestBuild).toHaveBeenCalledWith("r-1", "r-1:4:2");
+  });
+
+  it("district: an infrastructure lot neither builds nor navigates", () => {
+    const { actions, route, store } = setup();
+    route({ kind: "infrastructure", regionId: "r-1", lotId: "r-1:0:0", infrastructureKind: "power_station" }, "district");
+    expect(actions.requestBuild).not.toHaveBeenCalled();
+    expect(actions.navigate).not.toHaveBeenCalled();
+    expect(store.get().selection).toBeNull();
   });
 
   it("district while moving a rack: only legal destinations can be chosen; others explain why not", () => {
@@ -89,7 +97,7 @@ describe("routePick: double-click / double-tap (clickCount 2)", () => {
     const rack = { kind: "rack", datacenterId: "dc-1", rackId: "r1", row: 1, position: 2 } as const;
     routePick(rack, "hall", store.get(), store, actions, 2);
     expect(store.get().selection).toEqual(rack);
-    routePick({ kind: "buildLot", regionId: "r-1" }, "district", store.get(), store, actions, 2);
-    expect(actions.requestBuild).toHaveBeenCalledWith("r-1");
+    routePick({ kind: "buildLot", regionId: "r-1", lotId: "r-1:1:1" }, "district", store.get(), store, actions, 2);
+    expect(actions.requestBuild).toHaveBeenCalledWith("r-1", "r-1:1:1");
   });
 });

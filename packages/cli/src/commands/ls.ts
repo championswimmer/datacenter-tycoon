@@ -198,7 +198,7 @@ async function listDatacenters(parsed: ParsedArgv, clientFactory: CommandClientF
 						? "AT STAFF CAP"
 						: "REGIONAL LABOR FULL";
 				lines.push(
-					`  ${dc.id} | ${dc.spec.id} | Region: ${formatRegionLabel(dc.regionId)} | Slots: ${item.slotsUsed}/${item.totalSlots} | Layout: ${formatDatacenterLayout(dc.spec)}`,
+					`  ${dc.id} | ${dc.spec.id} | Region: ${formatRegionLabel(dc.regionId)} | Lot: ${item.lot ? `${item.lot.col},${item.lot.row}` : "n/a"} | Slots: ${item.slotsUsed}/${item.totalSlots} | Layout: ${formatDatacenterLayout(dc.spec)}`,
 				);
 				lines.push(
 					`    Bounds: rows 0-${dc.spec.rows - 1}, cols 0-${dc.spec.positionsPerRow - 1} | Power: ${item.powerKw.toFixed(1)}/${item.powerCapacityKw}kW | Cooling: ${Math.round(item.heatOutputBtuPerHr)}/${item.coolingCapacityBtuPerHr} BTU/hr | BW: ${item.bandwidthGbps}/${item.bandwidthCapacityGbps}Gbps`,

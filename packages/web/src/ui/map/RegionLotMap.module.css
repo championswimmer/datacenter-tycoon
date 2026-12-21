@@ -1,0 +1,200 @@
+.wrap {
+  padding: var(--space-4) var(--space-5);
+  border-bottom: 1px solid var(--grid);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  flex-shrink: 0;
+  min-width: 0;
+}
+
+.headerRow {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+.title {
+  font-family: var(--font-mono);
+  font-size: 0.6rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: var(--fg-2);
+  text-transform: uppercase;
+}
+
+.counts {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--neon-lime);
+}
+
+/* Horizontal-only scroller (see AGENTS.md): vertical swipes keep scrolling the panel/page. */
+.scroller {
+  overflow-x: auto;
+  overflow-y: hidden;
+  touch-action: pan-x pan-y;
+  border-radius: var(--radius-sm);
+  outline: none;
+}
+
+.svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  font-family: var(--font-mono);
+}
+
+.ground {
+  fill: var(--bg-0);
+}
+
+.road {
+  stroke: var(--bg-3);
+  stroke-linecap: butt;
+}
+
+.roadPerimeter {
+  stroke: #202c4a;
+  stroke-linecap: square;
+}
+
+.roadCenter {
+  stroke: var(--fg-3);
+  stroke-width: 0.6;
+  stroke-dasharray: 3 3;
+  opacity: 0.7;
+}
+
+/* ── Lots ───────────────────────────────────────────────────── */
+
+.lotRect {
+  fill: var(--bg-2);
+  stroke: var(--grid);
+  stroke-width: 1;
+  transition: fill var(--duration-fast), stroke var(--duration-fast);
+}
+
+.icon {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.lotFree .lotRect {
+  fill: rgba(155, 255, 90, 0.05);
+  stroke: var(--neon-lime);
+  stroke-dasharray: 3 2;
+  stroke-opacity: 0.55;
+}
+
+.plus {
+  fill: none;
+  stroke: var(--neon-lime);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  opacity: 0.8;
+}
+
+.lotDc {
+  color: var(--neon-cyan);
+}
+
+.lotDc .lotRect {
+  fill: rgba(94, 240, 255, 0.14);
+  stroke: var(--neon-cyan);
+}
+
+.lot_power_station { color: var(--neon-amber); }
+.lot_network_switch { color: var(--neon-blue); }
+.lot_substation { color: var(--neon-magenta); }
+.lot_cooling_plant { color: var(--neon-purple); }
+
+.lotInfra .lotRect {
+  fill: color-mix(in srgb, currentColor 14%, var(--bg-2));
+  stroke: currentColor;
+  stroke-opacity: 0.8;
+}
+
+.lotInteractive {
+  cursor: pointer;
+  outline: none;
+}
+
+.lotInteractive:hover .lotRect,
+.lotInteractive:focus-visible .lotRect {
+  stroke-width: 2;
+}
+
+.lotFree.lotInteractive:hover .lotRect,
+.lotFree.lotInteractive:focus-visible .lotRect {
+  fill: rgba(155, 255, 90, 0.18);
+  stroke-opacity: 1;
+}
+
+.lotDc.lotInteractive:hover .lotRect,
+.lotDc.lotInteractive:focus-visible .lotRect {
+  fill: rgba(94, 240, 255, 0.28);
+}
+
+.lotInteractive:focus-visible .lotRect {
+  stroke: var(--fg-0);
+  stroke-dasharray: none;
+}
+
+.lotFree[aria-disabled="true"] {
+  opacity: 0.45;
+}
+
+/* ── Legend / description ───────────────────────────────────── */
+
+.description {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  color: var(--fg-2);
+}
+
+.legend {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+}
+
+.legendItem {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  color: var(--fg-1);
+}
+
+.swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  border: 1px solid currentColor;
+  background: color-mix(in srgb, currentColor 22%, transparent);
+}
+
+.swatchFree { color: var(--neon-lime); border-style: dashed; }
+.swatchDc { color: var(--neon-cyan); }
+.swatch_power_station { color: var(--neon-amber); }
+.swatch_network_switch { color: var(--neon-blue); }
+.swatch_substation { color: var(--neon-magenta); }
+.swatch_cooling_plant { color: var(--neon-purple); }
+
+/* Phones / touch: keep every lot ≥44px; the plan pans horizontally inside its own scroller. */
+@media (pointer: coarse), (max-width: 767px) {
+  .svg {
+    min-width: calc(var(--lot-cols, 8) * var(--touch-target-min) + 8px);
+  }
+}

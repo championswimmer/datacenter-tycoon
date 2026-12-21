@@ -1,9 +1,9 @@
-import { DATACENTER_CATALOG, newGame, reduce } from "@datacenter-tycoon/game-logic";
+import { DATACENTER_CATALOG, RACK_CATALOG, newGame, reduce } from "@datacenter-tycoon/game-logic";
 import type { GameState } from "@datacenter-tycoon/game-logic";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createGameStore } from "../../store/gameStore.js";
-import { nextDcId } from "../../store/ids.js";
+import { nextDcId, nextRackPlacementId } from "../../store/ids.js";
 import { StoreProvider } from "../../store/storeContext.js";
 import { markTutorialSeen, resetTutorialSeen } from "../../store/tutorialPersist.js";
 import { Shell } from "./Shell.js";
@@ -241,5 +241,37 @@ describe("Shell mobile drawers", () => {
 
     expect(screen.getByLabelText("Event log")).toBeTruthy();
     expect(trigger.getAttribute("aria-expanded")).toBe("true");
+  });
+});
+
+describe("Shell first-rack nudge", () => {
+  it("prompts to start the clock after the first rack of a paused game; Start runs it at 1×", () => {
+    markTutorialSeen();
+    const state = reduce(stateWithGarageDatacenter(), { type: "SetSpeed", speed: 0 });
+    const store = createGameStore(state);
+    render(
+      <StoreProvider store={store}>
+        <Shell />
+      </StoreProvider>,
+    );
+    expect(screen.queryByTestId("start-timeline-nudge-start")).toBeNull();
+
+    act(() => {
+      store.dispatch({
+        type: "PlaceRack",
+        dcId: state.datacenters[0]!.id,
+        specId: RACK_CATALOG.C1!.id,
+        row: 0,
+        position: 0,
+        placementId: nextRackPlacementId(),
+      });
+    });
+    expect(screen.getByTestId("start-timeline-nudge").textContent).toMatch(/first rack is live/i);
+    expect(screen.getByTitle("1× speed").getAttribute("data-highlight")).toBe("true");
+
+    fireEvent.click(screen.getByTestId("start-timeline-nudge-start"));
+    expect(store.getState().game.speed).toBe(1);
+    expect(screen.queryByTestId("start-timeline-nudge-start")).toBeNull();
+    expect(screen.getByTitle("1× speed").getAttribute("data-highlight")).toBeNull();
   });
 });

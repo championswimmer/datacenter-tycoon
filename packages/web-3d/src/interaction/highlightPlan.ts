@@ -56,8 +56,8 @@ export interface HallHighlightContext {
 export interface DistrictHighlightContext {
   /** Ground rectangle of each lot (world), by datacenter id. */
   lots: ReadonlyMap<string, { minX: number; maxX: number; minZ: number; maxZ: number }>;
-  /** Free "build here" lot, if any. */
-  available: { minX: number; maxX: number; minZ: number; maxZ: number } | null;
+  /** Ground rectangle of every free buildable lot and every infrastructure lot (world), by game-logic lot id. */
+  lotRects: ReadonlyMap<string, { minX: number; maxX: number; minZ: number; maxZ: number }>;
   /** Destination datacenters that can take the rack being moved (from `listRackMoveTargets`). */
   legalTargets: ReadonlySet<string>;
 }
@@ -160,8 +160,12 @@ export function planHighlights(state: InteractionState, ctx: HighlightContext): 
     if (hover?.kind === "datacenter") {
       const rect = district.lots.get(hover.datacenterId);
       if (rect && !(moving && district.legalTargets.has(hover.datacenterId))) frames.push(lotFrame(rect, moving ? "illegal" : "hover", `dc:${hover.datacenterId}`));
-    } else if (hover?.kind === "buildLot" && district.available && !moving) {
-      frames.push(lotFrame(district.available, "buildLot", "build"));
+    } else if (hover?.kind === "buildLot" && !moving) {
+      const rect = district.lotRects.get(hover.lotId);
+      if (rect) frames.push(lotFrame(rect, "buildLot", `build:${hover.lotId}`));
+    } else if (hover?.kind === "infrastructure" && !moving) {
+      const rect = district.lotRects.get(hover.lotId);
+      if (rect) frames.push(lotFrame(rect, "hover", `infra:${hover.lotId}`));
     }
     if (state.selection?.kind === "datacenter") {
       const rect = district.lots.get(state.selection.datacenterId);

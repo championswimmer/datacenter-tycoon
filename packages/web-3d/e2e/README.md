@@ -11,6 +11,8 @@ the numbers it produces say nothing about real GPUs: see "Real-device test scrip
 | Same, in the official Playwright Docker image (the baseline platform; use this to create/update baselines) | `npm run test:visual:docker -w @datacenter-tycoon/web-3d [-- --update-snapshots]` | `scripts/visual-docker.sh` |
 | Region metric bars on the world map: bars, the switch, and the touch audit (swipe pans over a label, tap on a label selects its region, the sheet scrolls) | `npx playwright test region-bars` (from `packages/web-3d`; `WEB3D_PREVIEW_PORT=<port>` avoids a preview already on 4174) | `region-bars.spec.ts` |
 | Phone touch audit: every screen at 390×844 and 360×640 with real touch input (tap targets, swipe-to-last-item, no clipped page); 3D game screens + the 2D start screen / tutorial | `npx playwright test touch` (from `packages/web-3d`; needs `npm run build:web` too) | `touch/mobile-audit.spec.ts`, `touch/mobile-audit-2d.spec.ts`, helpers in `support/touch.ts` |
+| Region view + hall are orthographic only (no projection control); zooming out past the hall's furthest zoom leaves for its region and lands on that datacenter's lot; the region opens on the whole lot grid (1440×900 and 390×844) | `npx playwright test zoom-out-exit` (from `packages/web-3d`) | `zoom-out-exit.spec.ts` |
+| First-rack "start the clock" nudge on phones (new games start paused): clear of the top bar, ≥ 44 px targets, touch audit, Start runs the clock | `npx playwright test start-nudge` (from `packages/web-3d`) | `touch/start-nudge.spec.ts` |
 | Keyboard-only full build loop (start screen → build DC → place racks → inspect → accept contract) | `npx playwright test a11y` (from `packages/web-3d`) | `a11y/keyboard.spec.ts` |
 | Perf budgets (draw calls, triangles, leak check) per scene and quality tier at 1k / 5k racks | `npm run perf:budgets -w @datacenter-tycoon/web-3d` | `scripts/perf-budgets.ts` |
 | Download budgets | `npm run bundle:budgets -w @datacenter-tycoon/web-3d` (after a build) | `scripts/bundle-budgets.mjs` |
@@ -30,7 +32,7 @@ Specs read `window.__web3d` / `window.__web3dInteraction` / `window.__web3dProbe
 `build-loop.e2e.mjs`, `move-and-labels.e2e.mjs` and `phone.e2e.mjs` are older standalone Playwright-core scripts (not part of CI):
 
 ```bash
-npm run build -w @datacenter-tycoon/web-3d && npx vite preview --port 4173 &
+npm run build -w @datacenter-tycoon/web-3d && npx vite preview --port 4173 &     # serves /3d/, the scripts default to http://localhost:4173/3d/?debug=1
 PLAYWRIGHT_PKG=/path/to/package.json-with-playwright-core CHROME_PATH=/path/to/chrome \
   E2E_OUT=/tmp/shots node e2e/build-loop.e2e.mjs        # new game → build DC → hall → place racks → accept a contract
 node e2e/move-and-labels.e2e.mjs                         # two DCs, labels vs HUD, "Move on map" → MoveRackModal

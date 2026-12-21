@@ -4,6 +4,7 @@ import test from "node:test";
 import {
   DATACENTER_CATALOG,
   RACK_CATALOG,
+  datacenterLot,
   selectDatacenterMaintenanceStaffingViewFromState,
   selectHistoricalContractsFromState,
   selectLiveContractsFromState,
@@ -48,6 +49,7 @@ function makeDatacenter(id: string, regionId: string, placements: RackPlacement[
     builtAtTick: 0,
     regionId: regionId as Datacenter["regionId"],
     maintenanceStaff,
+    lotId: "lot-x",
   };
 }
 
@@ -92,8 +94,8 @@ function makeState(overrides: Partial<GameState> = {}): GameState {
     audioSettings: { master: true, music: true, sfx: true, money: true, ambient: true },
     map: {
       regions: [
-        { id: "region-a", name: "Region A", code: "RA", city: "A City", coordinates: { x: 0, y: 0 }, powerCostPerKwh: 0.1, staffWage: 1_200, taxRate: 0.1, totalPowerAvailable: 100, totalStaffAvailable: 5, powerUsed: 0, staffUsed: 0 },
-        { id: "region-b", name: "Region B", code: "RB", city: "B City", coordinates: { x: 1, y: 1 }, powerCostPerKwh: 0.1, staffWage: 1_000, taxRate: 0.1, totalPowerAvailable: 100, totalStaffAvailable: 5, powerUsed: 0, staffUsed: 0 },
+        { id: "region-a", name: "Region A", code: "RA", city: "A City", coordinates: { x: 0, y: 0 }, powerCostPerKwh: 0.1, staffWage: 1_200, taxRate: 0.1, totalPowerAvailable: 100, totalStaffAvailable: 5, powerUsed: 0, staffUsed: 0, grid: { cols: 1, rows: 1, lots: [{ id: "lot-x", col: 0, row: 0, kind: "buildable" }] } },
+        { id: "region-b", name: "Region B", code: "RB", city: "B City", coordinates: { x: 1, y: 1 }, powerCostPerKwh: 0.1, staffWage: 1_000, taxRate: 0.1, totalPowerAvailable: 100, totalStaffAvailable: 5, powerUsed: 0, staffUsed: 0, grid: { cols: 1, rows: 1, lots: [{ id: "lot-x", col: 0, row: 0, kind: "buildable" }] } },
       ],
     },
     ...overrides,
@@ -135,6 +137,7 @@ test("CLI runtime list payloads mirror canonical game-logic queries", () => {
   assert.equal(datacenters.kind, "datacenters");
   assert.deepEqual(datacenters.items[0]?.capacitySummary, summarizeDatacenterCapacityFromState(state, dc1.id));
   assert.deepEqual(datacenters.items[0]?.maintenance, selectDatacenterMaintenanceStaffingViewFromState(state, dc1.id));
+  assert.deepEqual(datacenters.items[0]?.lot, datacenterLot(state, dc1.id));
 });
 
 test("CLI contract presenters mirror canonical game-logic buckets", () => {

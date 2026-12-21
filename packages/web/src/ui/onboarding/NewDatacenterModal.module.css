@@ -113,6 +113,60 @@
 
 /* ── Catalog ──────────────────────────────────────────────── */
 
+/* ── Lot picker ───────────────────────────────────────────── */
+
+.lotRow {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-6);
+  border-bottom: 1px solid var(--grid);
+  flex-shrink: 0;
+}
+
+.lotLabel {
+  font-family: var(--font-mono);
+  font-size: 0.6rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: var(--fg-2);
+}
+
+.lotSelect {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--fg-0);
+  background: var(--bg-2);
+  border: 1px solid var(--grid);
+  border-radius: var(--radius-sm);
+  padding: var(--space-2) var(--space-3);
+  min-width: 0;
+  max-width: 100%;
+}
+
+.lotSelect:focus-visible {
+  outline: 1px solid var(--neon-cyan);
+}
+
+.lotHint {
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  color: var(--fg-2);
+}
+
+@media (pointer: coarse), (max-width: 767px) {
+  .lotRow {
+    padding-left: var(--mobile-shell-gutter);
+    padding-right: var(--mobile-shell-gutter);
+  }
+
+  .lotSelect {
+    min-height: var(--touch-target-min);
+    flex: 1;
+  }
+}
+
 .catalog {
   display: grid;
   grid-template-columns: repeat(3, 1fr);

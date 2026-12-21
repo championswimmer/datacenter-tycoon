@@ -16,7 +16,7 @@ import {
 } from "three";
 import { VEHICLE_KINDS, getMaterials, getVehicleGeometry } from "../../render";
 import { hash01 } from "../../render/random";
-import { isRoad, tileCenterX, tileCenterZ, type District } from "./districtGenerator";
+import { tileCenterX, tileCenterZ, type District } from "./districtGenerator";
 
 export interface TrafficLoop {
   /** Loop centre (world). */
@@ -27,33 +27,21 @@ export interface TrafficLoop {
   hz: number;
 }
 
-/** Closed road loops: rectangles of road whose whole perimeter is road (around one block or several). Nearest first. */
+/**
+ * Closed road loops on the grid-line roads: rectangles between two grid rows and two grid columns at most two lots apart
+ * (one lot, or two side by side), so traffic circles the lots. Nearest the world origin first.
+ */
 export function findRoadLoops(d: District): TrafficLoop[] {
-  const rowIsRoad = (r: number): boolean => d.roads[r]!.filter(Boolean).length >= d.cols * 0.6;
-  const colIsRoad = (c: number): boolean => {
-    let n = 0;
-    for (let r = 0; r < d.rows; r += 1) if (d.roads[r]![c]) n += 1;
-    return n >= d.rows * 0.6;
-  };
-  const rows = Array.from({ length: d.rows }, (_, r) => r).filter(rowIsRoad);
-  const cols = Array.from({ length: d.cols }, (_, c) => c).filter(colIsRoad);
+  const { rows, cols } = d.gridLines;
   const loops: (TrafficLoop & { dist: number })[] = [];
   for (let i = 0; i < rows.length; i += 1) {
-    for (let j = i + 1; j < Math.min(rows.length, i + 3); j += 1) {
+    for (let j = i + 1; j <= Math.min(rows.length - 1, i + 2); j += 1) {
       for (let k = 0; k < cols.length; k += 1) {
-        for (let m = k + 1; m < Math.min(cols.length, k + 3); m += 1) {
-          const t = rows[i]!;
-          const bt = rows[j]!;
-          const l = cols[k]!;
-          const r = cols[m]!;
-          let complete = true;
-          for (let c = l; c <= r && complete; c += 1) complete = isRoad(d, c, t) && isRoad(d, c, bt);
-          for (let rr = t; rr <= bt && complete; rr += 1) complete = isRoad(d, l, rr) && isRoad(d, r, rr);
-          if (!complete) continue;
-          const x0 = tileCenterX(d, l);
-          const x1 = tileCenterX(d, r);
-          const z0 = tileCenterZ(d, t);
-          const z1 = tileCenterZ(d, bt);
+        for (let m = k + 1; m <= Math.min(cols.length - 1, k + 2); m += 1) {
+          const x0 = tileCenterX(d, cols[k]!);
+          const x1 = tileCenterX(d, cols[m]!);
+          const z0 = tileCenterZ(d, rows[i]!);
+          const z1 = tileCenterZ(d, rows[j]!);
           const cx = (x0 + x1) / 2;
           const cz = (z0 + z1) / 2;
           loops.push({ cx, cz, hx: (x1 - x0) / 2, hz: (z1 - z0) / 2, dist: Math.hypot(cx, cz) });

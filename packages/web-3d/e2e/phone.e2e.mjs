@@ -14,7 +14,7 @@ const logs = [];
 page.on("pageerror", (e) => logs.push(`[pageerror] ${e.message}`));
 const sleep = (ms) => page.waitForTimeout(ms);
 const shot = (n) => page.screenshot({ path: `${OUT}/${n}.png` });
-await page.goto("http://localhost:4173/?debug=1");
+await page.goto(process.argv[2] ?? "http://localhost:4173/3d/?debug=1");
 await page.getByRole("textbox").first().fill("Phone");
 await page.getByRole("button", { name: /^play$/i }).first().click();
 await page.waitForFunction(() => window.__web3d?.engine?.controller?.activeId, null, { timeout: 20000 });

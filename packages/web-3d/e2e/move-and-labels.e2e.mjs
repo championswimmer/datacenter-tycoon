@@ -5,7 +5,7 @@ import fs from "node:fs";
 const OUT = `${process.env.E2E_OUT ?? "/tmp"}/web3d-e2e2`;
 fs.mkdirSync(OUT, { recursive: true });
 const phone = process.argv[3] === "phone";
-const url = process.argv[2] ?? "http://localhost:4173/?debug=1";
+const url = process.argv[2] ?? "http://localhost:4173/3d/?debug=1";
 const browser = await chromium.launch({
   executablePath: process.env.CHROME_PATH,
   args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist", "--no-sandbox"],
@@ -46,7 +46,9 @@ const goDistrict = async (n) => {
   await page.evaluate(() => (location.hash = "#/region/us_east"));
   await page.waitForFunction((n) => { const m = window.__web3d.engine.controller.activeModule; return window.__web3d.engine.controller.activeId === "district" && m.getLayout()?.lots.length === n; }, n, { timeout: 15000 });
   await sleep(1000);
-  await page.mouse.move(640, 400); await page.mouse.wheel(0, 900); await sleep(1200);
+  // Coming back from a hall frames that datacenter's lot: zoom out to the whole grid so every lot is on screen.
+  await page.evaluate(() => { const { engine } = window.__web3d; engine.rig.zoomBy(1e-3); engine.requestFrame(); });
+  await sleep(1200);
 };
 const buildViaLot = async () => {
   const at = await screenOf("available");
@@ -82,8 +84,21 @@ step("enter first hall, place a rack, move it on the map");
 await clickCanvas(await screenOf("lot", 0));
 await page.waitForFunction(() => window.__web3d.engine.controller.activeId === "hall", null, { timeout: 15000 });
 await sleep(1200);
-await page.mouse.move(640, 420); await page.mouse.wheel(0, -200); await sleep(700);
-const slot = await page.evaluate(() => { const { engine } = window.__web3d; const dc = engine.controller.activeModule.getDatacenter(); const cam = engine.rig.camera; const V = cam.position.constructor; const p = new V(-(dc.grid.positionsPerRow - 1) / 2, 0.05, -(dc.grid.rows - 1) / 2 * 2.2); cam.updateMatrixWorld(); p.project(cam); const r = document.querySelector('[data-testid="scene-canvas"] canvas').getBoundingClientRect(); return { x: r.left + (p.x * 0.5 + 0.5) * r.width, y: r.top + (-p.y * 0.5 + 0.5) * r.height }; });
+if (!phone) { await page.mouse.move(640, 420); await page.mouse.wheel(0, -200); } // a phone hall already fills the screen
+await sleep(700);
+// The slot to tap: the first one on a desktop; on a phone the one nearest the middle of the lower screen (the first slot can be
+// under the roof's shadow or a HUD sheet there), the same choice phone.e2e.mjs makes.
+const slot = await page.evaluate((phone) => {
+  const { engine } = window.__web3d; const dc = engine.controller.activeModule.getDatacenter(); const cam = engine.rig.camera; const V = cam.position.constructor;
+  cam.updateMatrixWorld(); const r = document.querySelector('[data-testid="scene-canvas"] canvas').getBoundingClientRect(); let best = null;
+  for (let row = 0; row < dc.grid.rows; row++) for (let pos = 0; pos < dc.grid.positionsPerRow; pos++) {
+    const p = new V(pos - (dc.grid.positionsPerRow - 1) / 2, 0.05, (row - (dc.grid.rows - 1) / 2) * 2.2); p.project(cam);
+    const x = r.left + (p.x * 0.5 + 0.5) * r.width, y = r.top + (-p.y * 0.5 + 0.5) * r.height;
+    const d = phone ? Math.hypot(x - r.width / 2, y - r.height * 0.62) : row * 100 + pos;
+    if (!best || d < best.d) best = { x, y, d };
+  }
+  return { x: best.x, y: best.y };
+}, phone);
 await clickCanvas(slot);
 await page.waitForSelector("text=INSTALL RACK", { timeout: 5000 }).catch(() => fail("picker"));
 if (phone) await shot("02-picker");
@@ -105,7 +120,7 @@ await shot("04-move-map");
 const legalIdx = await page.evaluate((id) => window.__web3d.engine.controller.activeModule.getLayout().lots.findIndex((l) => l.datacenterId === id), move.legalTargets[0]);
 const srcIdx = legalIdx === 0 ? 1 : 0;
 const src = await screenOf("lot", srcIdx);
-await clickCanvas(src); await sleep(300);
+await clickCanvas(src); await sleep(700); // past the double-tap window, so the next tap is a new gesture
 const notice = await page.evaluate(() => window.__web3dInteraction.get().notice);
 console.log("  notice on illegal click:", notice);
 if (!notice) await fail("clicking the source lot should explain why it cannot be chosen");

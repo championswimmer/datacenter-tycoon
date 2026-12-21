@@ -23,6 +23,7 @@ import { CITY_BUILDING_KINDS, buildCityBuilding } from "./cityBuildings";
 import { VEHICLE_KINDS, createRoadSpline, createVehicleFleet, getVehicleGeometry, planFleet } from "./vehicles";
 import { createWorkerCrowd, planWorkers } from "./workers";
 import { instancesFrom } from "./geo";
+import { INFRASTRUCTURE_LOT_KINDS, INFRASTRUCTURE_LOT_LABELS, buildInfrastructureLot } from "./infrastructureLots";
 
 export interface GalleryItem {
   name: string;
@@ -133,6 +134,10 @@ export function buildGallery({ includeShells = true, rowWidth = 90 }: GalleryOpt
   for (const c of ["air", "hybrid", "liquid"] as const) place(`cooling ${c}`, buildCoolingPlant(c));
   place("generators 160kW", buildGeneratorYard(160));
   place("substation 2500kW", buildSubstation(2500));
+  for (const kind of INFRASTRUCTURE_LOT_KINDS) {
+    const prop = buildInfrastructureLot(kind, { width: 24, depth: 24, seed: 1 });
+    place(`lot ${INFRASTRUCTURE_LOT_LABELS[kind].toLowerCase()}`, groupOf(`lot-${kind}`, meshOf(prop.geometry, getMaterials().palette, `lot-${kind}`)));
+  }
   place(
     "power line",
     buildPowerLine({ path: [{ x: 0, z: 0 }, { x: 50, z: 0 }, { x: 50, z: 30 }], poleSpacing: 16 }),

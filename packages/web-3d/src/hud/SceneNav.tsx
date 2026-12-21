@@ -42,7 +42,7 @@ function useSceneTitle(route: SceneRoute): string {
   return sceneTitle(route, { regionLabel, datacenterName });
 }
 
-/** Where the player is, with a way back to the world map and the camera projection setting (#91). */
+/** Where the player is, with a way back to the world map and (world map only) the camera projection setting (#91). */
 export function SceneNav({ route, projection, onProjectionChange }: SceneNavProps) {
   const title = useSceneTitle(route);
   return (
@@ -55,14 +55,17 @@ export function SceneNav({ route, projection, onProjectionChange }: SceneNavProp
       <span className={styles.title} data-testid="scene-title" aria-current="page">
         {title}
       </span>
-      <button
-        type="button"
-        className={`${styles.button} ${styles.projectionButton}`}
-        aria-pressed={projection === "orthographic"}
-        onClick={() => onProjectionChange(projection === "orthographic" ? "perspective" : "orthographic")}
-      >
-        {projection === "orthographic" ? "Orthographic" : "Perspective"}
-      </button>
+      {/* The region view and the datacenter hall are always orthographic, so the projection choice only exists on the world map. */}
+      {route.scene === "world" && (
+        <button
+          type="button"
+          className={`${styles.button} ${styles.projectionButton}`}
+          aria-pressed={projection === "orthographic"}
+          onClick={() => onProjectionChange(projection === "orthographic" ? "perspective" : "orthographic")}
+        >
+          {projection === "orthographic" ? "Orthographic" : "Perspective"}
+        </button>
+      )}
     </nav>
   );
 }

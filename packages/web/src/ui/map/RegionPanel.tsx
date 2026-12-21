@@ -1,18 +1,21 @@
 import { useCallback, useMemo, useState } from "react";
-import { canBuildInRegion, DATACENTER_CATALOG, FabricLinkError, regionalOpexMultiplierLabel } from "@datacenter-tycoon/game-logic";
+import { canBuildInRegion, datacenterLot, DATACENTER_CATALOG, FabricLinkError, regionalOpexMultiplierLabel } from "@datacenter-tycoon/game-logic";
 import type { Datacenter, Region } from "@datacenter-tycoon/game-logic";
 import { useGameDispatch, useSelector } from "../../store/storeContext.js";
 import { selectCash, selectRegionFabricSummary } from "../../store/selectors.js";
 import { ProgressBar } from "../../theme/primitives/index.js";
 import { navigateToDc } from "../../router/hashRouter.js";
 import styles from "./RegionPanel.module.css";
+import { RegionLotMap } from "./RegionLotMap.js";
+import { lotLabel } from "./lotLabels.js";
 import { formatMoneyExact } from "../../store/formatMoney.js";
 
 interface RegionPanelProps {
   region: Region;
   datacenters: Datacenter[];
   onClose: () => void;
-  onBuild: () => void;
+  /** Called with the tapped lot's id when the player picks a free lot on the site plan; no argument for "BUILD HERE". */
+  onBuild: (lotId?: string) => void;
 }
 
 export function RegionPanel({ region, datacenters, onClose, onBuild }: RegionPanelProps) {
@@ -56,6 +59,16 @@ export function RegionPanel({ region, datacenters, onClose, onBuild }: RegionPan
     if (!canBuildAnything) return;
     onBuild();
   }, [canBuildAnything, onBuild]);
+
+  const handleBuildLot = useCallback((lotId: string) => {
+    if (!canBuildAnything) return;
+    onBuild(lotId);
+  }, [canBuildAnything, onBuild]);
+
+  const lotQueryState = useMemo(
+    () => ({ map: { regions: [region] }, datacenters }),
+    [region, datacenters],
+  );
 
   const datacenterById = useMemo(
     () => new Map(regionDcs.map((dc) => [dc.id, dc] as const)),
@@ -144,6 +157,15 @@ export function RegionPanel({ region, datacenters, onClose, onBuild }: RegionPan
             <ProgressBar value={staffRemainingPct * 100} max={100} segments={20} color={staffColor} height={6} />
           </div>
         </div>
+
+        {/* ── Site plan (region lot grid) ── */}
+        <RegionLotMap
+          region={region}
+          datacenters={regionDcs}
+          onBuildLot={handleBuildLot}
+          onOpenDatacenter={navigateToDc}
+          buildDisabled={!canBuildAnything}
+        />
 
         {/* ── Regional fabric ── */}
         {fabricSummary && (
@@ -234,16 +256,22 @@ export function RegionPanel({ region, datacenters, onClose, onBuild }: RegionPan
         {regionDcs.length > 0 && (
           <div className={styles.dcList}>
             <h4 className={styles.sectionTitle}>DATACENTERS</h4>
-            {regionDcs.map((dc) => (
-              <button
-                key={dc.id}
-                className={styles.dcItem}
-                onClick={() => navigateToDc(dc.id)}
-              >
-                <span className={styles.dcItemName}>{dc.name}</span>
-                <span className={styles.dcItemSpec}>{dc.spec.name}</span>
-              </button>
-            ))}
+            {regionDcs.map((dc) => {
+              const lot = datacenterLot(lotQueryState, dc.id);
+              return (
+                <button
+                  key={dc.id}
+                  className={styles.dcItem}
+                  onClick={() => navigateToDc(dc.id)}
+                >
+                  <span className={styles.dcItemName}>{dc.name}</span>
+                  <span className={styles.dcItemSpec}>
+                    {dc.spec.name}
+                    {lot ? <span className={styles.dcItemLot}> · LOT {lotLabel(lot)}</span> : null}
+                  </span>
+                </button>
+              );
+            })}
           </div>
         )}
 

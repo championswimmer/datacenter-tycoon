@@ -3,7 +3,9 @@ import { useGameDispatch, useSelector, useTickDriver } from "@datacenter-tycoon/
 import type { Speed } from "@datacenter-tycoon/web/store/tickDriver";
 import { hasSeenTutorial } from "@datacenter-tycoon/web/store/tutorialPersist";
 import { usePauseWhileOpen } from "@datacenter-tycoon/web/store/pauseWhileOpen";
+import { useFirstRackNudge } from "@datacenter-tycoon/web/store/useFirstRackNudge";
 import { TopBar } from "@datacenter-tycoon/web/ui/topbar/TopBar";
+import { StartTimelineNudge } from "@datacenter-tycoon/web/ui/onboarding/StartTimelineNudge";
 import { TutorialModal } from "@datacenter-tycoon/web/ui/help/TutorialModal";
 import { useIsPhoneViewport } from "@datacenter-tycoon/web/ui/responsive";
 import { sceneRouteKey, type Projection, type SceneRoute } from "../engine/types.js";
@@ -57,6 +59,10 @@ export function Hud({ route = { scene: "world" }, projection = "perspective", on
   const getSpeed = useCallback(() => speed, [speed]);
   useTickDriver(getSpeed);
 
+  // A new game starts paused: after the first rack, prompt the player to start the clock.
+  const startNudge = useFirstRackNudge();
+  const startClock = useCallback(() => dispatch({ type: "SetSpeed", speed: 1 }), [dispatch]);
+
   const closePanel = useCallback(() => setPanel(null), []);
   const handlers = {
     open: setPanel,
@@ -88,7 +94,14 @@ export function Hud({ route = { scene: "world" }, projection = "perspective", on
   return (
     <div className={styles.hud} data-testid="hud" ref={hudRef}>
       <div className={`${styles.panel} ${styles.topPanel}`} data-testid="hud-panel-top" ref={topRef}>
-        <TopBar speed={speed} onSpeedChange={setSpeed} onOpenTutorial={() => setShowTutorial(true)} compact={phone} />
+        <TopBar
+          speed={speed}
+          onSpeedChange={setSpeed}
+          onOpenTutorial={() => setShowTutorial(true)}
+          compact={phone}
+          highlightPlay={startNudge.active}
+          underBar={<StartTimelineNudge active={startNudge.active} onStart={startClock} onDismiss={startNudge.dismiss} />}
+        />
       </div>
       {/* One flow column for the scene nav and the management menu: they stack, so one can never sit behind the other. */}
       <div className={styles.leftColumn} data-testid="hud-left-column">
@@ -123,7 +136,7 @@ export function Hud({ route = { scene: "world" }, projection = "perspective", on
       <HudPanelHost panel={panel} route={route} onOpen={setPanel} onClose={closePanel} />
       {onProjectionChange && (
         <div className={`${styles.panel} ${styles.settingsPanel}`} data-testid="hud-panel-settings">
-          <SettingsMenu projection={projection} onProjectionChange={onProjectionChange} onOpenCredits={() => setPanel({ kind: "credits" })} />
+          <SettingsMenu projection={projection} onProjectionChange={onProjectionChange} projectionLocked={route.scene !== "world"} onOpenCredits={() => setPanel({ kind: "credits" })} />
         </div>
       )}
       {showTutorial && (

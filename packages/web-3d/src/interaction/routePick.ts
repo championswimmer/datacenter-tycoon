@@ -9,8 +9,8 @@ import type { InteractionState, InteractionStore } from "./interactionStore";
 
 export interface PickActions {
   navigate(route: SceneRoute): void;
-  /** Open the "build a datacenter here" dialog for a district. */
-  requestBuild(regionId: string): void;
+  /** Open the "build a datacenter here" dialog for a district, with the picked lot (`Region.grid` lot id) selected. */
+  requestBuild(regionId: string, lotId?: string): void;
   /** World map: select (or clear, `null`) a region, which opens its `RegionPanel`. Without it a region pick enters the district. */
   selectRegion?(regionId: string | null): void;
 }
@@ -49,7 +49,8 @@ export function routePick(
       return store.setNotice(NO_SLOT_NOTICE);
     }
     if (pick.kind === "datacenter") return actions.navigate({ scene: "hall", datacenterId: pick.datacenterId });
-    if (pick.kind === "buildLot") return actions.requestBuild(pick.regionId);
+    if (pick.kind === "buildLot") return actions.requestBuild(pick.regionId, pick.lotId);
+    // Infrastructure lots only show their label (hover, and on touch the tap keeps it up: see `InteractionController`).
     return;
   }
 

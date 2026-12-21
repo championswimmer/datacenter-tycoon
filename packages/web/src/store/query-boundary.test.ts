@@ -23,6 +23,7 @@ import {
   type ContractId,
   type Datacenter,
   type DatacenterId,
+  type RegionGrid,
   type GameState,
   type RackPlacement,
   type RackPlacementId,
@@ -55,6 +56,9 @@ const datacenterId = (value: string): DatacenterId => value as DatacenterId;
 const rackPlacementId = (value: string): RackPlacementId => value as RackPlacementId;
 const regionId = (value: string): RegionId => value as RegionId;
 
+/** Minimal lot grid for fixtures that build Region objects by hand. */
+const testGrid: RegionGrid = { cols: 1, rows: 1, lots: [{ id: "region:0:0", col: 0, row: 0, kind: "buildable" }] };
+
 function placement(id: string, specId: keyof typeof RACK_CATALOG, row: number, position: number): RackPlacement {
   const spec = RACK_CATALOG[specId]!;
   return {
@@ -76,6 +80,7 @@ function makeDatacenter(id: string, regionId: string, placements: RackPlacement[
     placements,
     builtAtTick: 0,
     regionId: regionId as Datacenter["regionId"],
+    lotId: `${regionId}:0:0`,
     maintenanceStaff,
   };
 }
@@ -125,8 +130,8 @@ function makeState(overrides: Partial<GameState> = {}): GameState {
     audioSettings: { master: true, music: true, sfx: true, money: true, ambient: true },
     map: {
       regions: [
-        { id: regionId("region-a"), name: "Region A", code: "RA", city: "A City", coordinates: { x: 0, y: 0 }, powerCostPerKwh: 0.1, staffWage: 1_000, taxRate: 0.1, totalPowerAvailable: 100, totalStaffAvailable: 5, powerUsed: 0, staffUsed: 0 },
-        { id: regionId("region-b"), name: "Region B", code: "RB", city: "B City", coordinates: { x: 1, y: 1 }, powerCostPerKwh: 0.1, staffWage: 1_000, taxRate: 0.1, totalPowerAvailable: 100, totalStaffAvailable: 5, powerUsed: 0, staffUsed: 0 },
+        { id: regionId("region-a"), name: "Region A", code: "RA", city: "A City", coordinates: { x: 0, y: 0 }, powerCostPerKwh: 0.1, staffWage: 1_000, taxRate: 0.1, totalPowerAvailable: 100, totalStaffAvailable: 5, powerUsed: 0, staffUsed: 0, grid: testGrid },
+        { id: regionId("region-b"), name: "Region B", code: "RB", city: "B City", coordinates: { x: 1, y: 1 }, powerCostPerKwh: 0.1, staffWage: 1_000, taxRate: 0.1, totalPowerAvailable: 100, totalStaffAvailable: 5, powerUsed: 0, staffUsed: 0, grid: testGrid },
       ],
     },
     ...overrides,
@@ -266,8 +271,8 @@ describe("web query-boundary selectors", () => {
       ],
       map: {
         regions: [
-          { id: regionId("region-a"), name: "Region A", code: "RA", city: "A City", coordinates: { x: 0, y: 0 }, powerCostPerKwh: 0.1, staffWage: 1_200, taxRate: 0.1, totalPowerAvailable: 100, totalStaffAvailable: 5, powerUsed: 0, staffUsed: 0 },
-          { id: regionId("region-b"), name: "Region B", code: "RB", city: "B City", coordinates: { x: 1, y: 1 }, powerCostPerKwh: 0.1, staffWage: 1_000, taxRate: 0.1, totalPowerAvailable: 100, totalStaffAvailable: 5, powerUsed: 0, staffUsed: 0 },
+          { id: regionId("region-a"), name: "Region A", code: "RA", city: "A City", coordinates: { x: 0, y: 0 }, powerCostPerKwh: 0.1, staffWage: 1_200, taxRate: 0.1, totalPowerAvailable: 100, totalStaffAvailable: 5, powerUsed: 0, staffUsed: 0, grid: testGrid },
+          { id: regionId("region-b"), name: "Region B", code: "RB", city: "B City", coordinates: { x: 1, y: 1 }, powerCostPerKwh: 0.1, staffWage: 1_000, taxRate: 0.1, totalPowerAvailable: 100, totalStaffAvailable: 5, powerUsed: 0, staffUsed: 0, grid: testGrid },
         ],
       },
     });
@@ -329,8 +334,8 @@ describe("web query-boundary selectors", () => {
       datacenters: [dcA, dcB, dcC],
       map: {
         regions: [
-          { id: regionId("region-a"), name: "Region A", code: "RA", city: "A City", coordinates: { x: 0, y: 0 }, powerCostPerKwh: 0.1, staffWage: 1_000, taxRate: 0.1, totalPowerAvailable: 100, totalStaffAvailable: 5, powerUsed: 0, staffUsed: 0, fabric: { memberDcIds: [dcA.id, dcB.id] } },
-          { id: regionId("region-b"), name: "Region B", code: "RB", city: "B City", coordinates: { x: 1, y: 1 }, powerCostPerKwh: 0.1, staffWage: 1_000, taxRate: 0.1, totalPowerAvailable: 100, totalStaffAvailable: 5, powerUsed: 0, staffUsed: 0 },
+          { id: regionId("region-a"), name: "Region A", code: "RA", city: "A City", coordinates: { x: 0, y: 0 }, powerCostPerKwh: 0.1, staffWage: 1_000, taxRate: 0.1, totalPowerAvailable: 100, totalStaffAvailable: 5, powerUsed: 0, staffUsed: 0, grid: testGrid, fabric: { memberDcIds: [dcA.id, dcB.id] } },
+          { id: regionId("region-b"), name: "Region B", code: "RB", city: "B City", coordinates: { x: 1, y: 1 }, powerCostPerKwh: 0.1, staffWage: 1_000, taxRate: 0.1, totalPowerAvailable: 100, totalStaffAvailable: 5, powerUsed: 0, staffUsed: 0, grid: testGrid },
         ],
       },
     });

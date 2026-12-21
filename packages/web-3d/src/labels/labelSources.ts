@@ -2,7 +2,10 @@
  * What gets a label (#145): pure builders from the RenderModel / scene layouts to `LabelSpec`s, one per scene.
  * Datacenter names and alerts only — never per-rack text beyond the few racks that are being repaired.
  */
+import type { InfrastructureKind } from "@datacenter-tycoon/game-logic";
+import { INFRASTRUCTURE_LOT_LABELS } from "../render/infrastructureLots";
 import type { DistrictLayout } from "../scenes/district/districtLayout";
+import { infrastructurePlacement } from "../scenes/district/infraProps";
 import type { RenderDatacenter, RenderModel, RenderRack, RenderRegion } from "../model/types";
 import { getRackFormFactor, rackHeightWorld } from "../render/rackFormFactor";
 import { hallSlotPosition } from "../scenes/hall/hallLayout";
@@ -11,8 +14,21 @@ import type { LabelSpec } from "./labelLayer";
 /** Height above the ground at which district labels float (above the tallest campus shell). */
 export const DISTRICT_LABEL_Y = 15;
 
-export function districtLabels(layout: DistrictLayout, model: RenderModel, breachedDcIds: ReadonlySet<string>): LabelSpec[] {
+/** Height at which an infrastructure lot's label floats (above its tallest stack). */
+export const INFRASTRUCTURE_LABEL_Y = 30;
+
+/** Name shown for an infrastructure lot while it is hovered (desktop) or tapped (touch). */
+export function infrastructureLabel(layout: DistrictLayout, lotId: string): LabelSpec | null {
+  const site = layout.infrastructure.find((candidate) => candidate.lotId === lotId);
+  if (!site) return null;
+  const { origin } = infrastructurePlacement({ world: site.rect, center: site.center });
+  return { id: `infra:${site.lotId}`, kind: "region", text: INFRASTRUCTURE_LOT_LABELS[site.kind as InfrastructureKind], x: origin.x, y: INFRASTRUCTURE_LABEL_Y, z: origin.z, priority: 60 };
+}
+
+export function districtLabels(layout: DistrictLayout, model: RenderModel, breachedDcIds: ReadonlySet<string>, hoveredLotId: string | null = null): LabelSpec[] {
   const labels: LabelSpec[] = [];
+  const hovered = hoveredLotId ? infrastructureLabel(layout, hoveredLotId) : null;
+  if (hovered) labels.push(hovered);
   for (const lot of layout.lots) {
     const dc = model.datacenters.get(lot.datacenterId as never);
     if (!dc) continue;

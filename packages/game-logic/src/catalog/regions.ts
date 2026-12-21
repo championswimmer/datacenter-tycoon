@@ -1,9 +1,9 @@
 import { powerCostForRegion, staffWageForRegion } from "../balance/regional-opex.js";
-import type { ContractRegionAffinityKey, Region, RegionId } from "../types.js";
+import type { ContractRegionAffinityKey, Region, RegionBlueprint, RegionId } from "../types.js";
 
 const regionId = (value: string): RegionId => value as RegionId;
 
-function baseRegion(regionKey: string, region: Omit<Region, "id" | "powerCostPerKwh" | "staffWage">): Region {
+function baseRegion(regionKey: string, region: Omit<RegionBlueprint, "id" | "powerCostPerKwh" | "staffWage">): RegionBlueprint {
 	return {
 		id: regionId(regionKey),
 		powerCostPerKwh: powerCostForRegion(regionKey),
@@ -18,7 +18,7 @@ export const CONTRACT_REGION_AFFINITY_REGION_IDS: Record<ContractRegionAffinityK
 	usa: [regionId("us_east"), regionId("us_west")],
 };
 
-export const REGION_CATALOG: Record<string, Region> = {
+export const REGION_CATALOG: Record<string, RegionBlueprint> = {
 	us_east: baseRegion("us_east", {
 		name: "US East",
 		code: "IAD",

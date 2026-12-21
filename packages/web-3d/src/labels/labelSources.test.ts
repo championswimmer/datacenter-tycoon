@@ -3,7 +3,7 @@ import { projectRenderModel } from "../model/renderModel";
 import { HALL_DC, createHallState } from "../scenes/hall/hallTestFixture";
 import { generateDistrict } from "../scenes/district/districtGenerator";
 import { layoutDistrict } from "../scenes/district/districtLayout";
-import { districtLabels, hallLabels, regionLabels } from "./labelSources";
+import { districtLabels, hallLabels, infrastructureLabel, regionLabels } from "./labelSources";
 
 describe("label sources (#145)", () => {
   it("hall: one label per repairing rack with its progress, plus a breach banner", () => {
@@ -22,12 +22,25 @@ describe("label sources (#145)", () => {
     const state = createHallState({ racks: 8, repairing: [0] });
     const model = projectRenderModel(state);
     const dc = model.datacenters.get(HALL_DC)!;
-    const district = generateDistrict(model.seed, String(dc.regionId));
-    const layout = layoutDistrict(district, [{ id: String(dc.id), specId: String(dc.specId), builtAtTick: dc.builtAtTick, grid: dc.grid }]);
+    const district = generateDistrict(model.seed, String(dc.regionId), model.regions.get(dc.regionId)!.grid);
+    const layout = layoutDistrict(district, [{ id: String(dc.id), specId: String(dc.specId), builtAtTick: dc.builtAtTick, lotId: dc.lotId, grid: dc.grid }]);
     const labels = districtLabels(layout, model, new Set([String(dc.id)]));
     expect(labels.map((l) => l.id)).toEqual([`dc:${dc.id}`, `breach:${dc.id}`, `repair:${dc.id}`]);
     expect(labels[0]!.text).toBe(dc.name);
     expect(new Set(labels.map((l) => l.y)).size).toBe(3);
+  });
+
+  it("district: an infrastructure lot is named only while it is the hovered lot", () => {
+    const model = projectRenderModel(createHallState({ racks: 1 }));
+    const dc = model.datacenters.get(HALL_DC)!;
+    const district = generateDistrict(model.seed, String(dc.regionId), model.regions.get(dc.regionId)!.grid);
+    const layout = layoutDistrict(district, [{ id: String(dc.id), specId: String(dc.specId), builtAtTick: dc.builtAtTick, lotId: dc.lotId, grid: dc.grid }]);
+    const site = layout.infrastructure.find((s) => s.kind === "power_station")!;
+    expect(districtLabels(layout, model, new Set()).some((l) => l.id.startsWith("infra:"))).toBe(false);
+    const hovered = districtLabels(layout, model, new Set(), site.lotId);
+    expect(hovered[0]).toMatchObject({ id: `infra:${site.lotId}`, text: "Power station", kind: "region" });
+    expect(districtLabels(layout, model, new Set(), "no-such-lot").some((l) => l.id.startsWith("infra:"))).toBe(false);
+    for (const s of layout.infrastructure) expect(infrastructureLabel(layout, s.lotId)!.text.length).toBeGreaterThan(3);
   });
 
   it("world: region labels come from a position callback so the world scene owns the geography", () => {

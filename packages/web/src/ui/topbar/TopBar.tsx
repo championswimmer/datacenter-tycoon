@@ -1,5 +1,5 @@
 import { Suspense, useState } from "react";
-import type { Dispatch, SetStateAction } from "react";
+import type { Dispatch, ReactNode, SetStateAction } from "react";
 import { useSelector, useGameDispatch } from "../../store/storeContext.js";
 import {
   selectActiveContracts,
@@ -37,6 +37,10 @@ interface TopBarProps {
    * scene, so the bar stays ≤ ~110 px tall. Off (default): the layout both clients always had.
    */
   compact?: boolean;
+  /** Pulse the 1× play button (the first-rack nudge: a new game starts paused). Only while paused. */
+  highlightPlay?: boolean;
+  /** Rendered last inside the bar's container, i.e. anchored under the bar (the first-rack `StartTimelineNudge`). */
+  underBar?: ReactNode;
 }
 
 // Rarely opened dialogs: their own chunks, prefetched while idle (#48).
@@ -46,7 +50,7 @@ const TOPBAR_IDLE_PREFETCH = [AudioSettingsModal.preload, ResetGameModal.preload
 
 const SPEED_LABELS: Record<Speed, string> = { 0: "⏸", 1: "▶", 2: "▶▶", 3: "▶▶▶" };
 
-export function TopBar({ speed, onSpeedChange, onOpenTutorial, alternateClient, compact = false }: TopBarProps) {
+export function TopBar({ speed, onSpeedChange, onOpenTutorial, alternateClient, compact = false, highlightPlay = false, underBar }: TopBarProps) {
   const fraction = useTickFraction();
   useIdlePrefetch(TOPBAR_IDLE_PREFETCH);
   const dispatch = useGameDispatch();
@@ -183,7 +187,12 @@ export function TopBar({ speed, onSpeedChange, onOpenTutorial, alternateClient, 
         {([0, 1, 2, 3] as Speed[]).map((entry) => (
           <button
             key={entry}
-            className={[styles.speedBtn, speed === entry ? styles.speedActive : ""].join(" ")}
+            className={[
+              styles.speedBtn,
+              speed === entry ? styles.speedActive : "",
+              highlightPlay && speed === 0 && entry === 1 ? styles.speedPulse : "",
+            ].join(" ")}
+            data-highlight={highlightPlay && speed === 0 && entry === 1 ? "true" : undefined}
             onClick={() => onSpeedChange(entry)}
             title={entry === 0 ? "Pause" : `${entry}× speed`}
             aria-pressed={speed === entry}
@@ -257,6 +266,7 @@ export function TopBar({ speed, onSpeedChange, onOpenTutorial, alternateClient, 
         )}
 
         {alertStrip}
+        {underBar}
         {modals}
       </div>
     );
@@ -295,6 +305,7 @@ export function TopBar({ speed, onSpeedChange, onOpenTutorial, alternateClient, 
       </header>
 
       {alertStrip}
+      {underBar}
       {modals}
     </div>
   );

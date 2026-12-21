@@ -1,5 +1,5 @@
-import type { DatacenterId, DatacenterSpecId, RackPlacementId, RackSpecId, RegionId } from "@datacenter-tycoon/game-logic";
-import { REGION_CATALOG } from "@datacenter-tycoon/game-logic";
+import type { Action, DatacenterId, DatacenterSpecId, GameState, RackPlacementId, RackSpecId, RegionId } from "@datacenter-tycoon/game-logic";
+import { REGION_CATALOG, datacenterLot, regionLotViews } from "@datacenter-tycoon/game-logic";
 import { DctClient } from "../client/client.js";
 import type { ParsedArgv } from "../argv.js";
 import {
@@ -8,12 +8,16 @@ import {
 } from "../online/sync.js";
 import {
 	createShortId,
+	hasRegionMap,
 	parseInteger,
 	requirePositional,
 	withClient,
 	writeCommandResult,
+	type CommandClient,
 	type CommandClientFactory,
 } from "./common.js";
+import { createLotError } from "./lot-errors.js";
+import { LOT_FLAG_HINT, parseLotRef, resolveLotRef, type LotRef } from "./lot-ref.js";
 
 const datacenterId = (value: string): DatacenterId => value as DatacenterId;
 const datacenterSpecId = (value: string): DatacenterSpecId => value as DatacenterSpecId;
@@ -54,29 +58,93 @@ function describeRegion(regionIdValue: string): {
 	};
 }
 
+/** The daemon snapshot, or undefined when the daemon answered with something that is not a game state. */
+async function fetchSnapshot(client: CommandClient): Promise<GameState | undefined> {
+	const result = await client.query({ kind: "snapshot" });
+	return hasRegionMap(result) ? result : undefined;
+}
+
+/**
+ * Early, friendly check of a requested lot against the daemon snapshot. Errors carry the same
+ * `data.code` the reducer uses; the reducer stays the authority and re-checks on dispatch.
+ */
+function preflightLot(snapshot: GameState, regionIdValue: string, lot: { lotId: string; col: number; row: number }): void {
+	const region = snapshot.map.regions.find((candidate) => candidate.id === regionIdValue);
+	if (!region) {
+		return;
+	}
+
+	const view = regionLotViews(snapshot, region.id).find((candidate) => candidate.id === lot.lotId);
+	if (!view) {
+		const error = createLotError({ code: "lot_not_found", regionId: region.id, lotId: lot.lotId });
+		error.message += ` (grid is cols 0-${region.grid.cols - 1}, rows 0-${region.grid.rows - 1})`;
+		throw error;
+	}
+	if (view.kind !== "buildable") {
+		throw createLotError({ code: "lot_not_buildable", regionId: region.id, lotId: lot.lotId, kind: view.kind });
+	}
+	if (view.occupantDatacenterId !== undefined) {
+		throw createLotError({ code: "lot_occupied", regionId: region.id, lotId: lot.lotId, occupantDatacenterId: view.occupantDatacenterId });
+	}
+}
+
 export async function runBuildDatacenterCommand(
 	parsed: ParsedArgv,
 	clientFactory: CommandClientFactory = (options) => new DctClient(options),
 ): Promise<void> {
-	const specId = requirePositional(parsed, 0, "dct dc build <specId> [--id <dcId>] [--region <regionId>]");
+	const usage = `dct dc build <specId> [--id <dcId>] [--region <regionId>] [${LOT_FLAG_HINT}]`;
+	const specId = requirePositional(parsed, 0, usage);
 	const dcId = getOptionalStringFlag(parsed, "--id") ?? createShortId("dc");
-	const region = getOptionalStringFlag(parsed, "--region") ?? FIRST_REGION_ID;
+
+	const rawLot = parsed.flags["--lot"];
+	if (rawLot !== undefined && typeof rawLot !== "string") {
+		throw new Error(`--lot needs a value. Usage: ${usage}`);
+	}
+	const lotRef: LotRef | undefined = rawLot === undefined ? undefined : parseLotRef(rawLot);
+
+	// A full lot id names its region, so --region may be left out; a col,row pair needs the region.
+	const explicitRegion = getOptionalStringFlag(parsed, "--region");
+	const region = explicitRegion ?? (lotRef?.form === "id" ? lotRef.regionId : FIRST_REGION_ID);
 	const regionDetails = describeRegion(region);
-	const onlineSync = await withClient(
+	const requestedLot = lotRef ? resolveLotRef(lotRef, regionDetails.id) : undefined;
+
+	const built = await withClient(
 		parsed,
 		async (client, paths) => {
-			await client.dispatch({ type: "BuildDatacenter", specId: datacenterSpecId(specId), dcId: datacenterId(dcId), regionId: regionId(regionDetails.id) });
-			return await syncLeaderboardFromCommand(parsed, client, paths);
+			if (requestedLot) {
+				const snapshot = await fetchSnapshot(client);
+				if (snapshot) {
+					preflightLot(snapshot, regionDetails.id, requestedLot);
+				}
+			}
+
+			const action: Action = {
+				type: "BuildDatacenter",
+				specId: datacenterSpecId(specId),
+				dcId: datacenterId(dcId),
+				regionId: regionId(regionDetails.id),
+				// Omitted entirely without --lot so the reducer auto-picks (and replay chains stay unchanged).
+				...(requestedLot ? { lotId: requestedLot.lotId } : {}),
+			};
+			await client.dispatch(action);
+
+			// Report where the datacenter actually landed (auto-picked or requested), when the daemon can tell us.
+			const after = await fetchSnapshot(client).catch(() => undefined);
+			const lot = after ? datacenterLot(after, datacenterId(dcId)) : undefined;
+			const onlineSync = await syncLeaderboardFromCommand(parsed, client, paths);
+			return { onlineSync, lot };
 		},
 		clientFactory,
 	);
+	const { onlineSync, lot } = built;
 
 	const regionOpexSummary = regionDetails.powerCostPerKwh !== undefined && regionDetails.staffWagePerMonth !== undefined
 		? `Power $${regionDetails.powerCostPerKwh.toFixed(3)}/kWh, Labor $${regionDetails.staffWagePerMonth.toLocaleString()}/mo`
 		: undefined;
+	const lotSummary = lot ? ` on lot ${lot.col},${lot.row}` : "";
 
 	const output = appendOnlineSyncToCommandResult(
-		`Built datacenter ${dcId} in ${regionDetails.label}${regionOpexSummary ? ` (${regionOpexSummary})` : ""}`,
+		`Built datacenter ${dcId} in ${regionDetails.label}${lotSummary}${regionOpexSummary ? ` (${regionOpexSummary})` : ""}`,
 		{
 			dcId,
 			specId,
@@ -87,6 +155,9 @@ export async function runBuildDatacenterCommand(
 			regionLabel: regionDetails.label,
 			powerCostPerKwh: regionDetails.powerCostPerKwh,
 			staffWagePerMonth: regionDetails.staffWagePerMonth,
+			lotId: lot?.id,
+			lotCol: lot?.col,
+			lotRow: lot?.row,
 		},
 		onlineSync,
 	);

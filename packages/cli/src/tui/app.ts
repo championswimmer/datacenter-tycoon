@@ -30,7 +30,7 @@ function getBodyLines(snapshot: GameState | undefined, activeTab: TuiTabId, sele
 		return renderContractsTab(snapshot);
 	}
 
-	return renderCatalogTab();
+	return renderCatalogTab(snapshot);
 }
 
 function renderFrame(

@@ -41,7 +41,7 @@ describe("highlight plan", () => {
   it("district move: only legal destinations are framed", () => {
     const rect = (x: number) => ({ minX: x, maxX: x + 10, minZ: 0, maxZ: 10 });
     const ctx: HighlightContext = {
-      district: { lots: new Map([["dc-1", rect(0)], ["dc-2", rect(20)], ["dc-3", rect(40)]]), available: rect(60), legalTargets: new Set(["dc-2"]) },
+      district: { lots: new Map([["dc-1", rect(0)], ["dc-2", rect(20)], ["dc-3", rect(40)]]), lotRects: new Map([["us:1:1", rect(60)], ["us:2:2", rect(80)]]), legalTargets: new Set(["dc-2"]) },
     };
     const plan = planHighlights(state({ move: { sourceDcId: "dc-1", placementId: "r1", stage: "map", legalTargets: ["dc-2"] } }), ctx);
     expect(plan.frames.map((f) => f.key)).toEqual(["legal:target:dc-2"]);
@@ -50,6 +50,16 @@ describe("highlight plan", () => {
       ctx,
     );
     expect(hoverIllegal.frames.map((f) => f.role)).toEqual(["legal", "illegal"]);
+  });
+
+  it("district: hovering a free lot frames THAT lot, hovering an infrastructure lot frames it as a hover", () => {
+    const rect = (x: number) => ({ minX: x, maxX: x + 10, minZ: 0, maxZ: 10 });
+    const ctx: HighlightContext = { district: { lots: new Map(), lotRects: new Map([["us:1:1", rect(60)], ["us:2:2", rect(80)]]), legalTargets: new Set() } };
+    const free = planHighlights(state({ hover: { kind: "buildLot", regionId: "us", lotId: "us:2:2" } }), ctx);
+    expect(free.frames.map((f) => [f.role, f.key, f.cx])).toEqual([["buildLot", "buildLot:build:us:2:2", 85]]);
+    const infra = planHighlights(state({ hover: { kind: "infrastructure", regionId: "us", lotId: "us:1:1", infrastructureKind: "power_station" } }), ctx);
+    expect(infra.frames.map((f) => [f.role, f.cx])).toEqual([["hover", 65]]);
+    expect(planHighlights(state({ hover: { kind: "buildLot", regionId: "us", lotId: "gone" } }), ctx).frames).toEqual([]);
   });
 });
 

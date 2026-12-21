@@ -8,9 +8,10 @@ import { applyCapex } from "../economy/capex.js";
 import { calculateMoveCost } from "../economy/move.js";
 import { applyDatacenterUpgrade, canMoveRack, canPlaceRack, validateDatacenterUpgradeRequest } from "../entities/datacenter.js";
 import { applyValidatedFabricLink, validateFabricLinkRequest } from "../entities/fabric.js";
-import { canBuildInRegion } from "../entities/region.js";
+import { regionDefaultLot, regionHasPowerAndStaffFor, regionOccupiedLotIds } from "../entities/region.js";
 import { advanceSubtick } from "../sim/subtick.js";
 import { tick } from "../sim/tick.js";
+import { ensureRegionLots } from "./region-lots.js";
 import { createEntityIndexView, createIndexedGameStateView } from "./indexed-view.js";
 import type {
 	ContractId,
@@ -25,10 +26,21 @@ import type {
 	RackSpecId,
 	Region,
 	RegionId,
+	RegionLot,
 } from "../types.js";
 
 export type Action =
-	| { type: "BuildDatacenter"; specId: DatacenterSpecId; dcId: DatacenterId; regionId: RegionId }
+	| {
+			type: "BuildDatacenter";
+			specId: DatacenterSpecId;
+			dcId: DatacenterId;
+			regionId: RegionId;
+			/**
+			 * Optional region lot to build on (`RegionLot.id`). When omitted the reducer takes the first free buildable lot
+			 * (`defaultLotForNewDatacenter`). Never send `lotId: undefined`: omit the key.
+			 */
+			lotId?: string;
+	  }
 	| {
 			type: "PlaceRack";
 			dcId: DatacenterId;
@@ -119,14 +131,62 @@ function assertUniquePlacementId(state: GameState, placementId: RackPlacementId)
 	}
 }
 
-function buildDatacenter(state: GameState, specId: DatacenterSpecId, dcId: DatacenterId, regionId: RegionId): GameState {
+/** Error codes carried in `error.data.code` when `BuildDatacenter` cannot find a lot. */
+export type BuildDatacenterLotErrorCode = "lot_not_found" | "lot_not_buildable" | "lot_occupied" | "region_full";
+
+function createBuildLotError(code: BuildDatacenterLotErrorCode, regionId: RegionId, lotId?: string): Error {
+	const detail =
+		code === "region_full"
+			? `no free lot in region ${regionId}`
+			: code === "lot_not_found"
+				? `lot ${lotId} does not exist in region ${regionId}`
+				: code === "lot_not_buildable"
+					? `lot ${lotId} is reserved for infrastructure`
+					: `lot ${lotId} already has a datacenter`;
+	const error = new Error(`Cannot build datacenter: ${detail}`) as Error & { data?: unknown };
+	error.data = lotId === undefined ? { code, regionId } : { code, regionId, lotId };
+	return error;
+}
+
+function resolveBuildLot(state: GameState, region: Region, requestedLotId: string | undefined): RegionLot {
+	if (requestedLotId === undefined) {
+		const lot = regionDefaultLot(region, state.datacenters);
+		if (!lot) {
+			throw createBuildLotError("region_full", region.id);
+		}
+
+		return lot;
+	}
+
+	const lot = region.grid.lots.find((candidate) => candidate.id === requestedLotId);
+	if (!lot) {
+		throw createBuildLotError("lot_not_found", region.id, requestedLotId);
+	}
+	if (lot.kind !== "buildable") {
+		throw createBuildLotError("lot_not_buildable", region.id, requestedLotId);
+	}
+	if (regionOccupiedLotIds(region.id, state.datacenters).has(lot.id)) {
+		throw createBuildLotError("lot_occupied", region.id, requestedLotId);
+	}
+
+	return lot;
+}
+
+function buildDatacenter(
+	state: GameState,
+	specId: DatacenterSpecId,
+	dcId: DatacenterId,
+	regionId: RegionId,
+	requestedLotId?: string,
+): GameState {
 	const indexedState = createEntityIndexView(state);
 	assertUniqueDatacenterId(indexedState.datacenterById, dcId);
 	const spec = getDatacenterSpec(specId);
 	const region = getRegion(indexedState.regionById, regionId);
-	if (!canBuildInRegion(region, spec, state.datacenters)) {
+	if (!regionHasPowerAndStaffFor(region, spec, state.datacenters)) {
 		throw new Error(`Insufficient power or staff in region: ${regionId}`);
 	}
+	const lot = resolveBuildLot(state, region, requestedLotId);
 
 	const sameSpecCount = state.datacenters.filter((datacenter) => datacenter.spec.id === spec.id).length;
 	const namedDatacenter: Datacenter = {
@@ -136,6 +196,7 @@ function buildDatacenter(state: GameState, specId: DatacenterSpecId, dcId: Datac
 		placements: [],
 		builtAtTick: state.tick,
 		regionId,
+		lotId: lot.id,
 		maintenanceStaff: DEFAULT_MAINTENANCE_STAFF,
 		upgrades: createDatacenterUpgradeProgress(spec.id),
 	};
@@ -398,7 +459,8 @@ function assertNever(value: never): never {
 export function reduce(state: GameState, action: Action): GameState {
 	switch (action.type) {
 		case "BuildDatacenter":
-			return buildDatacenter(state, action.specId, action.dcId, action.regionId);
+			// States persisted before region lots existed (e.g. stored verified-run states) get their lots on first use.
+			return buildDatacenter(ensureRegionLots(state), action.specId, action.dcId, action.regionId, action.lotId);
 		case "PlaceRack":
 			return placeRack(state, action.dcId, action.specId, action.row, action.position, action.placementId);
 		case "RemoveRack":

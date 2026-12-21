@@ -35,6 +35,25 @@
   z-index: 1;
 }
 
+/* Shown (by the engine's progress callback) while a zoom-out overshoots the hall's furthest zoom. Never takes input. */
+.exitHint {
+  position: absolute;
+  left: 50%;
+  bottom: 28%;
+  transform: translateX(-50%);
+  max-width: calc(100% - 32px);
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(20, 32, 48, 0.78);
+  color: #fff;
+  font-size: 13px;
+  text-align: center;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  z-index: 1;
+}
+
 .notice {
   position: absolute;
   left: 50%;

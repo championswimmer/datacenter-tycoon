@@ -90,6 +90,7 @@ These are already implemented and should usually be extended rather than replace
 - capex / opex / revenue ledgering
 - rack placement validation via datacenter constraints
 - rack move cost calculation and cross-datacenter relocation (`calculateMoveCost`, `canMoveRack`, `MoveRack` action)
+- region lot grid: deterministic lots/roads/infrastructure per region, `lotId` on datacenters, `BuildDatacenter` `lotId?` (plan 057; `sim/region-grid.ts`, `entities/region-grid.ts`, `query/region-lots.ts`, `state/region-lots.ts`, `balance/region-grid.ts`)
 
 ## Performance Guardrails
 

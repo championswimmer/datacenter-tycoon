@@ -21,6 +21,7 @@ import {
   datacenterRackActivityView,
   datacenterUsage,
   regionIdsForContractAffinity,
+  regionLotViews,
   regionStaffRemaining,
   selectLiveContracts,
   selectDatacenterMaintenanceStaffingViewFromState,
@@ -44,6 +45,7 @@ import {
   type RackPowerSummary,
   type RackTier,
   type Region,
+  type RegionGrid,
   type RegionId,
 } from "@datacenter-tycoon/game-logic";
 import { reuseIfEqual, sameElements, sameMapEntries } from "./equality.js";
@@ -58,6 +60,7 @@ import type {
   RenderOverlays,
   RenderRack,
   RenderRegion,
+  RenderRegionGrid,
   RenderUpgradeTrack,
 } from "./types.js";
 
@@ -122,6 +125,7 @@ interface DatacenterMemo {
   maintenanceStaff: number;
   name: string;
   regionId: RegionId;
+  lotId: string;
   region: Region;
   regionalStaffRemaining: number;
   tick: number;
@@ -330,6 +334,7 @@ function projectDatacenter(context: ProjectionContext, datacenter: Datacenter): 
     previousMemo.maintenanceStaff === datacenter.maintenanceStaff &&
     previousMemo.name === datacenter.name &&
     previousMemo.regionId === datacenter.regionId &&
+    previousMemo.lotId === datacenter.lotId &&
     previousMemo.region === region &&
     previousMemo.regionalStaffRemaining === regionalStaff &&
     previousMemo.tick === state.tick &&
@@ -454,6 +459,7 @@ function projectDatacenter(context: ProjectionContext, datacenter: Datacenter): 
     },
     fabric: { eligible: fabric.eligible, connected: fabric.connected },
     rackIds: stableRacks.map((rack) => rack.id),
+    lotId: datacenter.lotId,
   };
 
   const finalDatacenter = reuseIfEqual(previousDatacenter, next);
@@ -465,6 +471,7 @@ function projectDatacenter(context: ProjectionContext, datacenter: Datacenter): 
     maintenanceStaff: datacenter.maintenanceStaff,
     name: datacenter.name,
     regionId: datacenter.regionId,
+    lotId: datacenter.lotId,
     region,
     regionalStaffRemaining: regionalStaff,
     tick: state.tick,
@@ -511,10 +518,48 @@ function toBuilding(datacenter: RenderDatacenter): RenderBuilding {
 
 // ── Regions ──────────────────────────────────────────────────────────────────
 
+/** What a projected region grid was derived from, so a tick that changes neither reuses it without re-querying. */
+interface RegionGridMemo {
+  source: RegionGrid;
+  /** `lotId` of every datacenter in the region, in state order. */
+  occupancy: string;
+}
+
+const regionGridMemos = new WeakMap<RenderRegionGrid, RegionGridMemo>();
+
+function projectRegionGrid(
+  state: GameState,
+  region: Region,
+  previous: RenderRegionGrid | undefined,
+): RenderRegionGrid {
+  const occupancy = state.datacenters
+    .filter((datacenter) => datacenter.regionId === region.id)
+    .map((datacenter) => `${datacenter.id}=${datacenter.lotId}`)
+    .join(",");
+  const memo = previous ? regionGridMemos.get(previous) : undefined;
+  if (previous && memo && memo.source === region.grid && memo.occupancy === occupancy) return previous;
+
+  const next: RenderRegionGrid = {
+    cols: region.grid.cols,
+    rows: region.grid.rows,
+    lots: regionLotViews(state, region.id).map((view) => ({
+      id: view.id,
+      col: view.col,
+      row: view.row,
+      kind: view.kind,
+      ...(view.occupantDatacenterId !== undefined ? { occupantDatacenterId: view.occupantDatacenterId } : {}),
+    })),
+  };
+  const final = reuseIfEqual(previous, next);
+  regionGridMemos.set(final, { source: region.grid, occupancy });
+  return final;
+}
+
 function projectRegion(
   region: Region,
   datacenterIds: readonly DatacenterId[],
   fabric: RenderRegion["fabric"],
+  grid: RenderRegionGrid,
   previous: RenderRegion | undefined,
 ): RenderRegion {
   const next: RenderRegion = {
@@ -535,6 +580,7 @@ function projectRegion(
     affinityKeys: AFFINITY_KEYS.filter((key) => regionIdsForContractAffinity(key, [region]).length > 0),
     fabric,
     datacenterIds,
+    grid,
   };
   return reuseIfEqual(previous, next);
 }
@@ -627,6 +673,7 @@ export function projectRenderModel(state: GameState, prev?: RenderModel): Render
       region,
       datacenterIdsByRegion.get(region.id) ?? [],
       { active: view.active, memberDcIds: view.memberDcIds, eligibleDcIds: view.eligibleDcIds },
+      projectRegionGrid(state, region, previousRegion?.grid),
       previousRegion,
     );
     return [region.id, projected] as const;

@@ -12,7 +12,7 @@ export function buildPowerNetwork(polylines: readonly Point[][]): Group {
   let poleGeometry: BufferGeometry | null = null;
   for (const path of polylines) {
     if (path.length < 2) continue;
-    const line = buildPowerLine({ path, poleSpacing: 18, sag: 0.9, poleHeight: 7.5 });
+    const line = buildPowerLine({ path, poleSpacing: 30, sag: 1.4, poleHeight: 7.5 });
     line.updateMatrixWorld(true);
     line.traverse((o) => {
       const mesh = o as Mesh;
