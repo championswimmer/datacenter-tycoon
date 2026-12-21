@@ -24,6 +24,8 @@ const persistMocks = vi.hoisted(() => ({
   createLoadedSession: vi.fn<() => StoreSession | null>(),
   getLatestSaveInfo: vi.fn<() => SaveInfo | null>(),
   writeSaveData: vi.fn(),
+  isPersistenceReady: vi.fn<() => boolean>(),
+  initPersistence: vi.fn<() => Promise<void>>(),
 }));
 
 vi.mock("./store/persist.js", () => ({
@@ -31,6 +33,9 @@ vi.mock("./store/persist.js", () => ({
   createLoadedSession: persistMocks.createLoadedSession,
   getLatestSaveInfo: persistMocks.getLatestSaveInfo,
   writeSaveData: persistMocks.writeSaveData,
+  isPersistenceReady: persistMocks.isPersistenceReady,
+  initPersistence: persistMocks.initPersistence,
+  subscribeSaveIndex: () => () => undefined,
 }));
 
 vi.mock("./ui/shell/Shell.js", () => ({
@@ -173,6 +178,9 @@ beforeEach(() => {
   persistMocks.createLoadedSession.mockReset();
   persistMocks.getLatestSaveInfo.mockImplementation(() => persistMocks.latestSave);
   persistMocks.writeSaveData.mockReset();
+  // The save store is open by default; the loading-state tests flip this.
+  persistMocks.isPersistenceReady.mockReset().mockReturnValue(true);
+  persistMocks.initPersistence.mockReset().mockResolvedValue(undefined);
   persistMocks.createFreshSession.mockImplementation(() => makeSession("fresh"));
   persistMocks.createLoadedSession.mockImplementation(() => makeSession("loaded"));
 });
@@ -212,13 +220,15 @@ describe("App start flow", () => {
     expect(screen.getByDisplayValue("Acme Cloud")).toBeTruthy();
   });
 
-  it("enters the existing save when Load Game is clicked without re-reading latest save info", () => {
+  it("enters the existing save when Load Game is clicked without re-reading latest save info", async () => {
     persistMocks.latestSave = savedGameInfo;
 
     render(<App />);
     const initialReadCount = persistMocks.getLatestSaveInfo.mock.calls.length;
 
-    fireEvent.click(screen.getByRole("button", { name: "Load Game" }));
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Load Game" }));
+    });
 
     expect(persistMocks.createLoadedSession).toHaveBeenCalledTimes(1);
     expect(persistMocks.createLoadedSession).toHaveBeenCalledWith(savedGameInfo.gameId, {
@@ -226,6 +236,40 @@ describe("App start flow", () => {
     });
     expect(persistMocks.getLatestSaveInfo.mock.calls.length).toBe(initialReadCount);
     expect(screen.getByTestId("shell").getAttribute("data-auto-open")).toBe("false");
+  });
+
+  it("shows a loading state until the save store has opened, then the latest save (#50)", async () => {
+    let finishInit!: () => void;
+    persistMocks.isPersistenceReady.mockReturnValue(false);
+    persistMocks.initPersistence.mockReturnValue(new Promise<void>((resolve) => {
+      finishInit = resolve;
+    }));
+    persistMocks.latestSave = null;
+
+    render(<App />);
+
+    // Neither "Play" nor "Load Game" is offered until we know whether a save exists.
+    expect(screen.getByTestId("saves-loading").getAttribute("aria-busy")).toBe("true");
+    expect(screen.queryByRole("button", { name: "Play" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Load Game" })).toBeNull();
+
+    persistMocks.latestSave = savedGameInfo;
+    await act(async () => {
+      finishInit();
+    });
+
+    expect(screen.queryByTestId("saves-loading")).toBeNull();
+    expect(screen.getByRole("button", { name: "Load Game" })).toBeTruthy();
+    expect(screen.getByDisplayValue("Acme Cloud")).toBeTruthy();
+  });
+
+  it("offers Play once loading finds no save", async () => {
+    persistMocks.isPersistenceReady.mockReturnValue(false);
+    persistMocks.initPersistence.mockResolvedValue(undefined);
+
+    render(<App />);
+    expect(await screen.findByRole("button", { name: "Play" })).toBeTruthy();
+    expect(screen.queryByTestId("saves-loading")).toBeNull();
   });
 
   it("registers a first-time player before starting a fresh run", async () => {
@@ -622,7 +666,9 @@ describe("App start flow", () => {
     );
 
     render(<App />);
-    fireEvent.click(screen.getByRole("button", { name: "Load Game" }));
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Load Game" }));
+    });
 
     await waitFor(() => {
       expect(fetchMock).toHaveBeenCalledWith(
@@ -655,7 +701,9 @@ describe("App start flow", () => {
     fetchMock.mockImplementation(async () => checkpointResponse());
 
     render(<App />);
-    fireEvent.click(screen.getByRole("button", { name: "Load Game" }));
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Load Game" }));
+    });
 
     // The genesis checkpoint goes out as soon as the run has a pending action.
     await flushPromises();
@@ -697,7 +745,9 @@ describe("App start flow", () => {
     }));
 
     render(<App />);
-    fireEvent.click(screen.getByRole("button", { name: "Load Game" }));
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Load Game" }));
+    });
     await flushPromises();
 
     act(() => {
@@ -751,7 +801,9 @@ describe("App start flow", () => {
     fetchMock.mockImplementation(async () => checkpointResponse());
 
     render(<App />);
-    fireEvent.click(screen.getByRole("button", { name: "Load Game" }));
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Load Game" }));
+    });
 
     // At 1× a month takes 10s, so 5 months is 50s away — only the wall clock
     // can push a checkpoint out inside this window.
@@ -807,7 +859,9 @@ describe("App start flow", () => {
     );
 
     render(<App />);
-    fireEvent.click(screen.getByRole("button", { name: "Load Game" }));
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Load Game" }));
+    });
 
     await waitFor(() => {
       expect(fetchMock).toHaveBeenCalledWith(

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { Difficulty } from "@datacenter-tycoon/game-logic";
 import {
   DEFAULT_START_SCREEN_LEADERBOARD_LIMIT,
@@ -31,9 +31,13 @@ import {
   createFreshSession,
   createLoadedSession,
   getLatestSaveInfo,
+  initPersistence,
+  isPersistenceReady,
+  subscribeSaveIndex,
   type StoreSession,
   writeSaveData,
 } from "../store/persist.js";
+import { getStorageNotice, subscribeStorageStatus } from "../store/storageStatus.js";
 import {
   getStoredPlayerIdentity,
   writeStoredPlayerIdentity,
@@ -53,29 +57,6 @@ const CHECKPOINT_SUBMIT_EVERY_TICKS = 5;
 /** …and at least this often in wall-clock time, so paused/slow runs still sync. */
 const CHECKPOINT_SUBMIT_INTERVAL_MS = 15_000;
 
-function createAppSession(
-  choice: StartChoice,
-  difficulty: Difficulty,
-  latestSaveGameId: string | null,
-  options: { playerName?: string; onlineEligible?: boolean } = {},
-): StoreSession {
-  if (choice === "load") {
-    return createLoadedSession(latestSaveGameId ?? undefined, {
-      onlineEligible: options.onlineEligible,
-    }) ?? createFreshSession({
-      difficulty,
-      playerName: options.playerName,
-      onlineEligible: options.onlineEligible,
-    });
-  }
-
-  return createFreshSession({
-    difficulty,
-    playerName: options.playerName,
-    onlineEligible: options.onlineEligible,
-  });
-}
-
 type LeaderboardCacheKey = `${LeaderboardQueryMetric}:${LeaderboardVisibility}`;
 type LeaderboardResultCache = Partial<Record<LeaderboardCacheKey, LeaderboardListResult>>;
 type LeaderboardErrorCache = Partial<Record<LeaderboardCacheKey, string>>;
@@ -83,6 +64,8 @@ type LeaderboardLoadingCache = Partial<Record<LeaderboardCacheKey, boolean>>;
 
 export interface AppSessionController {
   session: StoreSession | null;
+  /** True until the save store has been opened (IndexedDB, #50): the start screen shows a brief loading state. */
+  isLoadingSaves: boolean;
   hasSavedGame: boolean;
   latestSave: SaveInfo | null;
   playerIdentity: StoredPlayerIdentity | null;
@@ -100,7 +83,7 @@ export interface AppSessionController {
   selectDifficulty: (difficulty: Difficulty) => void;
   setUsernameDraft: (username: string) => void;
   startNewGame: () => Promise<void>;
-  loadLatestGame: () => void;
+  loadLatestGame: () => void | Promise<void>;
   openLeaderboard: () => void;
   closeLeaderboard: () => void;
   selectLeaderboardMetric: (metric: LeaderboardQueryMetric) => void;
@@ -110,13 +93,17 @@ export interface AppSessionController {
 
 export function useAppSession(): AppSessionController {
   const [session, setSession] = useState<StoreSession | null>(null);
+  // Saves live in IndexedDB, so they are read asynchronously: `isLoadingSaves` covers the first open (and migration).
+  const [isLoadingSaves, setIsLoadingSaves] = useState(() => !isPersistenceReady());
   const [latestSave, setLatestSave] = useState<SaveInfo | null>(() => getLatestSaveInfo());
+  const storageNotice = useSyncExternalStore(subscribeStorageStatus, getStorageNotice, getStorageNotice);
   const [playerIdentity, setPlayerIdentity] = useState<StoredPlayerIdentity | null>(
     () => getStoredPlayerIdentity(),
   );
   const [usernameDraft, setUsernameDraft] = useState<string>(
     () => getStoredPlayerIdentity()?.username ?? getLatestSaveInfo()?.playerName ?? "",
   );
+  const loadInFlightRef = useRef(false);
   const [selectedDifficulty, setSelectedDifficulty] = useState<Difficulty>("hard");
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [startError, setStartError] = useState<string | null>(null);
@@ -138,37 +125,75 @@ export function useAppSession(): AppSessionController {
   }, [session]);
 
   useEffect(() => {
+    let cancelled = false;
+    // Already open (a remount, or the index was read before): the initial state is current, nothing to wait for.
+    if (isLoadingSaves) {
+      void initPersistence().then(() => {
+        if (cancelled) return;
+        const latest = getLatestSaveInfo();
+        setLatestSave(latest);
+        // Pre-fill the name from the newest save only when nothing else (identity, typing) has set one.
+        setUsernameDraft((draft) => draft || latest?.playerName || "");
+        setIsLoadingSaves(false);
+      });
+    }
+    // Another tab saved or cleared: keep the start screen's "latest save" honest.
+    const unsubscribe = subscribeSaveIndex(() => {
+      // While a game runs every autosave touches the index; only the start screen shows it.
+      if (!cancelled && !sessionRef.current) setLatestSave(getLatestSaveInfo());
+    });
+    return () => {
+      cancelled = true;
+      unsubscribe();
+    };
+    // Runs once on mount: `isLoadingSaves` is read only for its initial value.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
     return () => {
       sessionRef.current?.stopAutosave();
     };
   }, []);
 
-  const replaceSession = useCallback((choice: StartChoice, playerName?: string, onlineEligible = Boolean(playerIdentity)) => {
-    const nextSession = createAppSession(
-      choice,
-      selectedDifficulty,
-      latestSave?.gameId ?? null,
-      {
-        playerName,
-        onlineEligible,
-      },
-    );
+  const adoptSession = useCallback((nextSession: StoreSession) => {
     sessionRef.current?.stopAutosave();
     sessionRef.current = nextSession;
     setSession(nextSession);
-    setLatestSave((currentLatestSave) => currentLatestSave);
-  }, [
-    latestSave?.gameId,
-    playerIdentity,
-    selectedDifficulty,
-  ]);
+  }, []);
+
+  const replaceSession = useCallback((playerName?: string, onlineEligible = Boolean(playerIdentity)) => {
+    adoptSession(createFreshSession({
+      difficulty: selectedDifficulty,
+      playerName,
+      onlineEligible,
+    }));
+  }, [adoptSession, playerIdentity, selectedDifficulty]);
+
+  const loadLatestGame = useCallback(async () => {
+    if (loadInFlightRef.current) return;
+    loadInFlightRef.current = true;
+    const playerName = playerIdentity?.username ?? usernameDraft.trim();
+    const onlineEligible = Boolean(playerIdentity);
+
+    try {
+      const loaded = await createLoadedSession(latestSave?.gameId ?? undefined, { onlineEligible });
+      adoptSession(loaded ?? createFreshSession({
+        difficulty: selectedDifficulty,
+        playerName,
+        onlineEligible,
+      }));
+    } finally {
+      loadInFlightRef.current = false;
+    }
+  }, [adoptSession, latestSave?.gameId, playerIdentity, selectedDifficulty, usernameDraft]);
 
   const startNewGame = useCallback(async () => {
     setStartError(null);
 
     if (playerIdentity) {
       setStatusMessage(null);
-      replaceSession("new", playerIdentity.username, true);
+      replaceSession(playerIdentity.username, true);
       return;
     }
 
@@ -187,17 +212,17 @@ export function useAppSession(): AppSessionController {
       setPlayerIdentity(identity);
       setUsernameDraft(identity.username);
       setStatusMessage(null);
-      replaceSession("new", identity.username, true);
+      replaceSession(identity.username, true);
     } catch (error) {
       if (error instanceof PlayerRegistrationError && error.code === "ONLINE_LEADERBOARD_DISABLED") {
         setStatusMessage(DISABLED_LEADERBOARD_NOTICE);
-        replaceSession("new", requestedUsername, false);
+        replaceSession(requestedUsername, false);
         return;
       }
 
       if (isRegistrationUnavailableError(error)) {
         setStatusMessage(OFFLINE_LEADERBOARD_NOTICE);
-        replaceSession("new", requestedUsername, false);
+        replaceSession(requestedUsername, false);
         return;
       }
 
@@ -207,7 +232,7 @@ export function useAppSession(): AppSessionController {
       }
 
       setStatusMessage(OFFLINE_LEADERBOARD_NOTICE);
-      replaceSession("new", requestedUsername, false);
+      replaceSession(requestedUsername, false);
     } finally {
       setIsStarting(false);
     }
@@ -417,11 +442,13 @@ export function useAppSession(): AppSessionController {
 
   return {
     session,
+    isLoadingSaves,
     hasSavedGame: latestSave !== null,
     latestSave,
     playerIdentity,
     usernameDraft,
-    statusMessage,
+    // A storage problem (can't save, quota, another tab) outranks the leaderboard notices: it is about losing progress.
+    statusMessage: storageNotice ?? statusMessage,
     startError,
     isStarting,
     selectedDifficulty,
@@ -434,7 +461,7 @@ export function useAppSession(): AppSessionController {
     selectDifficulty: setSelectedDifficulty,
     setUsernameDraft,
     startNewGame,
-    loadLatestGame: () => replaceSession("load", playerIdentity?.username ?? usernameDraft.trim()),
+    loadLatestGame,
     openLeaderboard: () => {
       setIsLeaderboardOpen(true);
       void loadLeaderboard(activeLeaderboardMetric, activeLeaderboardVisibility);

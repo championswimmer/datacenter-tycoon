@@ -20,6 +20,7 @@ const ThemePlayground = lazy(
 export default function App() {
   const {
     session,
+    isLoadingSaves,
     hasSavedGame,
     latestSave,
     playerIdentity,
@@ -66,6 +67,7 @@ export default function App() {
   if (!session) {
     return (
       <StartScreen
+        isLoadingSaves={isLoadingSaves}
         hasSavedGame={hasSavedGame}
         latestSave={latestSave}
         playerIdentity={playerIdentity}

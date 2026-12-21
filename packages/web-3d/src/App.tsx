@@ -27,6 +27,7 @@ export default function App() {
     return (
       <div className={styles.startScroll} data-testid="start-scroll">
         <StartScreen
+          isLoadingSaves={app.isLoadingSaves}
           hasSavedGame={app.hasSavedGame}
           latestSave={app.latestSave}
           playerIdentity={app.playerIdentity}

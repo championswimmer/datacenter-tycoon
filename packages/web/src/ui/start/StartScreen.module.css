@@ -187,6 +187,28 @@
   gap: var(--space-3);
 }
 
+/* Saves are read from IndexedDB: hold the action row's height and stay invisible for a beat so a fast open never flashes. */
+.actionsLoading {
+  display: flex;
+  align-items: center;
+  min-height: var(--touch-target-comfortable);
+  opacity: 0;
+  animation: savesLoadingIn 0.2s ease 0.25s forwards;
+}
+
+.loadingLabel {
+  font-size: var(--text-base);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  opacity: 0.75;
+}
+
+@keyframes savesLoadingIn {
+  to {
+    opacity: 1;
+  }
+}
+
 .playAction,
 .primaryAction,
 .secondaryAction {
