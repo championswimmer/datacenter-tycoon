@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { goToRoute, installSave, openSavedGame } from "../support/browser";
-import { SHOWCASE_HALL_ID, buildShowcase } from "../support/showcase";
+import { SHOWCASE_HALL_ID, SHOWCASE_LIQUID_HALL_ID, buildShowcase } from "../support/showcase";
 
 /**
  * One screenshot per scene and per hall overlay, from the same fixed game (seed 4242, paused clock), the default camera
@@ -23,6 +23,7 @@ const SCENES: SceneShot[] = [
   { name: "world", scene: "world", hash: "#/world" },
   { name: "district", scene: "district", hash: `#/region/${regionId}` },
   { name: "hall", scene: "hall", hash: `#/dc/${SHOWCASE_HALL_ID}` },
+  { name: "hall-liquid", scene: "hall", hash: `#/dc/${SHOWCASE_LIQUID_HALL_ID}` },
   ...(["power", "thermal", "network", "health"] as const).map((overlay) => ({
     name: `hall-overlay-${overlay}`,
     scene: "hall" as const,
