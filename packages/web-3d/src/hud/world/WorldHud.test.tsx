@@ -115,6 +115,19 @@ describe("contract region hints (#128)", () => {
     expect(screen.getByTestId("contract-hint-banner").textContent).toContain("Any region");
   });
 
+  it("shows the full contract name and tags each scope badge with its scope (the colour-coded pill)", () => {
+    const { store } = renderHud();
+    const views = selectMarketContractViews(store.getState());
+    fireEvent.click(screen.getByRole("button", { name: /Contract hints/ }));
+    const list = screen.getByRole("list", { name: "Contracts" });
+    for (const v of views) {
+      const button = within(list).getByRole("button", { name: new RegExp(v.contract.name) });
+      expect(button.getAttribute("title")).toBe(v.contract.name);
+      const badge = within(button).getByText(v.affinity.badgeLabel);
+      expect(badge.getAttribute("data-scope")).toBe(v.affinity.key ?? "any");
+    }
+  });
+
   it("can be driven by any panel through setHighlightedContract", async () => {
     const { store } = renderHud();
     const restricted = selectMarketContractViews(store.getState()).find((v) => v.affinity.restricted)!;

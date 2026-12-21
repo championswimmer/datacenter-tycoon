@@ -16,35 +16,80 @@
   flex-direction: column;
   align-items: flex-end;
   gap: 6px;
-  max-width: min(360px, calc(100vw - 24px));
+  width: min(400px, calc(100vw - 16px));
+  max-width: min(400px, calc(100vw - 16px));
 }
 
+/* HUD chips (contract hints toggle, map overlay switcher): selected / expanded is a solid blue fill with white text, not just a
+   border tint, so the pressed state reads at a glance over the ocean and the land. */
 .chip {
   min-height: var(--touch-target-min, 44px);
   padding: 0 var(--space-3, 12px);
-  border: var(--border-panel, 1px solid rgba(255, 255, 255, 0.2));
+  border: 2px solid var(--hud-edge, rgba(255, 255, 255, 0.4));
   border-radius: var(--radius-md, 8px);
   background: var(--bg-1, #101820);
   color: var(--fg-0, #fff);
   font: inherit;
   font-size: var(--text-sm, 13px);
+  font-weight: 600;
+  box-shadow: var(--shadow-panel, 0 2px 8px rgba(0, 0, 0, 0.4));
   cursor: pointer;
+}
+
+/* Hover fills only on devices that really hover: a tap on a phone must not leave a stuck "hover" tint behind. */
+@media (hover: hover) {
+  .chip:hover {
+    background: var(--hud-hover-bg, var(--bg-3, #1b2733));
+    border-color: var(--neon-cyan, #35e0ff);
+  }
+
+  .chip[aria-pressed="true"]:hover,
+  .chip[aria-expanded="true"]:hover {
+    background: var(--hud-selected-hover-bg, #084f8f);
+  }
+
+  .hintItem:hover {
+    background: var(--hud-hover-bg, rgba(255, 255, 255, 0.12));
+    border-color: var(--neon-cyan, #35e0ff);
+  }
+
+  .hintItem[aria-pressed="true"]:hover {
+    background: var(--hud-selected-hover-bg, #084f8f);
+  }
 }
 
 .chip[aria-pressed="true"],
 .chip[aria-expanded="true"] {
-  border-color: var(--neon-cyan, #35e0ff);
+  border-color: var(--hud-selected-bg, var(--neon-cyan, #35e0ff));
+  background: var(--hud-selected-bg, #0a64b4);
+  color: var(--hud-selected-fg, #fff);
 }
 
+.chip:focus-visible {
+  outline: 3px solid var(--neon-cyan, #35e0ff);
+  outline-offset: 3px;
+  box-shadow: 0 0 0 3px #fff, var(--shadow-panel, none);
+}
+
+/* The list is a solid panel with a dark edge and a lift shadow, so it reads over both the dark ocean and the light land. */
 .hintList {
+  width: 100%;
+  box-sizing: border-box;
   margin: 0;
-  padding: 4px;
+  padding: 6px;
   list-style: none;
-  max-height: 40vh;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: min(60vh, 440px);
   overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  -webkit-overflow-scrolling: touch;
   border-radius: var(--radius-md, 8px);
   background: var(--bg-1, #101820);
-  border: var(--border-panel, 1px solid rgba(255, 255, 255, 0.2));
+  border: 2px solid var(--hud-edge, rgba(255, 255, 255, 0.4));
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.85), var(--shadow-float, 0 8px 24px rgba(0, 0, 0, 0.5));
 }
 
 .hintEmpty {
@@ -53,51 +98,119 @@
   font-size: var(--text-sm, 13px);
 }
 
+/* One contract: the full name wraps (never truncated), the scope badge sits on its own line below it. */
 .hintItem {
   display: flex;
   width: 100%;
+  box-sizing: border-box;
   min-height: var(--touch-target-min, 44px);
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 4px 8px;
-  border: 0;
-  border-radius: 6px;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 4px;
+  padding: 8px 10px 8px 12px;
+  border: 2px solid transparent;
+  border-radius: 8px;
   background: transparent;
   color: var(--fg-0, #fff);
   font: inherit;
   font-size: var(--text-sm, 13px);
+  font-weight: 600;
+  line-height: 1.3;
   text-align: left;
   cursor: pointer;
 }
 
+.hintItem:focus-visible {
+  outline: 3px solid var(--neon-cyan, #35e0ff);
+  outline-offset: -3px; /* inside: the scrolling list would clip an outer ring */
+}
+
+/* Pressed: solid blue fill, white text and a check mark (not colour alone). */
 .hintItem[aria-pressed="true"] {
-  background: rgba(54, 201, 111, 0.25);
+  background: var(--hud-selected-bg, #0a64b4);
+  border-color: var(--hud-selected-bg, #0a64b4);
+  color: var(--hud-selected-fg, #fff);
+}
+
+.hintItem[aria-pressed="true"]:focus-visible {
+  outline-color: #fff;
+  box-shadow: inset 0 0 0 3px var(--hud-selected-hover-bg, #084f8f);
+}
+
+.hintItem[aria-pressed="true"] .hintName::before {
+  content: "✓ " / "";
+  font-weight: 800;
 }
 
 .hintName {
-  overflow: hidden;
-  text-overflow: ellipsis;
+  min-width: 0;
+  overflow-wrap: anywhere; /* wrap, never clip */
+}
+
+.hintBadges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+/* Solid pills: dark text on a tinted fill, colour-coded per scope. Own fill + 1px dark edge, so they read on any row state. */
+.hintBadge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  background: var(--hint-scope-any-bg, #e1e8f0);
+  color: var(--hint-scope-any-fg, #14304f);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  line-height: 1.3;
   white-space: nowrap;
 }
 
-.hintBadge {
-  flex-shrink: 0;
-  color: #ffd75e;
-  font-size: 11px;
+.hintBadge[data-scope="usa"] {
+  background: var(--hint-scope-usa-bg, #cfe4ff);
+  color: var(--hint-scope-usa-fg, #0a3d7a);
 }
 
+.hintBadge[data-scope="eu"] {
+  background: var(--hint-scope-eu-bg, #cdeec0);
+  color: var(--hint-scope-eu-fg, #14501f);
+}
+
+.hintBadge[data-scope="asia"] {
+  background: var(--hint-scope-asia-bg, #ffd9b8);
+  color: var(--hint-scope-asia-fg, #7a2f00);
+}
+
+.hintBadge[data-scope="active"] {
+  background: var(--hint-active-bg, #14304f);
+  color: var(--hint-active-fg, #fff);
+  border-color: transparent;
+}
+
+/* Region read-out under the list: a solid cream card with a green accent, same edge and lift as the list. */
 .hintBanner {
+  width: 100%;
+  box-sizing: border-box;
   margin: 0;
   display: flex;
   flex-direction: column;
   gap: 2px;
   padding: 8px 12px;
   border-radius: var(--radius-md, 8px);
-  border: 1px solid #36c96f;
-  background: rgba(8, 32, 15, 0.9);
-  color: #fff;
+  border: 2px solid var(--hud-edge, #36c96f);
+  border-left: 8px solid var(--neon-lime, #36c96f);
+  background: var(--bg-1, #08200f);
+  color: var(--fg-0, #fff);
   font-size: var(--text-sm, 13px);
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.85), var(--shadow-panel, 0 4px 12px rgba(0, 0, 0, 0.4));
+}
+
+.hintBanner span {
+  color: var(--fg-1, #cde);
 }
 
 .overlayPanel {
@@ -129,10 +242,11 @@
   min-width: 240px;
   padding: 8px 12px;
   border-radius: var(--radius-md, 8px);
-  border: var(--border-panel, 1px solid rgba(255, 255, 255, 0.2));
+  border: 2px solid var(--hud-edge, rgba(255, 255, 255, 0.4));
   background: var(--bg-1, #101820);
   color: var(--fg-0, #fff);
   font-size: var(--text-sm, 13px);
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.85), var(--shadow-panel, 0 4px 12px rgba(0, 0, 0, 0.4));
 }
 
 .legendTitle {
@@ -160,7 +274,7 @@
 .legendHint,
 .legendNote {
   color: var(--fg-1, #aab);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .regionPanel {
@@ -232,6 +346,12 @@
 
   .hintsPanel {
     top: calc(var(--hud-top, 56px) + 112px);
+  }
+
+  /* Leave room for the banner and the bottom cluster: the list scrolls inside this height. */
+  .hintList {
+    max-height: calc(100dvh - var(--hud-top, 56px) - 112px - 44px - 150px);
+    min-height: 132px;
   }
 
   .regionPanel {

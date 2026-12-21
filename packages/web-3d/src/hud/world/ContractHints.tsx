@@ -52,10 +52,20 @@ export function ContractHints() {
                 type="button"
                 className={styles.hintItem}
                 aria-pressed={item.id === highlightedId}
+                title={item.name}
                 onClick={() => setHighlightedContract(item.id === highlightedId ? null : item.id)}
               >
                 <span className={styles.hintName}>{item.name}</span>
-                <span className={styles.hintBadge}>{item.source === "active" ? "ACTIVE · " : ""}{item.view.affinity.badgeLabel}</span>
+                <span className={styles.hintBadges}>
+                  {item.source === "active" && (
+                    <span className={styles.hintBadge} data-scope="active">
+                      ACTIVE
+                    </span>
+                  )}
+                  <span className={styles.hintBadge} data-scope={item.view.affinity.key ?? "any"}>
+                    {item.view.affinity.badgeLabel}
+                  </span>
+                </span>
               </button>
             </li>
           ))}

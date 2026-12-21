@@ -193,4 +193,23 @@ body.web3d-theme {
   --alert-right: 0;
   --alert-margin-inline: auto;
   --alert-margin-block: var(--space-2, 8px);
+
+  /* World HUD (contract hints, overlay chips, legend): selected / hover fills and the region-scope badge pills. Every pair is
+     audited at ≥ 4.5:1 by `theme/sunny.test.ts`. Badges are solid tinted pills (dark text on a light tint), so they read the
+     same on cream panels, hover fills and the selected (blue) row. */
+  --hud-hover-bg: #d3e8fb;
+  --hud-selected-bg: #0a64b4;
+  --hud-selected-hover-bg: #084f8f;
+  --hud-selected-fg: #ffffff;
+  --hud-edge: #34506f; /* panel edge: reads on the dark ocean (glow of the shadow) and on light land */
+  --hint-scope-usa-bg: #cfe4ff;
+  --hint-scope-usa-fg: #0a3d7a;
+  --hint-scope-eu-bg: #cdeec0;
+  --hint-scope-eu-fg: #14501f;
+  --hint-scope-asia-bg: #ffd9b8;
+  --hint-scope-asia-fg: #7a2f00;
+  --hint-scope-any-bg: #e1e8f0;
+  --hint-scope-any-fg: #14304f;
+  --hint-active-bg: #14304f;
+  --hint-active-fg: #ffffff;
 }
