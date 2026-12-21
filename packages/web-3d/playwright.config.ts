@@ -5,7 +5,8 @@ import { SOFTWARE_GL_ARGS } from "./e2e/support/browser";
  * Visual regression (#158). Baselines live in `e2e/visual/__screenshots__` and are generated in the official Playwright
  * Docker image of the same version as `@playwright/test` (see `e2e/README.md`), so fonts and software-GL output match CI.
  */
-const PORT = 4174;
+/** Overridable (`WEB3D_PREVIEW_PORT`) so a local run does not collide with a preview already running on 4174. */
+const PORT = Number(process.env.WEB3D_PREVIEW_PORT ?? 4174);
 
 export default defineConfig({
   testDir: "./e2e",

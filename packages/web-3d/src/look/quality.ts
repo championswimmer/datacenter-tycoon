@@ -109,6 +109,8 @@ export function stepTier(tier: QualityTier, direction: 1 | -1): QualityTier {
 export interface DeviceHints {
   /** `(pointer: coarse)` — phones and tablets. */
   coarsePointer: boolean;
+  /** `(max-width: 767px)`: the phone layout (the HUD's own breakpoint). Omitted = not known / no. */
+  narrowViewport?: boolean;
   /** `navigator.deviceMemory` in GB when the browser reports it. */
   deviceMemoryGb?: number;
   hardwareConcurrency?: number;
@@ -132,7 +134,8 @@ export function readDeviceHints(
   nav: Pick<Navigator, "hardwareConcurrency"> & { deviceMemory?: number } | undefined = globalThis.navigator,
 ): DeviceHints {
   const coarsePointer = !!win && typeof win.matchMedia === "function" && win.matchMedia("(pointer: coarse)").matches;
-  return { coarsePointer, deviceMemoryGb: nav?.deviceMemory, hardwareConcurrency: nav?.hardwareConcurrency };
+  const narrowViewport = !!win && typeof win.matchMedia === "function" && win.matchMedia("(max-width: 767px)").matches;
+  return { coarsePointer, narrowViewport, deviceMemoryGb: nav?.deviceMemory, hardwareConcurrency: nav?.hardwareConcurrency };
 }
 
 /** Effective settings after accessibility overrides: `prefers-reduced-motion` removes the tilt-shift blur (#160). */

@@ -3,6 +3,7 @@ import {
   LOOK_SETTINGS_KEY,
   LookSettingsStore,
   defaultLookSettings,
+  defaultRegionBars,
   effectiveTier,
   parseLookSettings,
   qualityOverrideFromSearch,
@@ -10,6 +11,7 @@ import {
 
 const desktop = { coarsePointer: false } as const;
 const phone = { coarsePointer: true } as const;
+const narrowPhone = { coarsePointer: true, narrowViewport: true } as const;
 
 function memoryStorage(initial: Record<string, string> = {}) {
   const data = new Map(Object.entries(initial));
@@ -22,8 +24,8 @@ function memoryStorage(initial: Record<string, string> = {}) {
 
 describe("look settings defaults and parsing", () => {
   it("defaults to auto quality, day/night on, and phones start on low", () => {
-    expect(defaultLookSettings(desktop)).toEqual({ quality: "auto", autoTier: "high", dayNight: true });
-    expect(defaultLookSettings(phone)).toEqual({ quality: "auto", autoTier: "low", dayNight: true });
+    expect(defaultLookSettings(desktop)).toEqual({ quality: "auto", autoTier: "high", dayNight: true, regionBars: true });
+    expect(defaultLookSettings(phone)).toEqual({ quality: "auto", autoTier: "low", dayNight: true, regionBars: true });
   });
 
   it("falls back to defaults for missing, malformed or unknown values", () => {
@@ -40,9 +42,32 @@ describe("look settings defaults and parsing", () => {
     expect(parsed.dayNight).toBe(false);
   });
 
+  it("region bars default: on for desktops and tablets, off on a phone-sized touch screen", () => {
+    expect(defaultRegionBars(desktop)).toBe(true);
+    expect(defaultRegionBars(phone)).toBe(true); // a tablet: coarse pointer, wide screen
+    expect(defaultRegionBars({ coarsePointer: false, narrowViewport: true })).toBe(true); // a narrow desktop window
+    expect(defaultRegionBars(narrowPhone)).toBe(false);
+  });
+
+  it("keeps the region metric bars switch (#180): stored value wins, junk falls back, the store persists and notifies", () => {
+    expect(parseLookSettings(JSON.stringify({ regionBars: false }), desktop).regionBars).toBe(false);
+    expect(parseLookSettings(JSON.stringify({ regionBars: "no" }), narrowPhone).regionBars).toBe(false);
+    expect(parseLookSettings(JSON.stringify({ regionBars: true }), narrowPhone).regionBars).toBe(true);
+    const data = new Map<string, string>();
+    const storage = { getItem: (k: string) => data.get(k) ?? null, setItem: (k: string, v: string) => void data.set(k, v) };
+    const store = new LookSettingsStore(storage, phone);
+    expect(store.get().regionBars).toBe(true);
+    const seen: boolean[] = [];
+    store.subscribe((value) => seen.push(value.regionBars));
+    store.set({ regionBars: false });
+    expect(seen).toEqual([false]);
+    expect(JSON.parse(data.get(LOOK_SETTINGS_KEY) as string)).toMatchObject({ regionBars: false });
+    expect(new LookSettingsStore(storage, phone).get().regionBars).toBe(false);
+  });
+
   it("resolves the effective tier from the preference", () => {
-    expect(effectiveTier({ quality: "auto", autoTier: "medium", dayNight: true })).toBe("medium");
-    expect(effectiveTier({ quality: "low", autoTier: "medium", dayNight: true })).toBe("low");
+    expect(effectiveTier({ quality: "auto", autoTier: "medium", dayNight: true, regionBars: true })).toBe("medium");
+    expect(effectiveTier({ quality: "low", autoTier: "medium", dayNight: true, regionBars: true })).toBe("low");
   });
 
   it("reads ?quality= overrides", () => {
