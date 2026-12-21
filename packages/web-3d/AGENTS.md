@@ -162,7 +162,9 @@ packages/web-3d/src/
   **Double-click / double-tap:** `CameraInput` stamps every select with `clickCount` (`engine/doubleSelect.ts`: ≤300 ms touch / ≤400 ms mouse, small slop, same pointer type, no camera gesture in between; the first select is never delayed). `InteractionController` only passes `clickCount: 2` to `routePick` when both selects hit the *same pick key*. Only the world acts on it today (a double on a region = `navigate` to its district, same as the panel's "Enter" button and Enter in the Selection list); district/hall treat it as a plain click. World labels are `pointer-events: none`, so the controller's `pickOverlay` (`labels/labelHit.ts`, reads `data-label-id` set by `LabelLayer`) resolves a label under the pointer to its region. The region panel starts click-through for ~340 ms (`regionPanelArm`) so the second tap of a double-tap on a spot the new bottom sheet covers still reaches the map.
 - **Labels**: `LabelSpec.avoidOverlap` + `compactText` opt a label into `resolveLabelOverlaps` (labels/labelCollisions.ts, pure):
   higher priority wins; a colliding label tries its compact text in place, one step up, below, two up/down, else hides. The
-  world region labels use it (e.g. phone: `DUB`, `FRA`, `DXB` lose their city name when the map is that dense).
+  world region labels use it (e.g. phone: `DUB`, `FRA`, `DXB` lose their city name when the map is that dense). A label with `bars` (#179) goes
+  full text + bars → compact text + bars → compact text without bars → hidden: the collision box includes the bar block, and the bars are
+  dropped before a label is hidden. The bar rows are built once per pooled element and updated in place (`domWrites` stays flat when nothing changed).
 - **Routes**: `#/world`, `#/region/<regionId>`, `#/dc/<datacenterId>` (the 2D `#/dc/<id>/<tab>` form is accepted). Unknown
   regions/datacenters fall back to the world. Transitions are 700 ms (dolly + fade, swap at the midpoint, next scene preloaded
   meanwhile, holds if preload is slow, capped at 3 s).
@@ -184,6 +186,16 @@ performance scene and renders every frame while orbiting (worst case, implies `s
 - **State shared with the HUD**: `worldUiStore` (selected region, data overlay, viewed contract → highlighted regions). The scene subscribes in `mount`; the HUD
   (`src/hud/world`) writes to it. Clicks arrive through `pick()` → `routePick` → `selectRegion`.
 - **Gameplay numbers** (overlay values, affinity sets) come from RenderModel regions and the store selectors, never recomputed here.
+- **Region metric bars** (plan 056, #177): under every region name the pooled label draws five horizontal bars (power cost, wages, tax,
+  power left, staff left; the `OVERLAY_MODES`). Longer = a higher value (min–max across the regions on the map, 12 % minimum, 50 % when all are
+  equal); colour = goodness (green → amber → red from `badness`, flipped for the "remaining" metrics). `scenes/world/regionMetricBars.ts` (pure)
+  builds the rows from `computeOverlayScale`, so they always agree with the overlays; `worldRegionLabelSpecs(model, anchor, ui, { showBars })` puts
+  them on `LabelSpec.bars` and emphasises the active overlay's row. Never recompute a metric for the bars: add a mode to `OVERLAY_MODES` and a tag
+  to `METRIC_GLYPHS` and they follow. The switch is `LookSettings.regionBars` (the "Bars" chip in `OverlaySwitcher`, with a legend strip);
+  **default on, off on a phone** (`defaultRegionBars`: coarse pointer and ≤ 767 px): at 390 px the labels cannot sit apart and five of eight would lose
+  their city name. Keep `BARS_BLOCK_WIDTH` / `barsBlockHeight` in `labelLayer.ts` in step with the `[data-part="bars"]` CSS (`Labels.module.css`).
+  Labels stay `pointer-events: none`; a tap on a region label selects its region through `LabelLayer.hitTest` → `labels/labelHit.ts` →
+  `InteractionController.pickAt` (world scene only). `e2e/region-bars.spec.ts` is the touch audit (swipe pans, tap selects, sheet scrolls).
 
 ## Procedural geometry (`src/render`, #103)
 
