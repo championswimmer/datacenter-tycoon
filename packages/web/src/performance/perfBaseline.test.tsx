@@ -418,13 +418,13 @@ describe("floor grid virtualization (issue #49)", () => {
     expect(state.datacenters[0]!.placements.length).toBe(200);
 
     // Unlaid-out grids render every slot: the pre-virtualization path.
-    const full = measureFloorVariant("hyperscale-full", state, 7);
+    const full = measureFloorVariant("hyperscale-full", state, 3);
     const laptop = withViewport({ name: "laptop", width: 1280, height: 720 }, () =>
-      measureFloorVariant("hyperscale-windowed-laptop-1280x720", state, 7),
+      measureFloorVariant("hyperscale-windowed-laptop-1280x720", state, 3),
     );
     window.innerWidth = 390; // phone layout: the stacked slot cards
     const phone = withViewport({ name: "phone", width: 390, height: 844 }, () =>
-      measureFloorVariant("hyperscale-windowed-phone-390x844", state, 7),
+      measureFloorVariant("hyperscale-windowed-phone-390x844", state, 3),
     );
 
     console.table([full, laptop, phone]);
@@ -438,7 +438,8 @@ describe("floor grid virtualization (issue #49)", () => {
     expect(phone.mountedSlots).toBeGreaterThan(0);
     expect(phone.mountedSlots).toBeLessThan(full.mountedSlots * 0.25);
     expect(phone.domNodes).toBeLessThan(full.domNodes * 0.4);
-  });
+    // Coverage-instrumented CI runs mount 200 stocked racks nine times: give it room.
+  }, 60_000);
 });
 
 describe("web performance baseline harness", () => {

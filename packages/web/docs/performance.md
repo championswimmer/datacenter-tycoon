@@ -131,14 +131,14 @@ How it works (`src/ui/floor/virtualization.ts`, `Grid.tsx`):
 - Accessibility: the floor gets `role="group"` with a label giving the full size ("8 rows by 25 slots"), desktop rows are labelled groups, and every mounted slot keeps its row/position aria-label. There is no `role="grid"`, so `aria-rowcount` / `aria-colcount` would be invalid; the group label is the equivalent.
 - Keyboard: arrow keys, Home and End move between any two slots (mounting and scrolling the target into view); Tab / Shift+Tab keep row-major order across slots that are not mounted. The focused slot stays mounted wherever the window is. Shift+Tab into the grid from after it lands on the last mounted control, not the last slot.
 
-### Measured (jsdom, stocked hyperscale hall, liquid, median of 7 mounts)
+### Measured (jsdom, stocked hyperscale hall, liquid, median of 3 mounts)
 
 From `src/performance/perfBaseline.test.tsx` ("floor grid virtualization"); layout is faked (100 px rows, 68 px column pitch, 140 px phone cards):
 
 | Variant | Mounted slots | DOM nodes | Render (Profiler) |
 | --- | ---: | ---: | ---: |
-| Full (before) | 200 | 4,652 | ~53 ms |
-| Laptop 1280×720 | 168 | 3,916 | ~46 ms |
+| Full (before) | 200 | 4,652 | ~50-80 ms (noisy) |
+| Laptop 1280×720 | 168 | 3,916 | ~45 ms |
 | Phone 390×844 | 9 | 263 | ~4 ms |
 
 A laptop shows ~17 of the 25 columns and most rows, so the desktop win is modest; the phone, which stacks all 200 cards, gains most.
