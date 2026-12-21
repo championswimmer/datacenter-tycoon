@@ -284,6 +284,16 @@ describe("LabelLayer bar blocks (#179)", () => {
     else expect(layer.visibleCount).toBeLessThan(layer.labels.length);
   });
 
+  it("the bar block lives inside the label element that carries the hit-test id, so label hit testing measures the taller box", () => {
+    const layer = new LabelLayer(container, { capacity: 1 });
+    layer.setLabels([withBars("region:a", 0, [bar("p", 0.5), bar("w", 0.5)])]);
+    layer.update(camera(), 1600, 900);
+    const el = layer.elements[0]!;
+    expect(el.dataset.labelId).toBe("region:a");
+    expect(el.dataset.kind).toBe("region");
+    expect(el.querySelector('[data-part="bars"]')!.parentElement).toBe(el);
+  });
+
   it("projectLabels clips the taller box (text + bars) against a HUD panel", () => {
     const cam = camera();
     const out: LabelPlacement[] = [];
