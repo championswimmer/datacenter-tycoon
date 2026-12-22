@@ -259,5 +259,6 @@ describe("adaptive quality, closed loop (real useQuality + drei PerformanceMonit
       }
     }
     expect(failures).toEqual([]);
-  });
+    // 100+ simulated 10-minute runs: ~3 s locally, over the 5 s default under CI coverage instrumentation.
+  }, 120_000);
 });
