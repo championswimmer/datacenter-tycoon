@@ -15,10 +15,10 @@ owner: web, web-3d
   - [x] 1.3 `RackPalette` component (icons, tooltip, keyboard, touch, blocked state)
   - [x] 1.4 `FloorView` / `Grid` / `Slot` build mode; delete `RackPicker`
   - [x] 1.5 2D tutorial copy, web unit tests
-- [ ] **Phase 2 — 3D hall**
-  - [ ] 2.1 `interactionStore.build` replaces `placement`; `routePick`, `planHighlights` (ghost follows hover)
-  - [ ] 2.2 `BuildPalette` HUD host replaces `PlacementPanel`; layout on desktop and phones
-  - [ ] 2.3 Right-click / Esc cancel, `SelectionList` keyboard flow, tutorial and controls copy, unit tests
+- [x] **Phase 2 — 3D hall**
+  - [x] 2.1 `interactionStore.build` replaces `placement`; `routePick`, `planHighlights` (ghost follows hover)
+  - [x] 2.2 `BuildPalette` HUD host replaces `PlacementPanel`; layout on desktop and phones
+  - [x] 2.3 Right-click / Esc cancel, `SelectionList` keyboard flow, tutorial and controls copy, unit tests
 - [ ] **Phase 3 — e2e, visual baselines, docs**
   - [ ] 3.1 Update e2e specs and scripts that used the picker; add palette audits (2D and 3D, phones)
   - [ ] 3.2 Regenerate visual baselines in docker
@@ -39,6 +39,20 @@ owner: web, web-3d
 - e2e (3.1): `storage/indexeddb-saves.spec.ts` still looks for "click to install rack" (slot labels now end with
   "pick a rack from the build bar" / "place <rack name>"). Playwright treats `aria-disabled` icons as disabled, so
   clicking a blocked one needs `force: true`.
+
+## Phase 2 notes (for Phase 3)
+
+- Store (`web-3d/src/interaction/interactionStore.ts`): `build`, `placed`, `attention`; `arm` / `disarm` / `askToPickRack` /
+  `requestPlacement` / `onPlacementRequest` / `confirmPlacement`. `window.__web3dInteraction` (`?debug=1`) exposes it, so a spec
+  can arm with `arm("dc-id", "C1")`. `openPlacement` and `placement` are gone.
+- Test ids: `build-palette` (the dock), `rack-palette`, `[data-spec-id]`, `selection-status`; `hud` has `data-scene`.
+  `placement-panel` is gone.
+- Beyond the plan: the roof is lifted while a rack is armed (`liftHallRoof`), because a portrait phone arrives in the hall
+  with the roof on and a tap would have filled a slot nobody could see. The hover is picked again when the hall or camera
+  changes under a resting pointer.
+- e2e (3.1): `touch/mobile-audit.spec.ts` ("hall: rack picker…") still calls `openPlacement` and looks for `placement-panel`;
+  `build-loop.e2e.mjs` still drives the `INSTALL RACK` modal. The hall visual baselines change (the bar is on screen; short
+  screens show the overlay switcher icon-only).
 
 ## Overview
 
