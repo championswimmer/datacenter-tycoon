@@ -16,3 +16,6 @@ packages/server/.data/
 .antigravitycli
 packages/web-3d/test-results/
 packages/web-3d/playwright-report/
+packages/web-3d/test-results-perf/
+packages/web-3d/playwright-report-perf/
+packages/web-3d/perf-results/

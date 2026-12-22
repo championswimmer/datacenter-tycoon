@@ -297,7 +297,7 @@ When the EFFECTIVE cooling type (`RenderDatacenter.infrastructure.coolingType`) 
 - **Tiers** (`quality.ts`): low / medium / high toggle AO, tilt-shift, bloom + AO resolution, shadow map size, DPR cap and
   `districtQuality`. Phones (coarse pointer) start on low and auto stops at medium. `useQuality` drives the drei
   `PerformanceMonitor` (DPR ladder first, then tier steps; verdicts are ignored when frames are not continuous, because
-  `frameloop="demand"` idles look like low fps). Prefs persist in `dctycoon.web3d.look.v1`. `prefers-reduced-motion` drops tilt-shift
+  `frameloop="demand"` idles look like low fps). Hysteresis in `governTier`: a tier step needs the pixel ratio to have been at its floor (down) / cap (up) for the judged window, a step up waits `STEP_UP_COOLDOWN_MS` (60 s) after a step down, and a step up undone within `STEP_UP_PROBATION_MS` lowers the auto ceiling. `look/qualityGovernor.sim.test.tsx` drives the real `useQuality` + drei `PerformanceMonitor` with a virtual clock and stubbed frame costs (down when slow, up when fast, bounded transitions over 10 simulated minutes); extend it when you touch the governor. Prefs persist in `dctycoon.web3d.look.v1`. `prefers-reduced-motion` drops tilt-shift
   and freezes the sun.
 - **QA URL flags** (not persisted): `?quality=low|medium|high|auto`, `?fx=-ao,-bloom,-tilt,-lut,-smaa,-post`,
   `?tod=0..1` (pin the district's time of day).
@@ -358,6 +358,7 @@ All scenes are `SceneModule`s registered in `engine/scenes/defaultScenes.ts`. Th
 | Render cost per scene and tier at 1k and 5k racks | `perf:budgets` | desktop (high/medium) ≤ 300 draw calls and ≤ 2 M triangles; low tier ≤ 150 calls and ≤ 400 k triangles; no `renderer.info` growth over scene round trips | CI job `web3d-perf` |
 | Download | `bundle:budgets` | initial ≤ 8 MB hard; regression budgets (measured + 15 %): initial 940 kB, initial JS 175 kB gzip, everything 2.075 MB, largest lazy chunk 335 kB; initial chunks must not contain `WebGLRenderer` | CI job `test` |
 | Looks | `test:visual:docker` | `maxDiffPixelRatio` 0.015 per screenshot | CI job `web3d-visual` (Playwright Docker image) |
+| Throttled emulated-phone frame times (trend only, nightly, non-blocking) | `npm run test:perf:phone` | no fixed budget: sanity bounds only (frames arrive, no page errors); the JSON report has p50 / p95 and long-frame counts | workflow `web3d-phone-perf.yml` (schedule + `workflow_dispatch`), artifact `web3d-phone-perf-report`; excluded from `playwright test` (`testIgnore: **/perf/**`) |
 | Unit-level guards | `npm test` | `entryGraph.test.ts` (entry import graph is three-free), `assets:check`, shadow/tier tests | CI job `test` |
 
 How the pieces fit:

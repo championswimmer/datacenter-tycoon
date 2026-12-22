@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAdaptiveDpr } from "../engine/adaptiveDpr.js";
+import { DPR_MIN } from "../engine/dpr.js";
 import { districtQuality } from "../scenes/district/quality.js";
 import {
   FrameContinuity,
@@ -78,6 +79,8 @@ export function useQuality(): QualityState {
     governor.current = createGovernorState(effectiveTier(lookRef.current), getLookSettings().autoCeiling);
   }, [look.quality]);
 
+  const adaptiveRef = useRef(adaptive);
+  adaptiveRef.current = adaptive;
   const { onPerformanceChange: setFactor } = adaptive;
   const onPerformanceChange = useCallback(
     (api: PerformanceChange) => {
@@ -88,19 +91,27 @@ export function useQuality(): QualityState {
         return;
       }
       lastGoodFactor.current = api.factor;
-      setFactor(api);
+      // The pixel ratio the judged window was rendered at (this render's `dpr` state is what the monitor measured).
+      const { dpr: windowDpr, cap: windowCap } = adaptiveRef.current;
       const current = lookRef.current;
-      if (current.quality !== "auto") return;
-      const state = governor.current ?? createGovernorState(current.autoTier, getLookSettings().autoCeiling);
-      const decision = governTier(state, api.factor, now);
-      governor.current = decision.state;
-      if (decision.state.tier !== current.autoTier) {
-        getLookSettings().set({ autoTier: decision.state.tier });
-        if (decision.resetFactor !== undefined) {
-          api.factor = decision.resetFactor;
-          lastGoodFactor.current = decision.resetFactor;
+      if (current.quality === "auto") {
+        const state = governor.current ?? createGovernorState(current.autoTier, getLookSettings().autoCeiling);
+        const decision = governTier(state, api.factor, now, {
+          atFloor: windowDpr <= DPR_MIN,
+          atCap: windowDpr >= windowCap,
+        });
+        governor.current = decision.state;
+        if (decision.state.tier !== current.autoTier) {
+          getLookSettings().set({ autoTier: decision.state.tier });
+          if (decision.resetFactor !== undefined) {
+            api.factor = decision.resetFactor;
+            lastGoodFactor.current = decision.resetFactor;
+          }
         }
       }
+      // After the tier decision, so a tier change restarts the pixel-ratio ladder at once instead of one monitor window later
+      // (which would render the new tier at the old factor's extreme: floor DPR after a step down, ceiling DPR after a step up).
+      setFactor(api);
     },
     [setFactor],
   );

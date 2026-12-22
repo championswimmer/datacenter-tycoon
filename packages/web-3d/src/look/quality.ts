@@ -152,12 +152,25 @@ export const STEP_DOWN_FACTOR = 0.2;
 export const STEP_UP_FACTOR = 0.9;
 /** After stepping up, a step down within this window means the higher tier does not fit: cap auto mode below it. */
 export const STEP_UP_PROBATION_MS = 90_000;
+/**
+ * After a step down, the tier just left is not tried again for this long. A lower tier is cheaper by construction, so it
+ * almost always looks "fast enough to go back up" the moment it is entered; without a cooldown the governor re-probes the
+ * tier it just failed on after one monitor window (~12 s) and pays a second visible hitch for nothing.
+ */
+export const STEP_UP_COOLDOWN_MS = 60_000;
+/**
+ * The monitor's factor moves in float steps of 0.1 (0.5 - 3 x 0.1 = 0.20000000000000004, 0.5 + 4 x 0.1 = 0.8999999999999999),
+ * so an exact `<=` / `>=` against 0.2 / 0.9 fires one verdict (2.5 s) late. Compare with this slack.
+ */
+const FACTOR_EPSILON = 1e-6;
 
 export interface GovernorState {
   tier: QualityTier;
   /** Highest tier auto mode may use (lowered when a step up is reversed within the probation window). */
   ceiling: QualityTier;
   lastStepUpAt: number;
+  /** When the tier last went down (a step up is held back for {@link STEP_UP_COOLDOWN_MS} after it). */
+  lastStepDownAt: number;
 }
 
 export interface GovernorDecision {
@@ -167,22 +180,41 @@ export interface GovernorDecision {
 }
 
 export function createGovernorState(tier: QualityTier, ceiling: QualityTier): GovernorState {
-  return { tier, ceiling, lastStepUpAt: Number.NEGATIVE_INFINITY };
+  return { tier, ceiling, lastStepUpAt: Number.NEGATIVE_INFINITY, lastStepDownAt: Number.NEGATIVE_INFINITY };
+}
+
+/**
+ * Where the pixel ratio was during the window the monitor just judged. The ratio is quantised, so the factor reaches 0.2
+ * (or 0.9) one window before the ratio reaches its floor (or cap): the verdict that crosses the threshold was measured one
+ * rung short. The tier only moves once the cheap lever has really been pulled all the way (and found wanting).
+ */
+export interface PixelRatioLadder {
+  /** The pixel ratio was at its floor for that window. */
+  atFloor: boolean;
+  /** The pixel ratio was at its cap for that window. */
+  atCap: boolean;
 }
 
 /**
  * Two-level adaptive quality: the pixel ratio follows the monitor's factor first (cheap, invisible); only once it
- * bottoms out is the whole tier lowered, and only once it tops out is a higher tier tried again. A step up that is
- * undone within {@link STEP_UP_PROBATION_MS} lowers the auto ceiling so the governor does not oscillate.
+ * bottoms out is the whole tier lowered, and only once it tops out is a higher tier tried again. Hysteresis: a step up
+ * waits {@link STEP_UP_COOLDOWN_MS} after a step down, and a step up that is undone within {@link STEP_UP_PROBATION_MS}
+ * lowers the auto ceiling, so a tier that does not fit is probed at most once.
  */
-export function governTier(state: GovernorState, factor: number, now: number): GovernorDecision {
-  if (factor <= STEP_DOWN_FACTOR && tierIndex(state.tier) > 0) {
+export function governTier(
+  state: GovernorState,
+  factor: number,
+  now: number,
+  ladder: PixelRatioLadder = { atFloor: true, atCap: true },
+): GovernorDecision {
+  if (factor <= STEP_DOWN_FACTOR + FACTOR_EPSILON && ladder.atFloor && tierIndex(state.tier) > 0) {
     const tier = stepTier(state.tier, -1);
     const reversedStepUp = now - state.lastStepUpAt < STEP_UP_PROBATION_MS;
     const ceiling = reversedStepUp ? tier : state.ceiling;
-    return { state: { tier, ceiling, lastStepUpAt: state.lastStepUpAt }, resetFactor: 0.5 };
+    return { state: { tier, ceiling, lastStepUpAt: state.lastStepUpAt, lastStepDownAt: now }, resetFactor: 0.5 };
   }
-  if (factor >= STEP_UP_FACTOR && tierIndex(state.tier) < tierIndex(state.ceiling)) {
+  const cooledDown = now - state.lastStepDownAt >= STEP_UP_COOLDOWN_MS;
+  if (factor >= STEP_UP_FACTOR - FACTOR_EPSILON && ladder.atCap && cooledDown && tierIndex(state.tier) < tierIndex(state.ceiling)) {
     return { state: { ...state, tier: stepTier(state.tier, 1), lastStepUpAt: now }, resetFactor: 0.5 };
   }
   return { state };

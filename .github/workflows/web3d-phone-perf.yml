@@ -1,0 +1,88 @@
+name: Web3D Phone Perf (nightly)
+
+# Throttled emulated-phone frame-time trace of the 3D client (packages/web-3d/e2e/perf/phone-throttle.spec.ts): a 390x844,
+# DPR 3, touch context with the main thread slowed 4x (CDP Emulation.setCPUThrottlingRate), the ?bench=1&stats=1 scenes and
+# a large-rack fixture. It writes a JSON report (long-frame counts, p50 / p95 frame times) that is uploaded as an artifact.
+#
+# Non-blocking by design: it is not part of PR Tests (no `pull_request` trigger), its numbers come from SwiftShader on a CPU
+# runner (trends, not real-phone fps), and a failure here never gates a merge (`continue-on-error`).
+on:
+  schedule:
+    - cron: '30 2 * * *' # 02:30 UTC every day
+  workflow_dispatch:
+    inputs:
+      racks:
+        description: Rack count of the fixture hall / district
+        default: '1000'
+      seconds:
+        description: Sampling window per scene, in seconds
+        default: '10'
+      cpu_rate:
+        description: CPU throttling rate (4 = 4x slower)
+        default: '4'
+
+jobs:
+  web3d-phone-perf:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    continue-on-error: true
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Use Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Resolve Playwright version
+        id: playwright
+        run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Playwright browsers
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}
+
+      - name: Install Chromium (with system dependencies)
+        run: npx playwright install --with-deps chromium
+
+      - name: Build game-logic and the 3D client
+        run: |
+          npm run build:logic
+          npm run build:web3d
+
+      - name: Throttled phone trace
+        working-directory: packages/web-3d
+        env:
+          WEB3D_PERF_REPORT: ${{ runner.temp }}/phone-throttle.json
+          WEB3D_PERF_RACKS: ${{ inputs.racks || '1000' }}
+          WEB3D_PERF_SECONDS: ${{ inputs.seconds || '10' }}
+          WEB3D_PERF_CPU_RATE: ${{ inputs.cpu_rate || '4' }}
+        run: npm run test:perf:phone
+
+      - name: Summarise
+        if: ${{ !cancelled() }}
+        run: |
+          if [ -f "$RUNNER_TEMP/phone-throttle.json" ]; then
+            node -e '
+              const r = JSON.parse(require("fs").readFileSync(process.env.RUNNER_TEMP + "/phone-throttle.json", "utf8"));
+              const rows = r.scenes.map((s) => `| ${s.scene} | ${s.frameTimes.fps} | ${s.frameTimes.p50Ms} | ${s.frameTimes.p95Ms} | ${s.frameTimes.longFrames} | ${s.frameTimes.veryLongFrames} | ${s.longTasks.count} |`);
+              console.log(["## Throttled phone trace (" + r.emulation.cpuThrottlingRate + "x CPU, DPR " + r.emulation.deviceScaleFactor + ", SwiftShader: trends only)", "", "| scene | fps | p50 ms | p95 ms | long frames (>" + r.config.longFrameMs + " ms) | very long (>" + r.config.veryLongFrameMs + " ms) | long tasks |", "|---|---|---|---|---|---|---|", ...rows].join("\n"));
+            ' >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Upload phone perf report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: web3d-phone-perf-report
+          path: |
+            ${{ runner.temp }}/phone-throttle.json
+            packages/web-3d/playwright-report-perf
+          if-no-files-found: ignore
