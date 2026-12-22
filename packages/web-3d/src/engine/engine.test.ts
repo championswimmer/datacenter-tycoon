@@ -152,7 +152,8 @@ describe("Engine", () => {
     engine.navigate({ scene: "hall", datacenterId: "dc-1" });
     engine.navigate({ scene: "district", regionId: "r1" });
     await runUntilIdle(engine);
-    expect(arrivals.at(-1)).toEqual({ from: { scene: "hall", datacenterId: "dc-1" } });
+    // The canvas size rides along so a scene can frame by how big things end up on screen (800×600 here).
+    expect(arrivals.at(-1)).toEqual({ from: { scene: "hall", datacenterId: "dc-1" }, viewport: { width: 800, height: 600 } });
     expect(engine.rig.getState().target).toEqual([30, -50]);
     expect(engine.rig.getState().distance).toBeCloseTo(15 / tall, 6); // 800×600: the height is the tight side
     // Away and back from the world: the lot framing does not stick, the whole-region framing comes back.
@@ -160,14 +161,14 @@ describe("Engine", () => {
     await runUntilIdle(engine);
     engine.navigate({ scene: "district", regionId: "r1" });
     await runUntilIdle(engine);
-    expect(arrivals.at(-1)).toEqual({ from: { scene: "world" } });
+    expect(arrivals.at(-1)).toEqual({ from: { scene: "world" }, viewport: { width: 800, height: 600 } });
     expect(engine.rig.getState().target).toEqual([0, 0]);
     expect(engine.rig.getState().distance).toBeCloseTo(30 / tall, 6);
     // The very first scene has nowhere it came from.
     const first = setup({ districtFocus: (arrival) => (arrivals.push(arrival), { x: 1, z: 1 }) });
     first.engine.navigate({ scene: "district", regionId: "r1" });
     first.engine.frame(0.016);
-    expect(arrivals.at(-1)).toEqual({ from: null });
+    expect(arrivals.at(-1)).toMatchObject({ from: null });
     first.engine.dispose();
     engine.dispose();
   });

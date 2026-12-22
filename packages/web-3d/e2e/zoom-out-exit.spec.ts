@@ -88,22 +88,32 @@ test("zooming out past the hall's furthest zoom leaves for its region; a single 
 });
 
 for (const size of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
-  test(`the region view opens on the whole lot grid at ${size.width}×${size.height}; a datacenter's lot only when you come from its hall`, async ({ page, baseURL }) => {
+  // A phone would show lots of ~35 px with the whole grid in view, so it opens zoomed in until a lot is 44 px (`lotTapTargets`).
+  const phone = size.width < 768;
+  test(`the region view opens on ${phone ? "a tap-sized zoom (a lot is 44 px)" : "the whole lot grid"} at ${size.width}×${size.height}; a datacenter's lot only when you come from its hall`, async ({ page, baseURL }) => {
     await page.setViewportSize(size);
     await installSave(page.context(), state);
     await openSavedGame(page, { baseUrl: baseURL!, query: { quality: "low" }, hash: "#/world" });
     await goToRoute(page, "#/world", "world");
     await goToRoute(page, `#/region/${regionId}`, "district");
+    // The phone framing is applied on a frame after the scene settles (software GL is slow): wait for it.
+    if (phone) await expect.poll(async () => (await districtView(page)).distance < (await districtView(page)).maxDistance * 0.9, { timeout: 15_000 }).toBe(true);
     const view = await districtView(page);
-    expect(view.distance).toBeCloseTo(view.maxDistance, 3); // all of it: the furthest zoom-out is the default view
-    expect(view.gridCornersOnScreen).toBe(true);
+    if (phone) {
+      // Closer than the whole grid (one pinch-out away: maxDistance is still the whole grid), but not a datacenter-sized close-up.
+      expect(view.distance).toBeLessThan(view.maxDistance * 0.9);
+      expect(view.distance).toBeGreaterThan(view.maxDistance * 0.5);
+    } else {
+      expect(view.distance).toBeCloseTo(view.maxDistance, 3); // all of it: the furthest zoom-out is the default view
+      expect(view.gridCornersOnScreen).toBe(true);
+    }
     // Hall and back: the lot framing; the world and back: the whole grid again.
     await goToRoute(page, `#/dc/${SHOWCASE_HALL_ID}`, "hall");
     await goToRoute(page, `#/region/${regionId}`, "district");
     expect((await districtView(page)).distance).toBeLessThan(view.maxDistance * 0.5);
     await goToRoute(page, "#/world", "world");
     await goToRoute(page, `#/region/${regionId}`, "district");
-    expect((await districtView(page)).distance).toBeCloseTo(view.maxDistance, 3);
+    expect((await districtView(page)).distance).toBeCloseTo(view.distance, 3);
   });
 }
 

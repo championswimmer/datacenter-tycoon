@@ -10,7 +10,7 @@
  * `RenderModel`'s `RenderRegion.grid` and `RenderDatacenter.lotId`); everything else (town, trees, yards, traffic) is
  * cosmetic and never stored in `GameState`.
  */
-import { Box3, Frustum, Group, Matrix4, Raycaster, Vector2, type Camera, type InstancedMesh } from "three";
+import { Box3, Frustum, Group, Matrix4, Plane, Raycaster, Vector2, Vector3, type Camera, type InstancedMesh } from "three";
 import { disposeObject3D } from "../../engine/disposal";
 import { diagonalViewFit } from "../../engine/cameraMath";
 import type { SceneArrival, SceneFocus, SceneModule } from "../../engine/sceneModule";
@@ -21,6 +21,7 @@ import { AnimationClock } from "../../sync/animationClock";
 import { buildAvailableMarker, buildCampus, buildFreeLots, buildYards } from "./campus";
 import { DISTRICT_TILE, generateDistrict, type District, type DistrictGridInput, type WorldRect } from "./districtGenerator";
 import { districtQuality, type DistrictQuality } from "./quality";
+import { MIN_LOT_TAP_PX, pickDistrictOnScreen, tapFriendlyFit } from "./lotTapTargets";
 import { layoutDistrict, pickDistrict, type DatacenterLotInput, type DistrictLayout, type DistrictPick } from "./districtLayout";
 import { linksSignature, planInfrastructureLinks, powerNetworkPolylines, type LinkBuilding } from "./infrastructureLinks";
 import { buildFiberLinks, buildPowerNetwork } from "./linkMeshes";
@@ -38,6 +39,8 @@ export interface DistrictSceneOptions {
   overview?: () => boolean;
 }
 
+type Viewport = { width: number; height: number };
+
 export interface DistrictSceneModule extends SceneModule<RenderModel> {
   /** Current generated district / layout (after the first `update`). */
   getDistrict(): District | null;
@@ -45,9 +48,9 @@ export interface DistrictSceneModule extends SceneModule<RenderModel> {
   /** The camera's starting framing (see `districtFocus`), null until the layout exists. */
   focus(arrival?: SceneArrival): SceneFocus | null;
   /** Resolve a screen point (NDC) to what is there; the same path a click takes. */
-  pickAt(ndcX: number, ndcY: number, camera: Camera): DistrictPick | null;
+  pickAt(ndcX: number, ndcY: number, camera: Camera, viewport?: Viewport): DistrictPick | null;
   /** Same as `SceneModule.pick`, non-optional: the datacenter campus / "build here" lot under a screen point. */
-  pick(ndcX: number, ndcY: number, camera: Camera): ScenePick | null;
+  pick(ndcX: number, ndcY: number, camera: Camera, viewport?: Viewport): ScenePick | null;
   /** Ambient objects, for tests and debugging. */
   getAmbient(): { traffic: Traffic | null; steam: Steam | null; running: boolean };
 }
@@ -58,6 +61,8 @@ const FRAME_HEIGHT = 40;
 const FRAME_PADDING = { width: 1.06, height: 1.16 } as const;
 /** The lot framing shows the lot plus the road tiles around it. */
 const LOT_FRAME_ROAD = 2 * DISTRICT_TILE;
+const GROUND = new Plane(new Vector3(0, 1, 0), 0);
+const _ground = new Vector3();
 
 function paddedFit(rect: WorldRect, extra: number): ViewFit {
   const fit = diagonalViewFit(rect.maxX - rect.minX + extra, rect.maxZ - rect.minZ + extra, FRAME_HEIGHT);
@@ -75,12 +80,20 @@ export function districtGridFit(layout: Pick<DistrictLayout, "lotGrid">): ViewFi
  * Where the district camera starts: the middle of the whole lot grid, zoomed so all of it fits. Arriving from a datacenter's
  * hall (zooming out of it, or the back button) it frames the lot that datacenter stands on instead, so the player lands
  * where they were.
+ *
+ * On a small screen the whole grid would show lots too small to tap (a phone portrait: ~35 px): the default view is then zoomed in to
+ * the scale where a lot is {@link MIN_LOT_TAP_PX} px (`tapFriendlyFit`), centred on the default build lot. The whole grid is one
+ * pinch-out away (the furthest zoom-out is unchanged) and `wholeGrid` (a rack move needs every destination in view) keeps it.
  */
-export function districtFocus(layout: DistrictLayout, arrival?: SceneArrival): SceneFocus {
+export function districtFocus(layout: DistrictLayout, arrival?: SceneArrival, options: { wholeGrid?: boolean } = {}): SceneFocus {
   const from = arrival?.from;
   const lot = from?.scene === "hall" ? layout.lotByDatacenter.get(from.datacenterId) : undefined;
   if (lot) return { ...centreOf(lot.rect), fit: paddedFit(lot.rect, LOT_FRAME_ROAD) };
-  return { ...centreOf(layout.lotGrid), fit: districtGridFit(layout) };
+  const gridFit = districtGridFit(layout);
+  const sample = layout.freeLots[0]?.rect ?? layout.lots[0]?.rect ?? layout.infrastructure[0]?.rect;
+  const closer = !options.wholeGrid && arrival?.viewport && sample ? tapFriendlyFit({ viewport: arrival.viewport, gridFit, lot: sample }) : null;
+  if (closer) return { ...centreOf(layout.available?.rect ?? layout.lotGrid), fit: closer };
+  return { ...centreOf(layout.lotGrid), fit: gridFit };
 }
 
 const DEFAULT_BOUNDS: SceneBounds = {
@@ -332,16 +345,20 @@ export function createDistrictScene(options: DistrictSceneOptions = {}): Distric
     ctx?.invalidate();
   };
 
-  const pickAt = (ndcX: number, ndcY: number, camera: Camera): DistrictPick | null => {
+  const pickAt = (ndcX: number, ndcY: number, camera: Camera, viewport?: Viewport): DistrictPick | null => {
     if (!layout) return null;
     ndc.set(ndcX, ndcY);
     camera.updateMatrixWorld();
     raycaster.setFromCamera(ndc, camera);
-    return pickDistrict(raycaster.ray, layout);
+    const exact = pickDistrict(raycaster.ray, layout);
+    if (exact || !viewport) return exact;
+    // A miss on a screen where lots are too small to tap (a phone): the lot under the finger, or the nearest one, still counts.
+    const ground = raycaster.ray.intersectPlane(GROUND, _ground);
+    return pickDistrictOnScreen(layout, camera, viewport, { x: ndcX, y: ndcY }, ground ? { x: ground.x, z: ground.z } : null);
   };
 
-  const pick = (ndcX: number, ndcY: number, camera: Camera): ScenePick | null => {
-    const hit = pickAt(ndcX, ndcY, camera);
+  const pick = (ndcX: number, ndcY: number, camera: Camera, viewport?: Viewport): ScenePick | null => {
+    const hit = pickAt(ndcX, ndcY, camera, viewport);
     if (hit?.kind === "datacenter") return { kind: "datacenter", datacenterId: hit.datacenterId };
     if (hit?.kind === "freeLot" && regionId) return { kind: "buildLot", regionId, lotId: hit.lotId };
     if (hit?.kind === "infrastructure" && regionId) return { kind: "infrastructure", regionId, lotId: hit.lotId, infrastructureKind: hit.infrastructureKind };

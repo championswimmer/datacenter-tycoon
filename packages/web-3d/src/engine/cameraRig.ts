@@ -73,6 +73,7 @@ export class CameraRig {
   private current: { target: [number, number]; yawDeg: number; distance: number };
   private aspect = 1;
   private viewportHeight = 1;
+  private hasViewport = false;
   /** Multiplier on the effective distance, driven by scene transitions (1 = none). */
   private dolly = 1;
   /** Debug/bench: a free yaw that bypasses snapping. */
@@ -153,11 +154,17 @@ export class CameraRig {
     return this.aspect;
   }
 
+  /** The canvas size in CSS px, once the host reported it (`setViewport`); `undefined` before. */
+  get viewportSize(): { width: number; height: number } | undefined {
+    return this.hasViewport ? { width: this.viewportHeight * this.aspect, height: this.viewportHeight } : undefined;
+  }
+
   setViewport(width: number, height: number): void {
     if (width <= 0 || height <= 0) return;
     const previousAspect = this.aspect;
     this.aspect = width / height;
     this.viewportHeight = height;
+    this.hasViewport = true;
     if (this.aspect !== previousAspect && (this.bounds.framing || this.bounds.fit)) {
       // The framing depends on the aspect: keep the player's relative zoom through a resize / rotation.
       const zoom = this.zoom;

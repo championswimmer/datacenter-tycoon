@@ -187,6 +187,11 @@ packages/web-3d/src/
   world region labels use it (e.g. phone: `DUB`, `FRA`, `DXB` lose their city name when the map is that dense). A label with `bars` (#179) goes
   full text + bars → compact text + bars → compact text without bars → hidden: the collision box includes the bar block, and the bars are
   dropped before a label is hidden. The bar rows are built once per pooled element and updated in place (`domWrites` stays flat when nothing changed).
+  **District labels** (`labelSources.districtLabels`) all opt in too: a campus name (priority 10, `compactDatacenterName`: "Warehouse Datacenter" → "Warehouse"), the repairing / breach alerts
+  (50 / 100, short forms `🔧 2`, `⚠ Breach`) and a tapped / hovered infrastructure lot name (60). `LabelSpec.compactBelowScale` is the zoomed-out level of detail: below that ground scale (CSS px per metre of
+  an orthographic camera, `labelLayer.groundScale`; `DISTRICT_COMPACT_BELOW_SCALE` 0.6 ≈ a lot 62 px tall) the label uses its compact text even when nothing collides (`LabelBox.compactOnly`), so the whole-grid view
+  and a phone's default view show short names that do not flip as neighbours move; a label that still collides hides (the Selection list names every campus, labels are `aria-hidden`). A desktop's default view (~0.86) keeps full names.
+  Labels only come from game state (campuses, alerts, the tapped infrastructure lot): free buildable lots have no DOM label (the default one has the 3D BUILD HERE sign).
 - **Routes**: `#/world`, `#/region/<regionId>`, `#/dc/<datacenterId>` (the 2D `#/dc/<id>/<tab>` form is accepted). Unknown
   regions/datacenters fall back to the world. Transitions are 700 ms (dolly + fade, swap at the midpoint, next scene preloaded
   meanwhile, holds if preload is slow, capped at 3 s).
@@ -270,7 +275,7 @@ When the EFFECTIVE cooling type (`RenderDatacenter.infrastructure.coolingType`) 
   of its instances; instance lists are pre-shuffled so a prefix is a uniform sample).
 - **Camera:** a region is ~1.2 km wide. `syncBounds` sets `bounds.fit = districtGridFit(layout)` (the lot grid + perimeter roads, padded for the HUD and
   buildings), so the default view and the furthest zoom-out both show the whole grid at any screen size (a phone portrait sees ~0.3 px/m: lots are
-  ~40 px); the close-up limit is `minDistance` 30 (≈ 8 m of ground on screen). `districtFocus(layout, arrival)` is the grid centre + grid fit, or the
+  ~35 px, so phones open zoomed in, see "Lot tap targets" below); the close-up limit is `minDistance` 30 (≈ 8 m of ground on screen). `districtFocus(layout, arrival)` is the grid centre + grid fit, or the
   arrival lot's centre + a fit of that lot with its road ring when `arrival.from` is a hall of a datacenter in this layout. The ground skirt beyond the
   town is 2.6 km so the phone's tall view never shows the sky.
 - **Yard** (`campus.ts buildYards`): a lot is far larger than a garage / warehouse, so each datacenter gets a plot (the ground it reserves for upgrades
@@ -404,6 +409,14 @@ How the pieces fit:
   bottom-left cluster instead of hiding behind it.
 - **Taps on the world map** (`scenes/world/regionHit.ts`): after the exact hit-cylinder ray, a tap within 28 CSS px of a pin selects that region
   (`SceneModule.pick` gets the canvas size as a 4th argument). Label taps have one path only: `labels/labelHit.ts` `pickRegionLabel` (DOM based, run first by the interaction controller). Double-tap works on both because the pick key is the region id.
+- **Lot tap targets (district, `scenes/district/lotTapTargets.ts`):** a lot is 128 × 80 m, ~50 × 35 px when the whole ~1.1 km grid is on a phone, under the 44 px minimum.
+  (1) **Framing:** `districtFocus` gets the canvas size (`SceneArrival.viewport`, from `rig.viewportSize`); when the whole-grid framing would show a lot's screen box under `MIN_LOT_TAP_PX` (44), the district opens on the zoom
+  where it is exactly 44 (`tapFriendlyFit`), centred on the default build lot. The furthest zoom-out is unchanged (one pinch away shows the whole grid) and a rack move in progress (`overview`) keeps the whole grid.
+  (2) **Forgiveness:** while a lot is under `FORGIVE_BELOW_PX` (66, 1.5 × 44) on screen, a tap that misses every exact hit box (the meadow around a campus, a road, the rim of a lot) selects the lot under the finger,
+  else the nearest lot whose screen box grown to ≥ 44 px holds the tap (`pickDistrictOnScreen`, `SceneModule.pick`'s viewport argument, like the world pins). Laptops and desktops (lots ≥ 66 px) stay exact.
+  Do not rely on the forgiveness alone: lot centres are only ~26 px apart on screen at the whole-grid zoom, so 44 px targets cannot all fit there; that is why the default view is zoomed in.
+  A tap on an infrastructure lot keeps its name up on touch (`InteractionController` ignores the `pointerleave` a lifting finger fires). `e2e/touch/district-lots.spec.ts` is the audit (390×844 and 360×640: lot boxes,
+  labels apart with nine campuses, taps land on THAT lot, swipe pans, infrastructure tap names it).
 - **The sim pauses while the tutorial is open** (`@datacenter-tycoon/web/store/pauseWhileOpen`, used by 2D `Shell` and 3D `Hud`) and the previous speed returns on close.
 - **New games start paused** (web `createFreshSession`); after the first rack the shared `StartTimelineNudge` appears in flow under the top bar (inside `topPanel`, so `--hud-top` includes it and nothing is covered) and ▶ pulses. e2e flows that expect time to pass after a fresh start must press ▶ (or the nudge's Start button) first.
 - **Touch audit** (`e2e/touch/mobile-audit.spec.ts`, 3D; `mobile-audit-2d.spec.ts`, 2D start screen + tutorial; helpers in `e2e/support/touch.ts`): at 390×844 and 360×640, with real

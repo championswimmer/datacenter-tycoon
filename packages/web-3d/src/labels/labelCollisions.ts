@@ -10,6 +10,7 @@
  * A label with a bar block (#179) tries, in this order: full text with bars → compact text with bars (both only at the
  * `barsNudges`, so a tall label does not float far away from its pin) → compact text *without* bars at every nudge above
  * → hidden. The bars are dropped before the label is.
+ * `compactOnly` (the zoomed-out level of detail) skips the full-text candidates altogether.
  * A label that fits none of them is hidden; the lower-priority label always yields to the higher-priority one.
  */
 export interface LabelBox {
@@ -22,6 +23,8 @@ export interface LabelBox {
   height: number;
   /** Box width of the compact text; omit when the label has no shorter form. */
   compactWidth?: number;
+  /** Never show the full text (zoomed-out level of detail): only the compact text is tried. Ignored without `compactWidth`. */
+  compactOnly?: boolean;
   /** Extra size of the bar block under the text; omit when the label has no bars. The box grows by `height`, and is at least `width` wide. */
   bars?: { width: number; height: number };
   priority?: number;
@@ -80,6 +83,7 @@ export function resolveLabelOverlaps(boxes: readonly LabelBox[], options: Resolv
   for (const index of order) {
     const box = boxes[index]!;
     const hasCompact = box.compactWidth !== undefined && box.compactWidth < box.width;
+    const compactOnly = hasCompact && box.compactOnly === true;
     // Staying next to the pin beats keeping the long text: at every nudge distance try the full text, then the compact one.
     const candidates: { width: number; height: number; compact: boolean; bars: boolean; nudge: number; rank: number }[] = [];
     const add = (compact: boolean, withBars: boolean, nudges: readonly number[]): void => {
@@ -90,17 +94,17 @@ export function resolveLabelOverlaps(boxes: readonly LabelBox[], options: Resolv
     };
     if (box.bars) {
       // Bar variants first (rank-major, full before compact), then the label without its bars.
-      add(false, true, fullNudges.filter((n) => barsNudges.includes(n)));
+      if (!compactOnly) add(false, true, fullNudges.filter((n) => barsNudges.includes(n)));
       if (hasCompact) add(true, true, compactNudges.filter((n) => barsNudges.includes(n)));
       const barsFirst = candidates.length;
       if (hasCompact) add(true, false, compactNudges);
-      else add(false, false, fullNudges);
+      else if (!compactOnly) add(false, false, fullNudges);
       const withBars = candidates.slice(0, barsFirst).sort((a, b) => a.rank - b.rank || Number(a.compact) - Number(b.compact));
       const without = candidates.slice(barsFirst).sort((a, b) => a.rank - b.rank);
       candidates.length = 0;
       candidates.push(...withBars, ...without);
     } else {
-      add(false, false, fullNudges);
+      if (!compactOnly) add(false, false, fullNudges);
       if (hasCompact) add(true, false, compactNudges);
       candidates.sort((a, b) => a.rank - b.rank || Number(a.compact) - Number(b.compact));
     }
