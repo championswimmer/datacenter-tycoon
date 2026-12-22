@@ -110,7 +110,8 @@ for (const phone of PHONES) {
 
     test("HUD, management panels, settings, credits and the selection list", async ({ page, baseURL }) => {
       await skipWithoutWebGL(page);
-      test.setTimeout(180_000);
+      // The longest audit: on a small phone the hall's selection list is short (the build bar is below it) and takes dozens of swipes.
+      test.setTimeout(300_000);
       const audits: ScreenAudit[] = [];
       await installSave(page.context(), state);
       await openSavedGame(page, { baseUrl: baseURL!, query: { quality: "low" }, hash: "#/world" });
