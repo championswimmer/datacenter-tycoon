@@ -23,10 +23,10 @@ export function CapacityTiles({ total, free, modeLabel, detail }: CapacityTilesP
   };
 
   const tiles = [
-    { label: "vCPU",    total: total.vCpu,      free: free.vCpu,      used: used.vCpu,      unit: "cores", color: "cyan"   },
-    { label: "RAM",     total: total.ramGb,      free: free.ramGb,     used: used.ramGb,     unit: "GB",    color: "blue"   },
-    { label: "STORAGE", total: total.storageTb,  free: free.storageTb, used: used.storageTb, unit: "TB",    color: "purple" },
-    { label: "GPU",     total: total.gpuFlops,   free: free.gpuFlops,  used: used.gpuFlops,  unit: "TFLOPS", color: "amber" },
+    { label: "vCPU",    total: total.vCpu,      free: free.vCpu,      used: used.vCpu,      unit: "cores", kind: "compute" },
+    { label: "RAM",     total: total.ramGb,      free: free.ramGb,     used: used.ramGb,     unit: "GB",    kind: "memory"  },
+    { label: "STORAGE", total: total.storageTb,  free: free.storageTb, used: used.storageTb, unit: "TB",    kind: "storage" },
+    { label: "GPU",     total: total.gpuFlops,   free: free.gpuFlops,  used: used.gpuFlops,  unit: "TFLOPS", kind: "gpu"     },
   ];
 
   return (
@@ -41,7 +41,7 @@ export function CapacityTiles({ total, free, modeLabel, detail }: CapacityTilesP
       {tiles.map(t => {
         const usedPct = t.total > 0 ? (t.used / t.total) * 100 : 0;
         return (
-          <div key={t.label} className={[styles.tile, styles[`color-${t.color}`]].join(" ")}>
+          <div key={t.label} className={[styles.tile, styles[`kind-${t.kind}`]].join(" ")}>
             <div className={styles.tileLabel}>{t.label}</div>
             <div className={styles.tileTotal}>{fmtNum(t.total)}<span className={styles.unit}> {t.unit}</span></div>
             <div className={styles.tileBar}>

@@ -41,6 +41,12 @@
   --neon-purple: #6a3cb4;
   --neon-blue: #2257c4;
 
+  /* Rack kinds (the hall's LED hues, darkened until they are AA as text on cream and on their own tints). */
+  --rack-compute: #08599f; /* blue */
+  --rack-memory: #7b2fb0; /* purple */
+  --rack-storage: #17622e; /* green */
+  --rack-gpu: #8a4200; /* amber */
+
   /* Sunny accent fills for places that use them as backgrounds rather than text. */
   --sunny-sky: #62bcf7;
   --sunny-grass: #63bf3f;
