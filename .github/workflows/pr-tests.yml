@@ -160,7 +160,7 @@ jobs:
           npm run build:web
           npm run build:web3d
 
-      - name: Visual regression and phone touch audit (Chromium: the only engine with screenshot baselines)
+      - name: Visual regression and phone touch audit (Chromium only, the one engine with baselines)
         working-directory: packages/web-3d
         run: npx playwright test --project=chromium
 
