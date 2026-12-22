@@ -37,7 +37,7 @@ var (
 	FirstPartyProductionCORSAllowedOrigins = []string{
 		"https://dctycoon.arnav.tech",
 	}
-	defaultServerVersion                   = "0.1.0"
+	defaultServerVersion = "0.1.0"
 	// DefaultGameLogicVersion is overridden by main with the bundle's VERSION (jsbridge).
 	DefaultGameLogicVersion = "0.1.0"
 )

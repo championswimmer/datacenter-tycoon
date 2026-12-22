@@ -221,6 +221,16 @@ jobs:
       - name: Build game-logic (TS black-box tests import its dist)
         run: npm run build -w @datacenter-tycoon/game-logic
 
+      - name: Check Go formatting
+        working-directory: packages/server-go
+        run: |
+          unformatted="$(gofmt -l .)"
+          if [ -n "$unformatted" ]; then
+            echo "These files are not gofmt-formatted (run 'gofmt -w'):"
+            echo "$unformatted"
+            exit 1
+          fi
+
       - name: Vet Go server
         working-directory: packages/server-go
         run: go vet ./...
