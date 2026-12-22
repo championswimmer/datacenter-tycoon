@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { skipWithoutWebGL } from "../support/browser";
 
 /**
  * Keyboard-only play (#160): a new game through the whole build loop — start screen, world → district → build a datacenter →
@@ -39,6 +40,7 @@ async function listItems(page: Page): Promise<string[]> {
 
 test("full build loop with the keyboard only", async ({ page, baseURL }) => {
   test.setTimeout(180_000);
+  await skipWithoutWebGL(page);
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
 

@@ -190,7 +190,8 @@ test.describe("2D liquid floor at desktop width", () => {
 
     // Scroll the hall sideways: the far columns mount and the trunk still ends exactly at the last slot.
     await page.evaluate(`(function () { var s = document.querySelector('${FLOOR} [data-floor-rows]').parentElement; s.scrollLeft = s.scrollWidth; })()`);
-    await page.waitForTimeout(300);
+    // The windowing follows scroll events one animation frame later: poll (a fixed wait raced in WebKit with a 3x-DPR canvas).
+    await expect.poll(async () => (await measure()).lastPosition, { timeout: 10_000 }).toBe(24);
     const right = await measure();
     expect(right.scroller).toBeGreaterThan(0);
     expect(right.lastPosition).toBe(24);

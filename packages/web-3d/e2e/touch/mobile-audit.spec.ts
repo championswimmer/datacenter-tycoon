@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { goToRoute, installSave, openSavedGame } from "../support/browser";
+import { goToRoute, installSave, openSavedGame, skipWithoutWebGL, webglAvailable } from "../support/browser";
 import { SHOWCASE_HALL_ID, buildShowcase } from "../support/showcase";
 import { PHONES, auditScreen, type ScreenAudit } from "../support/touch";
 
@@ -75,10 +75,12 @@ for (const phone of PHONES) {
       await expect(page.getByRole("button", { name: /load game/i })).toBeVisible();
       report([audit]);
       await page.getByRole("button", { name: /load game/i }).first().tap();
-      await page.waitForSelector('[data-testid="scene-canvas"] canvas', { timeout: 30_000 });
+      if (await webglAvailable(page)) await page.waitForSelector('[data-testid="scene-canvas"] canvas', { timeout: 30_000 });
+      else test.info().annotations.push({ type: "no-webgl", description: "start screen audited; the 3D scene after Load game needs WebGL2, which this engine lacks" });
     });
 
     test("new game: tutorial modal, every step, Next / Skip", async ({ page, baseURL }) => {
+      await skipWithoutWebGL(page);
       const audits: ScreenAudit[] = [];
       await page.goto(`${baseURL}?debug=1&quality=low`);
       await page.getByRole("textbox").first().fill("Phone");
@@ -106,6 +108,7 @@ for (const phone of PHONES) {
     });
 
     test("HUD, management panels, settings, credits and the selection list", async ({ page, baseURL }) => {
+      await skipWithoutWebGL(page);
       test.setTimeout(180_000);
       const audits: ScreenAudit[] = [];
       await installSave(page.context(), state);
@@ -156,6 +159,7 @@ for (const phone of PHONES) {
     });
 
     test("world: tapping a region (also beside its pin) opens the region panel and the build modal", async ({ page, baseURL }) => {
+      await skipWithoutWebGL(page);
       test.setTimeout(120_000);
       const audits: ScreenAudit[] = [];
       await openGame(page, baseURL!);
@@ -185,6 +189,7 @@ for (const phone of PHONES) {
     });
 
     test("district: new datacenter modal from the build lot", async ({ page, baseURL }) => {
+      await skipWithoutWebGL(page);
       test.setTimeout(120_000);
       const audits: ScreenAudit[] = [];
       await openGame(page, baseURL!);
@@ -199,6 +204,7 @@ for (const phone of PHONES) {
     });
 
     test("hall: rack picker, rack inspector, move rack modal and upgrade review", async ({ page, baseURL }) => {
+      await skipWithoutWebGL(page);
       test.setTimeout(180_000);
       const audits: ScreenAudit[] = [];
       await openGame(page, baseURL!);

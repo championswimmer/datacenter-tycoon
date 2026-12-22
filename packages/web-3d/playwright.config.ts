@@ -1,4 +1,4 @@
-import { defineConfig } from "@playwright/test";
+import { defineConfig, devices } from "@playwright/test";
 import { SOFTWARE_GL_ARGS } from "./e2e/support/browser";
 
 /**
@@ -8,6 +8,9 @@ import { SOFTWARE_GL_ARGS } from "./e2e/support/browser";
 /** Overridable (`WEB3D_PREVIEW_PORT`) so a local run does not collide with a preview already running on 4174. */
 const PORT = Number(process.env.WEB3D_PREVIEW_PORT ?? 4174);
 const PORT_2D = Number(process.env.WEB3D_PREVIEW_PORT_2D ?? 4175);
+
+/** What the WebKit and Firefox projects run (everything else, i.e. `visual/` and the Chromium-CDP flows, stays Chromium-only). */
+const CROSS_ENGINE_SPECS = /[\\/]e2e[\\/](touch|a11y|storage)[\\/][^\\/]+\.spec\.ts$/;
 
 export default defineConfig({
   testDir: "./e2e",
@@ -36,9 +39,26 @@ export default defineConfig({
     deviceScaleFactor: 1,
     reducedMotion: "reduce",
     colorScheme: "light",
-    launchOptions: { args: SOFTWARE_GL_ARGS },
     trace: "retain-on-failure",
   },
+  projects: [
+    // The reference engine: every spec, including the screenshot baselines (Chromium-only on purpose: one set of PNGs).
+    // `SOFTWARE_GL_ARGS` are Chromium switches, so they live here and not in the shared `use`.
+    {
+      name: "chromium",
+      use: { ...devices["Desktop Chrome"], viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1, launchOptions: { args: SOFTWARE_GL_ARGS } },
+    },
+    // Cross-engine coverage (#193): touch, a11y and storage specs only. Real iOS Safari = WebKit, so these catch what Chromium's
+    // touch emulation cannot (IndexedDB behaviour, 100vh/viewport quirks, WebKit event ordering). The baselines in
+    // `e2e/visual` never run here, and no per-engine baselines are added.
+    { name: "webkit-iphone", testMatch: CROSS_ENGINE_SPECS, use: { ...devices["iPhone 13"], reducedMotion: "reduce", colorScheme: "light" } },
+    { name: "webkit-ipad", testMatch: CROSS_ENGINE_SPECS, use: { ...devices["iPad (gen 7)"], reducedMotion: "reduce", colorScheme: "light" } },
+    {
+      name: "firefox-desktop",
+      testMatch: CROSS_ENGINE_SPECS,
+      use: { ...devices["Desktop Firefox"], viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 },
+    },
+  ],
   webServer: [
     {
       command: `npx vite preview --port ${PORT} --strictPort --host 127.0.0.1`,

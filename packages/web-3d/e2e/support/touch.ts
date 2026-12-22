@@ -22,6 +22,58 @@ export const PHONES: Viewport[] = [
   { name: "360x640", width: 360, height: 640 },
 ];
 
+/**
+ * Raw touch drags need CDP (`Input.dispatchTouchEvent`), which only Chromium has; Playwright's touchscreen can only tap. On WebKit
+ * (iOS Safari's engine) and Firefox a drag is replaced by a scroll of the container under the same point (`SCROLL_UNDER_FINGER`): it still proves the
+ * scroll container is reachable (overflow, nothing covering the lane, last control scrolls into view) but NOT `touch-action`
+ * or a canvas swallowing touch events: those stay Chromium-only checks.
+ */
+export function hasTouchDrag(page: Page): boolean {
+  return page.context().browser()?.browserType().name() === "chromium";
+}
+
+/**
+ * What a drag does on engines without raw touch input: scrolls the scroll container the browser would pick under the finger
+ * (nearest ancestor of the element at the point with `overflow: auto|scroll` on that axis and room to move; the page itself only
+ * when neither `html` nor `body` is `overflow: hidden`). Mobile WebKit has no `mouse.wheel` either, so this is a programmatic `scrollBy`.
+ */
+const SCROLL_UNDER_FINGER = `(x, y, dx, dy) => {
+  const axis = Math.abs(dy) >= Math.abs(dx) ? "y" : "x";
+  const room = (el) => (axis === "y" ? el.scrollHeight - el.clientHeight : el.scrollWidth - el.clientWidth);
+  const free = (el) => { const o = getComputedStyle(el)[axis === "y" ? "overflowY" : "overflowX"]; return o === "auto" || o === "scroll" || o === "overlay"; };
+  let el = document.elementFromPoint(x, y);
+  while (el && el !== document.body && el !== document.documentElement) {
+    if (free(el) && room(el) > 1) { el.scrollBy({ left: dx, top: dy, behavior: "instant" }); return true; }
+    el = el.parentElement;
+  }
+  const doc = document.scrollingElement;
+  const hidden = [document.documentElement, document.body].some((e) => getComputedStyle(e)[axis === "y" ? "overflowY" : "overflowX"] === "hidden");
+  if (doc && !hidden) { doc.scrollBy({ left: dx, top: dy, behavior: "instant" }); return true; }
+  return false;
+}`;
+
+/** One straight finger drag (touch events on Chromium, wheel fallback elsewhere, see `hasTouchDrag`). */
+async function dragBetween(page: Page, from: { x: number; y: number }, to: { x: number; y: number }, pauseMs: number): Promise<void> {
+  if (!hasTouchDrag(page)) {
+    await page.evaluate(`(${SCROLL_UNDER_FINGER})(${from.x}, ${from.y}, ${from.x - to.x}, ${from.y - to.y})`);
+    await page.waitForTimeout(pauseMs);
+    return;
+  }
+  const session = await cdp(page);
+  const point = (p: { x: number; y: number }) => [{ x: Math.round(p.x), y: Math.round(p.y) }];
+  await session.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: point(from) });
+  const steps = 8;
+  for (let i = 1; i <= steps; i += 1) {
+    await session.send("Input.dispatchTouchEvent", {
+      type: "touchMove",
+      touchPoints: point({ x: from.x + ((to.x - from.x) * i) / steps, y: from.y + ((to.y - from.y) * i) / steps }),
+    });
+    await page.waitForTimeout(16);
+  }
+  await page.waitForTimeout(120);
+  await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+}
+
 const sessions = new WeakMap<Page, CDPSession>();
 async function cdp(page: Page): Promise<CDPSession> {
   let session = sessions.get(page);
@@ -39,16 +91,7 @@ async function cdp(page: Page): Promise<CDPSession> {
  * lifting so there is no fling: each swipe moves the content by about the drag distance.
  */
 export async function drag(page: Page, x: number, fromY: number, toY: number): Promise<void> {
-  const session = await cdp(page);
-  const point = (py: number) => [{ x: Math.round(x), y: Math.round(py) }];
-  await session.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: point(fromY) });
-  const steps = 8;
-  for (let i = 1; i <= steps; i += 1) {
-    await session.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: point(fromY + ((toY - fromY) * i) / steps) });
-    await page.waitForTimeout(16);
-  }
-  await page.waitForTimeout(120);
-  await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await dragBetween(page, { x, y: fromY }, { x, y: toY }, 120);
 }
 
 export interface ScrollerInfo {
@@ -266,17 +309,7 @@ export async function swipeHorizontalScrollers(page: Page, rootSelector: string 
   const results: SwipeResult[] = [];
   const position = async (index: number): Promise<number> =>
     (await page.evaluate(`(function () { var s = (${FIND_HSCROLLERS})(${JSON.stringify(rootSelector)})[${index}]; return s ? s.pos : 0; })()`)) as number;
-  const session = await cdp(page);
-  const dragAcross = async (y: number, fromX: number, toX: number): Promise<void> => {
-    const point = (px: number) => [{ x: Math.round(px), y: Math.round(y) }];
-    await session.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: point(fromX) });
-    for (let i = 1; i <= 8; i += 1) {
-      await session.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: point(fromX + ((toX - fromX) * i) / 8) });
-      await page.waitForTimeout(16);
-    }
-    await page.waitForTimeout(120);
-    await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-  };
+  const dragAcross = (y: number, fromX: number, toX: number): Promise<void> => dragBetween(page, { x: fromX, y }, { x: toX, y }, 120);
   for (const info of infos) {
     const result: SwipeResult = { label: `${info.label} (horizontal)`, moved: false, reachedEnd: false, swipes: 0, maxScroll: info.max };
     let last = 0;
