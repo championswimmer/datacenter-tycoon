@@ -102,10 +102,13 @@
   outline-offset: 2px;
 }
 
-/* The native radio stays in the tree (keyboard + screen readers) but is visually replaced by the segment. */
+/* The native radio stays in the tree (keyboard + screen readers) but is visually replaced by the segment. It must be sized
+   explicitly: WebKit (iOS Safari) keeps a replaced form control at its intrinsic 12 px under `inset: 0`, Chromium stretches it. */
 .radio {
   position: absolute;
   inset: 0;
+  width: 100%;
+  height: 100%;
   opacity: 0;
   margin: 0;
   cursor: pointer;

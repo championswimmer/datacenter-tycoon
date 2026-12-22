@@ -160,15 +160,62 @@ jobs:
           npm run build:web
           npm run build:web3d
 
-      - name: Visual regression and phone touch audit
+      - name: Visual regression and phone touch audit (Chromium only, the one engine with baselines)
         working-directory: packages/web-3d
-        run: npx playwright test
+        run: npx playwright test --project=chromium
 
       - name: Upload diffs and report
         if: ${{ failure() }}
         uses: actions/upload-artifact@v4
         with:
           name: web3d-visual-diffs
+          path: |
+            packages/web-3d/test-results
+            packages/web-3d/playwright-report
+          if-no-files-found: ignore
+
+  # Cross-engine coverage: the touch, a11y and storage specs on WebKit (iPhone 13 / iPad gen 7 descriptors, the closest
+  # thing to iOS Safari CI has) and desktop Firefox. Not a required check yet: it is a different engine's timing and software GL,
+  # so it reports without blocking merges until it has proven stable. Screenshot baselines never run here (Chromium only).
+  web3d-cross-engine:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    continue-on-error: true
+    container:
+      image: mcr.microsoft.com/playwright:v1.66.1-jammy
+      options: --ipc=host
+    env:
+      HOME: /root
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Playwright image matches the installed version
+        run: |
+          installed="$(node -p "require('@playwright/test/package.json').version")"
+          if [ "$installed" != "1.66.1" ]; then
+            echo "::error::@playwright/test is $installed but the container image is v1.66.1-jammy (it ships the matching Chromium, WebKit and Firefox)"
+            exit 1
+          fi
+
+      - name: Build game-logic and both clients
+        run: |
+          npm run build:logic
+          npm run build:web
+          npm run build:web3d
+
+      - name: Touch, a11y and storage specs on WebKit and Firefox
+        working-directory: packages/web-3d
+        run: npx playwright test --project=webkit-iphone --project=webkit-ipad --project=firefox-desktop
+
+      - name: Upload report
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: web3d-cross-engine-report
           path: |
             packages/web-3d/test-results
             packages/web-3d/playwright-report

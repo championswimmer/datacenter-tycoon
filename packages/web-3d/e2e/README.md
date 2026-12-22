@@ -18,6 +18,7 @@ the numbers it produces say nothing about real GPUs: see "Real-device test scrip
 | Keyboard-only full build loop (start screen → build DC → place racks → inspect → accept contract) | `npx playwright test a11y` (from `packages/web-3d`) | `a11y/keyboard.spec.ts` |
 | Throttled emulated phone (390×844, DPR 3, touch, CPU 4× via CDP) frame times of the `?bench=1&stats=1` world and a 1k-rack district / hall: rAF deltas, long frames, p50 / p95, `Performance.getMetrics`; writes `perf-results/phone-throttle.json`. SwiftShader numbers: trends, not fps. Not in `npx playwright test` (own config); nightly workflow `web3d-phone-perf.yml` | `npm run test:perf:phone -w @datacenter-tycoon/web-3d` (env `WEB3D_PERF_RACKS`, `WEB3D_PERF_SECONDS`, `WEB3D_PERF_CPU_RATE`, `WEB3D_PERF_REPORT`, `WEB3D_PREVIEW_PORT`) | `perf/phone-throttle.spec.ts`, `playwright.perf.config.ts` |
 | Contrast of HUD text and in-world labels over the rendered scene (world, district, hall; day `?tod=0.5` and night `?tod=0.9`): axe-core `color-contrast` + a pixel audit of every text run against the canvas behind it (≥ 4.5:1, large text ≥ 3:1) | `npx playwright test scene-contrast` (from `packages/web-3d`; `CONTRAST_DEBUG=1` lists every run) | `a11y/scene-contrast.spec.ts`, maths + in-page probe in `support/contrast.ts` |
+| Cross-engine: the `touch/`, `a11y/` and `storage/` specs on WebKit (`webkit-iphone` = iPhone 13, `webkit-ipad` = iPad gen 7 descriptors; the engine of iOS Safari) and desktop Firefox (`firefox-desktop`). Never the screenshot baselines. Needs both builds | `npm run test:cross-engine:docker -w @datacenter-tycoon/web-3d` (CI job `web3d-cross-engine`, not required) | `playwright.config.ts` projects; `support/browser.ts` `skipWithoutWebGL`, `support/touch.ts` `hasTouchDrag` |
 | Perf budgets (draw calls, triangles, leak check) per scene and quality tier at 1k / 5k racks | `npm run perf:budgets -w @datacenter-tycoon/web-3d` | `scripts/perf-budgets.ts` |
 | Download budgets | `npm run bundle:budgets -w @datacenter-tycoon/web-3d` (after a build) | `scripts/bundle-budgets.mjs` |
 | Assembled Pages site (`/` + `/3d/`) | `bash scripts/assemble-pages.sh` (repo root) | `scripts/check-pages-layout.mjs` |
@@ -69,3 +70,21 @@ Append `?stats=1` to see fps / frame time; `?quality=low|medium|high` pins a tie
    "reduce motion" setting: camera moves snap, racks appear without the drop-in, the sun stops, no tilt-shift.
 
 File a GitHub issue per failure and link it from the matrix row.
+
+## Cross-engine projects (WebKit and Firefox)
+
+`playwright.config.ts` has four projects: `chromium` (everything, including `visual/` baselines), and `webkit-iphone`, `webkit-ipad`,
+`firefox-desktop`, which only match `e2e/{touch,a11y,storage}/*.spec.ts`. Run them in the Playwright image (`npm run test:cross-engine:docker`);
+a plain `npx playwright test` runs all four.
+
+- **Baselines stay Chromium-only.** No per-engine PNGs; do not add `visual/` specs to the other projects.
+- **Real iOS Safari is only partly covered.** Playwright's WebKit is the same engine family, not Safari: no iOS keyboard, no URL-bar resize,
+  no real GPU, no private mode. IndexedDB failure modes (missing, `open()` throws, error event) are simulated in `storage/indexeddb-saves.spec.ts`.
+- **Swipes:** raw touch drags need CDP (Chromium only). On WebKit/Firefox `support/touch.ts` replaces a drag with a `scrollBy` on the scroll container under the finger (mobile WebKit has no `mouse.wheel`), so
+  those projects prove a scroller is reachable and its last control shows, but not `touch-action` or a canvas swallowing touches (Chromium keeps those).
+- **WebGL:** WebKit has it (software). Playwright's Firefox has none in the image (`getContext("webgl2")` is null, `webgl.force-enabled` does not help), so
+  3D specs call `skipWithoutWebGL(page)` and skip with that reason on Firefox; 2D specs, the 3D start screen and storage run everywhere. Any new spec that
+  needs the 3D scene must call it first.
+- **Real touch drags:** a spec that needs the finger to move the *camera* (not a scroller), e.g. `district-lots` "a swipe that starts on a lot pans the view", skips
+  where `hasTouchDrag(page)` is false (WebKit, Firefox). The WebKit projects default to a phone / tablet viewport: specs written for a desktop layout (`scene-contrast`,
+  the desktop `district-lots` case) pin `viewport` / `isMobile: false` themselves.

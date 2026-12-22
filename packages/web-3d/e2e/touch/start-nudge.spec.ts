@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { reduce } from "@datacenter-tycoon/game-logic";
 import { buildDatacenter, createTestGame } from "../../src/testing/gameStates.js";
-import { goToRoute, installSave, openSavedGame } from "../support/browser";
+import { goToRoute, installSave, openSavedGame, skipWithoutWebGL } from "../support/browser";
 import { paused } from "../support/saves";
 import { PHONES, auditScreen } from "../support/touch";
 
@@ -19,6 +19,7 @@ for (const phone of PHONES) {
 
     test("appears after the first rack, clear of the top bar, and Start runs the clock", async ({ page, baseURL }) => {
       test.setTimeout(120_000);
+      await skipWithoutWebGL(page);
       await installSave(page.context(), state);
       await openSavedGame(page, { baseUrl: baseURL!, query: { quality: "low" }, hash: "#/world" });
       await goToRoute(page, "#/world", "world");

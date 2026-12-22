@@ -92,6 +92,7 @@ npm run perf:budgets -w @datacenter-tycoon/web-3d      # draw calls / triangles 
 npm run bundle:budgets -w @datacenter-tycoon/web-3d    # download budgets from dist/
 npm run test:visual:docker -w @datacenter-tycoon/web-3d [-- --update-snapshots]   # screenshot regression in the Playwright image
 npx playwright test a11y                                # keyboard-only build loop (from packages/web-3d)
+npm run test:cross-engine:docker -w @datacenter-tycoon/web-3d   # touch/a11y/storage specs on WebKit (iPhone 13, iPad gen 7) + Firefox
 bash scripts/assemble-pages.sh                          # (repo root) build 2D + 3D, assemble web/dist/3d, verify the layout
 ```
 
@@ -366,7 +367,8 @@ All scenes are `SceneModule`s registered in `engine/scenes/defaultScenes.ts`. Th
 |---|---|---|---|
 | Render cost per scene and tier at 1k and 5k racks | `perf:budgets` | desktop (high/medium) ≤ 300 draw calls and ≤ 2 M triangles; low tier ≤ 150 calls and ≤ 400 k triangles; no `renderer.info` growth over scene round trips | CI job `web3d-perf` |
 | Download | `bundle:budgets` | initial ≤ 8 MB hard; regression budgets (measured + 15 %): initial 940 kB, initial JS 175 kB gzip, everything 2.075 MB, largest lazy chunk 335 kB; initial chunks must not contain `WebGLRenderer` | CI job `test` |
-| Looks | `test:visual:docker` | `maxDiffPixelRatio` 0.015 per screenshot | CI job `web3d-visual` (Playwright Docker image) |
+| Looks | `test:visual:docker` | `maxDiffPixelRatio` 0.015 per screenshot, Chromium project only | CI job `web3d-visual` (Playwright Docker image) |
+| Cross-engine | `test:cross-engine:docker` | touch/a11y/storage specs on WebKit + Firefox; no baselines; 3D specs skip where the engine has no WebGL (Firefox) | CI job `web3d-cross-engine` (not required) |
 | Throttled emulated-phone frame times (trend only, nightly, non-blocking) | `npm run test:perf:phone` | no fixed budget: sanity bounds only (frames arrive, no page errors); the JSON report has p50 / p95 and long-frame counts | workflow `web3d-phone-perf.yml` (schedule + `workflow_dispatch`), artifact `web3d-phone-perf-report`; excluded from `playwright test` (`testIgnore: **/perf/**`) |
 | Unit-level guards | `npm test` | `entryGraph.test.ts` (entry import graph is three-free), `assets:check`, shadow/tier tests | CI job `test` |
 

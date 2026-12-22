@@ -1,5 +1,5 @@
 import "./globals.js";
-import { chromium, type Browser, type BrowserContext, type Page } from "@playwright/test";
+import { chromium, test, type Browser, type BrowserContext, type Page } from "@playwright/test";
 import type { GameState } from "@datacenter-tycoon/game-logic";
 import { seedSave } from "./saves.js";
 
@@ -11,6 +11,27 @@ export const SOFTWARE_GL_ARGS = [
   "--ignore-gpu-blocklist",
   "--no-sandbox",
 ];
+
+/**
+ * Whether this browser can create a WebGL2 context at all. Headless Chromium has SwiftShader (`SOFTWARE_GL_ARGS`) and Playwright's
+ * WebKit has a software renderer, but Playwright's Firefox build has no WebGL in the CI image (neither `webgl.force-enabled` nor
+ * the software prefs change it), so 3D specs ask first and skip with a reason instead of timing out on a missing canvas.
+ */
+export async function webglAvailable(page: Page): Promise<boolean> {
+  return page.evaluate(() => {
+    try {
+      return Boolean(document.createElement("canvas").getContext("webgl2"));
+    } catch {
+      return false;
+    }
+  });
+}
+
+/** `test.skip` for a spec that needs the 3D scene, when this engine has no WebGL2 (call right after `page` is available). */
+export async function skipWithoutWebGL(page: Page): Promise<void> {
+  const ok = await webglAvailable(page);
+  test.skip(!ok, `${page.context().browser()?.browserType().name() ?? "this browser"} headless has no WebGL2, so the 3D scene cannot render`);
+}
 
 export function launchChromium(): Promise<Browser> {
   return chromium.launch({ args: SOFTWARE_GL_ARGS, executablePath: process.env.CHROME_PATH || undefined });

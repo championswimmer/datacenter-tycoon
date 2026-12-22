@@ -1,8 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
 import { buildDatacenter } from "../../src/testing/gameStates";
-import { goToRoute, installSave, openSavedGame } from "../support/browser";
+import { goToRoute, installSave, openSavedGame, skipWithoutWebGL } from "../support/browser";
 import { buildShowcase } from "../support/showcase";
-import { PHONES, drag } from "../support/touch";
+import { PHONES, drag, hasTouchDrag } from "../support/touch";
 
 /**
  * District lot labels and lot tap targets (phones, real touch input). The whole lot grid is ~1.1 km wide, so a lot is only ~35 px on a
@@ -107,6 +107,7 @@ for (const phone of PHONES) {
     test.use({ viewport: { width: phone.width, height: phone.height }, hasTouch: true, isMobile: true, reducedMotion: "reduce" });
 
     test("opens with every lot at least 44 px, labels apart, and the whole grid one zoom-out away", async ({ page, baseURL }) => {
+      await skipWithoutWebGL(page);
       await openDistrict(page, baseURL!, showcase);
       const lots = await lotsOnScreen(page);
       expect(lots.length).toBeGreaterThan(30);
@@ -130,6 +131,7 @@ for (const phone of PHONES) {
     });
 
     test("labels never overlap with nine campuses on the grid, at the default view and with the whole grid in view", async ({ page, baseURL }) => {
+      await skipWithoutWebGL(page);
       await openDistrict(page, baseURL!, crowded);
       for (const zoom of [undefined, 0.01, 0.6]) {
         if (zoom !== undefined) await zoomTo(page, zoom);
@@ -140,6 +142,7 @@ for (const phone of PHONES) {
     });
 
     test("a label that gave way still has its campus named in the Selection list", async ({ page, baseURL }) => {
+      await skipWithoutWebGL(page);
       await openDistrict(page, baseURL!, crowded);
       await zoomTo(page, 0.01);
       const shown = (await visibleLabels(page)).length;
@@ -152,6 +155,7 @@ for (const phone of PHONES) {
     });
 
     test("a tap anywhere on a free lot builds on THAT lot, and a tap on a campus's meadow enters it", async ({ page, baseURL }) => {
+      await skipWithoutWebGL(page);
       test.setTimeout(120_000);
       await openDistrict(page, baseURL!, showcase);
       const lots = await lotsOnScreen(page);
@@ -178,6 +182,8 @@ for (const phone of PHONES) {
     });
 
     test("a swipe that starts on a lot pans the view instead of selecting it", async ({ page, baseURL }) => {
+      test.skip(!hasTouchDrag(page), "needs a raw touch drag (CDP, Chromium only): Playwright's touchscreen can only tap on WebKit and Firefox");
+      await skipWithoutWebGL(page);
       await openDistrict(page, baseURL!, showcase);
       const lots = await lotsOnScreen(page);
       const start = lots.find((l) => l.kind === "free" && l.at.y > 330 && l.at.y < 520 && l.at.x > 80 && l.at.x < phone.width - 80)!;
@@ -190,6 +196,7 @@ for (const phone of PHONES) {
     });
 
     test("a tap on an infrastructure lot names it", async ({ page, baseURL }) => {
+      await skipWithoutWebGL(page);
       await openDistrict(page, baseURL!, showcase);
       await zoomTo(page, 0.01);
       const lots = await lotsOnScreen(page);
@@ -201,7 +208,10 @@ for (const phone of PHONES) {
 }
 
 test.describe("district lots on a desktop", () => {
+  // A desktop layout, whatever the project's device (the WebKit projects default to a phone / tablet viewport).
+  test.use({ viewport: { width: 1280, height: 800 }, hasTouch: false, isMobile: false });
   test("keeps full names and exact picking", async ({ page, baseURL }) => {
+    await skipWithoutWebGL(page);
     await openDistrict(page, baseURL!, showcase, false);
     await page.waitForTimeout(1200);
     const labels = await visibleLabels(page);

@@ -20,10 +20,12 @@
     "assets:licenses": "node scripts/assets/generate-licenses.mjs",
     "perf:budgets": "node --import tsx scripts/perf-budgets.ts",
     "bundle:budgets": "node scripts/bundle-budgets.mjs",
-    "test:visual": "playwright test",
-    "test:visual:update": "playwright test --update-snapshots",
+    "test:visual": "playwright test --project=chromium",
+    "test:visual:update": "playwright test --project=chromium --update-snapshots",
     "test:perf:phone": "playwright test -c playwright.perf.config.ts",
-    "test:visual:docker": "bash scripts/visual-docker.sh"
+    "test:visual:docker": "bash scripts/visual-docker.sh --project=chromium",
+    "test:cross-engine": "playwright test --project=webkit-iphone --project=webkit-ipad --project=firefox-desktop",
+    "test:cross-engine:docker": "bash scripts/visual-docker.sh --project=webkit-iphone --project=webkit-ipad --project=firefox-desktop"
   },
   "dependencies": {
     "@datacenter-tycoon/game-logic": "*",
