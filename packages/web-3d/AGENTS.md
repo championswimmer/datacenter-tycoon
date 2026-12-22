@@ -150,7 +150,7 @@ packages/web-3d/src/
   1.5 coarse-pointer with `useAdaptiveDpr` stepping down from drei's `PerformanceMonitor`. R3F re-applies ACES after a custom
   `gl` factory, so `applyRendererSettings` is called again from `onCreated`.
 - **Context loss**: `ContextLossGuard` cancels the loss event, waits, nudges `restoreContext()`, and if the browser never
-  restores it the canvas is remounted with a fresh renderer (no page reload; at most 3 per minute, then a Reload prompt).
+  restores it the canvas is remounted with a fresh renderer (no page reload; at most 3 per minute, then a Reload prompt). Unit-tested in `engine/rendererFactory.test.ts`, end to end in `e2e/context-loss.spec.ts`.
 - **Camera**: ~30° FOV, 45° pitch, yaw = `baseYawDeg` + k·90° (index 0..3, base 45° = the classic diagonal for district and
   hall), damped; target and distance are clamped to per-scene `SceneBounds`; orthographic keeps the perspective framing.
   **Projection**: the region view (district) and the datacenter hall are **always orthographic** (`projectionForScene`
