@@ -107,6 +107,7 @@
   font-size: var(--text-xs);
   font-weight: 700;
   color: var(--fg-0);
+  -webkit-tap-highlight-color: transparent;
   border: 1px solid var(--kind, var(--grid));
   border-radius: 999px;
   background: color-mix(in srgb, var(--kind, var(--grid)) 14%, var(--bg-2));
@@ -207,6 +208,8 @@
   cursor: pointer;
   touch-action: manipulation;
   -webkit-touch-callout: none;
+  /* The default flash is a square box behind the rounded icon on phones; the armed and blocked styles are the feedback. */
+  -webkit-tap-highlight-color: transparent;
   transition: transform var(--duration-fast), border-color var(--duration-fast), background var(--duration-fast),
     box-shadow var(--duration-fast);
 }
