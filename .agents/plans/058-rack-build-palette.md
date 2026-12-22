@@ -9,12 +9,12 @@ owner: web, web-3d
 
 ## Progress
 
-- [ ] **Phase 1 — game-logic query + shared palette + 2D floor**
-  - [ ] 1.1 `rackPlacementBlocker(datacenter, spec)` query in game-logic (+ tests, server-go bundle if it changes)
-  - [ ] 1.2 `--rack-compute|memory|storage|gpu` tokens (2D + sunny) used by every per-kind colour
-  - [ ] 1.3 `RackPalette` component (icons, tooltip, keyboard, touch, blocked state)
-  - [ ] 1.4 `FloorView` / `Grid` / `Slot` build mode; delete `RackPicker`
-  - [ ] 1.5 2D tutorial copy, web unit tests
+- [x] **Phase 1 — game-logic query + shared palette + 2D floor**
+  - [x] 1.1 `rackPlacementBlocker(datacenter, spec)` query in game-logic (+ tests, server-go bundle if it changes)
+  - [x] 1.2 `--rack-compute|memory|storage|gpu` tokens (2D + sunny) used by every per-kind colour
+  - [x] 1.3 `RackPalette` component (icons, tooltip, keyboard, touch, blocked state)
+  - [x] 1.4 `FloorView` / `Grid` / `Slot` build mode; delete `RackPicker`
+  - [x] 1.5 2D tutorial copy, web unit tests
 - [ ] **Phase 2 — 3D hall**
   - [ ] 2.1 `interactionStore.build` replaces `placement`; `routePick`, `planHighlights` (ghost follows hover)
   - [ ] 2.2 `BuildPalette` HUD host replaces `PlacementPanel`; layout on desktop and phones
@@ -23,6 +23,22 @@ owner: web, web-3d
   - [ ] 3.1 Update e2e specs and scripts that used the picker; add palette audits (2D and 3D, phones)
   - [ ] 3.2 Regenerate visual baselines in docker
   - [ ] 3.3 AGENTS.md / README / performance docs
+
+## Phase 1 notes (for Phases 2 and 3)
+
+- `RackPalette` props: `datacenter`, `armedSpecId`, `onArm`, `notice?`, `attention?`, `className?`. Auto-stop, Esc and `B`
+  live inside it (window listeners in the capture phase; Esc is `preventDefault`ed only while armed).
+- `@datacenter-tycoon/web/ui/floor/placeRack` exports `placeRack`, `usePlaceRack`, `checkRackPlacement` (same arguments as
+  3D's `slotLegality`), `rackBuildBlocks` and `FAILURE_MESSAGES`.
+- The palette root is a size container (`container-type: inline-size`), so its host must give it a definite width
+  (stretch it, or set `width`); in a shrink-to-fit box it collapses to zero. Four groups in one line need ≥ 820 px,
+  otherwise it is one scrolling row (2×2 from 440 px only on screens ≥ 900 px tall).
+- The host clears `notice` when the armed type changes or a placement succeeds, and bumps `attention` for "pick first".
+- 2D layout: on the floor tab, screens 681–820 px tall cap the datacenter header (it scrolls); 680 px and shorter scroll
+  the whole view with a sticky bar, as phones do.
+- e2e (3.1): `storage/indexeddb-saves.spec.ts` still looks for "click to install rack" (slot labels now end with
+  "pick a rack from the build bar" / "place <rack name>"). Playwright treats `aria-disabled` icons as disabled, so
+  clicking a blocked one needs `force: true`.
 
 ## Overview
 
