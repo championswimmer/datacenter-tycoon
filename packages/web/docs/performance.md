@@ -117,7 +117,7 @@ By late 2026 the single entry chunk had grown back to **168.67 kB gzip** (React 
 | `MoveRackModal` | rack context action | 2.17 kB | 1.88 kB |
 | `ResetGameModal` / `AudioSettingsModal` | top-bar buttons | 0.79 / 0.90 kB | 1.04 / 0.90 kB |
 
-What stays eager: start screen → `Shell` → DC floor (`FloorView`, `Grid`, `RackPicker`), the top bar, left rail and log feed, store, and game-logic. That is the whole first-paint path, so there is no loading flicker on it.
+What stays eager: start screen → `Shell` → DC floor (`FloorView`, `Grid`, the `RackPalette` build bar), the top bar, left rail and log feed, store, and game-logic. That is the whole first-paint path, so there is no loading flicker on it.
 
 **Prefetching** (`scheduleIdlePrefetch` / `useIdlePrefetch`): chunks are fetched one at a time on `requestIdleCallback` (250 ms timeout fallback), never on a Save-Data connection.
 
@@ -126,7 +126,7 @@ What stays eager: start screen → `Shell` → DC floor (`FloorView`, `Grid`, `R
 - Top bar / DC view / floor / start screen (idle): their own dialogs and the RESOURCES tab.
 - Dialog fallbacks are `null` (they open from a click on a chunk that is normally already cached); page fallbacks are a muted "Loading…" panel (`PanelFallback`).
 
-`web-3d` imports the same components through source subpaths, so the lazy `PowerView`, `LeaderboardDialog`, `ResetGameModal` and `AudioSettingsModal` boundaries apply there too; its other imports (`ContractsPage`, `FinancesPage`, `RackPicker`, …) are direct and unchanged.
+`web-3d` imports the same components through source subpaths, so the lazy `PowerView`, `LeaderboardDialog`, `ResetGameModal` and `AudioSettingsModal` boundaries apply there too; its other imports (`ContractsPage`, `FinancesPage`, `RackPalette`, …) are direct and unchanged.
 
 **Base path:** Vite resolves lazy chunk URLs against each client's `base` (`/` for 2D, `/3d/` for 3D), so the GitHub Pages layout needs no change. `packages/web-3d/scripts/check-pages-layout.mjs` (run by `scripts/assemble-pages.sh`) now checks that every chunk in each entry's `__vite__mapDeps` list resolves under its own prefix.
 

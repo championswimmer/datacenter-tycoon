@@ -1,7 +1,7 @@
 ---
 name: Rack Build Palette
 description: Strategy-game style rack placement — pick a rack type from a compact icon bar first, then keep placing it slot by slot (2D and 3D).
-status: started
+status: completed
 created: 2026-12-22
 updated: 2026-12-22
 owner: web, web-3d
@@ -19,10 +19,10 @@ owner: web, web-3d
   - [x] 2.1 `interactionStore.build` replaces `placement`; `routePick`, `planHighlights` (ghost follows hover)
   - [x] 2.2 `BuildPalette` HUD host replaces `PlacementPanel`; layout on desktop and phones
   - [x] 2.3 Right-click / Esc cancel, `SelectionList` keyboard flow, tutorial and controls copy, unit tests
-- [ ] **Phase 3 — e2e, visual baselines, docs**
-  - [ ] 3.1 Update e2e specs and scripts that used the picker; add palette audits (2D and 3D, phones)
-  - [ ] 3.2 Regenerate visual baselines in docker
-  - [ ] 3.3 AGENTS.md / README / performance docs
+- [x] **Phase 3 — e2e, visual baselines, docs**
+  - [x] 3.1 Update e2e specs and scripts that used the picker; add palette audits (2D and 3D, phones)
+  - [x] 3.2 Regenerate visual baselines in docker
+  - [x] 3.3 AGENTS.md / README / performance docs
 
 ## Phase 1 notes (for Phases 2 and 3)
 
@@ -34,8 +34,9 @@ owner: web, web-3d
   (stretch it, or set `width`); in a shrink-to-fit box it collapses to zero. Four groups in one line need ≥ 820 px,
   otherwise it is one scrolling row (2×2 from 440 px only on screens ≥ 900 px tall).
 - The host clears `notice` when the armed type changes or a placement succeeds, and bumps `attention` for "pick first".
-- 2D layout: on the floor tab, screens 681–820 px tall cap the datacenter header (it scrolls); 680 px and shorter scroll
-  the whole view with a sticky bar, as phones do.
+- 2D layout: on the floor tab, windows 521–820 px tall cap the datacenter header (it scrolls); 520 px and shorter scroll
+  the whole view with a sticky bar, as phones do. (Phase 1 drew that line at 680 px; review moved it, because a laptop
+  browser then had the wide hall's horizontal scrollbar below the last row.)
 - e2e (3.1): `storage/indexeddb-saves.spec.ts` still looks for "click to install rack" (slot labels now end with
   "pick a rack from the build bar" / "place <rack name>"). Playwright treats `aria-disabled` icons as disabled, so
   clicking a blocked one needs `force: true`.
@@ -53,6 +54,14 @@ owner: web, web-3d
 - e2e (3.1): `touch/mobile-audit.spec.ts` ("hall: rack picker…") still calls `openPlacement` and looks for `placement-panel`;
   `build-loop.e2e.mjs` still drives the `INSTALL RACK` modal. The hall visual baselines change (the bar is on screen; short
   screens show the overlay switcher icon-only).
+
+## Phase 3 notes (and review fixes)
+
+- The hall dock lives in `web-3d/src/hud/build-bar/`. It was first written to `hud/build/`, which the root `.gitignore`
+  (`build/`) silently kept out of the commits.
+- Review fixes: held Enter / Space places one rack; Control + click on a Mac is a right click; bar messages clear once
+  unblocked and do not follow the player to another datacenter; the last rack of a run is still announced.
+- e2e helpers: `web-3d/e2e/support/build.ts`.
 
 ## Overview
 

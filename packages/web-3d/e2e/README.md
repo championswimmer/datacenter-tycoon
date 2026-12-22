@@ -9,8 +9,10 @@ the numbers it produces say nothing about real GPUs: see "Real-device test scrip
 |---|---|---|
 | Visual regression: one screenshot per scene (world, district, hall) and per hall overlay | `npm run test:visual -w @datacenter-tycoon/web-3d` | `visual/scenes.spec.ts`, baselines in `visual/__screenshots__/` |
 | Same, in the official Playwright Docker image (the baseline platform; use this to create/update baselines) | `npm run test:visual:docker -w @datacenter-tycoon/web-3d [-- --update-snapshots]` | `scripts/visual-docker.sh` |
+| Rack build bar with a mouse (3D hall): tooltip, ghost, click-click placing, right drag pans, right click stops; 2D on a laptop-sized window (1366×650): wide-hall scrollbar above the bar, a held Enter places one rack | `npx playwright test e2e/build-palette` (from `packages/web-3d`; needs both builds) | `build-palette.spec.ts`, helpers in `support/build.ts` |
+| Rack build bar on phones (390×844, 360×640, real touch), 2D and 3D: on screen on load, every rack type swipeable and ≥ 44 px, tap arms, two slot taps place two, ✕ stops, a blocked type says why | `npx playwright test e2e/touch/build-palette` | `touch/build-palette.spec.ts` |
 | Region metric bars on the world map: bars, the switch, and the touch audit (swipe pans over a label, tap on a label selects its region, the sheet scrolls) | `npx playwright test region-bars` (from `packages/web-3d`; `WEB3D_PREVIEW_PORT=<port>` avoids a preview already on 4174) | `region-bars.spec.ts` |
-| Phone touch audit: every screen at 390×844 and 360×640 with real touch input (tap targets, swipe-to-last-item, no clipped page); 3D game screens + the 2D start screen / tutorial | `npx playwright test touch` (from `packages/web-3d`; needs `npm run build:web` too) | `touch/mobile-audit.spec.ts`, `touch/mobile-audit-2d.spec.ts`, helpers in `support/touch.ts` |
+| Phone touch audit: every screen at 390×844 and 360×640 with real touch input (tap targets, swipe-to-last-item, no clipped page); 3D game screens + the 2D start screen / tutorial | `npx playwright test e2e/touch` (from `packages/web-3d`; needs `npm run build:web` too) | `touch/mobile-audit.spec.ts`, `touch/mobile-audit-2d.spec.ts`, helpers in `support/touch.ts` |
 | Region view + hall are orthographic only (no projection control); zooming out past the hall's furthest zoom leaves for its region and lands on that datacenter's lot; the region opens on the whole lot grid (1440×900 and 390×844) | `npx playwright test zoom-out-exit` (from `packages/web-3d`) | `zoom-out-exit.spec.ts` |
 | First-rack "start the clock" nudge on phones (new games start paused): clear of the top bar, ≥ 44 px targets, touch audit, Start runs the clock | `npx playwright test start-nudge` (from `packages/web-3d`) | `touch/start-nudge.spec.ts` |
 | Save storage (#50) in a real browser (2D client): an old `localStorage` save is migrated into IndexedDB, a rack placed in the game survives a reload via IndexedDB, a new game saves to IndexedDB | `npx playwright test storage` (from `packages/web-3d`; needs `npm run build:web`) | `storage/indexeddb-saves.spec.ts` |
@@ -28,7 +30,10 @@ production base `/3d/`. Baselines are only valid when generated in Docker (fonts
 local non-Docker run is fine for debugging but will not match them. Updating a baseline is a deliberate act: say why in the
 commit message. The world shot uses the scene's default camera, so a deliberate change to world framing needs a new world baseline.
 
-`support/` holds the shared plumbing: `fixtures.ts` (1k/5k rack games), `showcase.ts` (the fixed-seed game for screenshots),
+A filter is matched against the whole file path, so start it with `e2e/` (`e2e/touch`, `e2e/build-palette`): a bare word can match the name of
+the checkout folder and run everything.
+
+`support/` holds the shared plumbing: `build.ts` (swipe to an icon, tap it, find tappable hall slots, read the ghost), `fixtures.ts` (1k/5k rack games), `showcase.ts` (the fixed-seed game for screenshots),
 `saves.ts` (seeds `localStorage` in the pre-#50 format, which `persist.ts` migrates into IndexedDB on first load, so every spec also exercises the migration), `browser.ts` (launch, open a saved game, wait for a settled scene).
 Specs read `window.__web3d` / `window.__web3dInteraction` / `window.__web3dProbe`, which exist only with `?debug=1`.
 
@@ -57,7 +62,7 @@ Append `?stats=1` to see fps / frame time; `?quality=low|medium|high` pins a tie
    readout and the tier auto settled on (Display settings, gear, bottom-left). Pass: world and district ≥ 50 fps on high-end
    and ≥ 30 fps on low-end phones, hall ≥ 30 fps with 1,000+ racks (a save with that many can be generated with the perf fixture).
 2. **touch** — (phones/tablets) one-finger pan, pinch zoom, two-finger twist (should snap 90°), tap a region / lot / rack to
-   select, tap an empty slot to open the rack picker and place a rack, open the inspector and move a rack. No page scroll or
+   select, pick a rack in the build bar (swipe it) and tap several empty slots, stop with ✕, open the inspector and move a rack. No page scroll or
    browser zoom while gesturing; bottom sheets do not hide the primary action.
 3. **context loss** — On mobile, switch to another app for ~30 s and back (and lock/unlock the screen). The scene must come
    back (it may flash); if not, the game must offer a Reload prompt and the save must still load. On desktop, run
@@ -66,7 +71,7 @@ Append `?stats=1` to see fps / frame time; `?quality=low|medium|high` pins a tie
    legends and the settings panel; day and night (`?tod=0.9`). Everything readable without squinting; note anything that is not.
 5. **audio** — First tap unlocks audio; build and failure chimes play, the datacenter hum rises as you zoom in, mute
    (TopBar speaker) silences everything, and nothing plays before the first interaction.
-6. **accessibility spot checks** — Keyboard: `L` opens the selection list, arrows move, Enter selects/places. Turn on the OS
+6. **accessibility spot checks** — Keyboard: `L` opens the selection list, arrows move, Enter selects/places; `B` jumps to the build bar. Turn on the OS
    "reduce motion" setting: camera moves snap, racks appear without the drop-in, the sun stops, no tilt-shift.
 
 File a GitHub issue per failure and link it from the matrix row.

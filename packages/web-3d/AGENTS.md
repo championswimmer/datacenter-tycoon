@@ -120,8 +120,8 @@ packages/web-3d/src/
 ├── scenes/world/          # world map scene (#123): `world.glb` land, region dioramas, pins, overlays, `worldUiStore`
 ├── scenes/district/       # city district scene (#129, plan 057): grid-driven generator, lots, links, traffic + steam; HUD panel in hud/district/
 ├── scenes/hall/           # datacenter hall scene (#134): layout, floor, coolant pipes, racks, cutaway, staff, overlays
-├── hud/                   # overlay HUD: pointer-events none container, `auto` panels (shared TopBar, dialogs, scene nav, HUD menu, `HudDialog` panels for the shared 2D pages, rack inspector, placement/move hosts, 3D tutorial steps, hall overlay switcher in `hud/hall/`)
-├── interaction/           # picking (hallPicking.ts, scene `pick()`), interaction store (hover/selection/placement/move), highlight frames + ghost, routePick
+├── hud/                   # overlay HUD: pointer-events none container, `auto` panels (shared TopBar, dialogs, scene nav, HUD menu, `HudDialog` panels for the shared 2D pages, rack inspector, build bar dock in `hud/build-bar/`, move host, 3D tutorial steps, hall overlay switcher in `hud/hall/`)
+├── interaction/           # picking (hallPicking.ts, scene `pick()`), interaction store (hover/selection/build/move), highlight frames + ghost, routePick
 ├── labels/                # pooled DOM in-world labels (projected on `engine.frameDone`, clipped around HUD)
 ├── audio/                 # 3D sfx + ambient hum scaling (shared attachAudioEvents handles the rest)
 ├── scene/                 # R3F <Canvas> mount (SceneCanvas), bench layout helpers
@@ -386,6 +386,14 @@ How the pieces fit:
   `npm run test:visual:docker -w @datacenter-tycoon/web-3d -- --update-snapshots` and commit the PNGs with an explanation. The game is paused and the
   clock frozen so LEDs, traffic and workers never flake. Bump the image tag in `visual-docker.sh` and `pr-tests.yml` together with `@playwright/test`.
 - **Real devices** cannot be automated; the matrix and manual script are in the plan (#159) and `e2e/README.md`.
+
+## Building racks in the hall (plan 058)
+
+- The bar is the shared 2D `RackPalette`, docked by `hud/build-bar/BuildPalette.tsx` (keyed by datacenter in `Hud`). The folder is **not** called `build/`: the root `.gitignore` ignores every `build/` directory, so files there are silently never committed.
+- `interactionStore.build` (`{ datacenterId, specId } | null`) is the armed type: `arm` / `disarm` / `askToPickRack`, and a slot click goes `routePick` → `requestPlacement` → `BuildPalette`, which places with the shared `placeRack` (`@datacenter-tycoon/web/ui/floor/placeRack`) and answers with `confirmPlacement` (the Selection list announces it; `placed` survives an auto-stop).
+- While armed: `planHighlights` draws the ghost at the hovered slot (legality from `interaction/slotStatus.ts`), the roof stays lifted (`liftHallRoof`), a click on a rack says the slot is taken, and a click on nothing keeps the type armed. Esc, a right click without drag (Control + click on a Mac) or the armed icon again stop building; a right drag pans.
+- The dock reports its height to `Hud` (`--hud-dock-height`) so bottom panels stay above it; on phones and short screens the rack inspector takes its place. Per-kind colours are the `--rack-*` tokens (`theme/sunny.css`).
+- Tests: `hud/build-loop.test.tsx`, `e2e/build-palette.spec.ts` (mouse, plus 2D laptop-window checks), `e2e/touch/build-palette.spec.ts` (phones, both clients). Specs drive the bar through `e2e/support/build.ts`.
 
 ## Accessibility (#160)
 
