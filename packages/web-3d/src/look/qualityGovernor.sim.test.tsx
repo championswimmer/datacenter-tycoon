@@ -9,6 +9,9 @@ import { act, render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const frameSubscribers = vi.hoisted(() => new Set<{ callback: () => void }>());
+const afterEffects = vi.hoisted(() => new Set<{ callback: () => void }>());
+/** Stand-in for R3F's `state.internal.frames`: frames already requested when the frame being simulated ends. */
+const r3fState = vi.hoisted(() => ({ frames: 0 }));
 
 vi.mock("@react-three/fiber", async () => {
   const react = await import("react");
@@ -23,14 +26,21 @@ vi.mock("@react-three/fiber", async () => {
         return () => void frameSubscribers.delete(subscriber);
       }, []);
     },
+    // Same contract as R3F's: after-effects run after every `useFrame` subscriber of the frame.
+    addAfterEffect: (callback: () => void) => {
+      const subscriber = { callback };
+      afterEffects.add(subscriber);
+      return () => void afterEffects.delete(subscriber);
+    },
+    useStore: () => ({ getState: () => ({ frameloop: "demand", internal: r3fState }) }),
   };
 });
 
 import { PerformanceMonitor } from "@react-three/drei/core/PerformanceMonitor.js";
-import { useFrame } from "@react-three/fiber";
 import { dprCapFor } from "../engine/dpr.js";
 import { LookSettingsStore, setLookSettingsForTests } from "./lookSettings";
 import { QUALITY_TIERS, STEP_UP_COOLDOWN_MS, STEP_UP_PROBATION_MS, type DeviceHints, type QualityTier } from "./quality";
+import { FrameTicker } from "../scene/FrameTicker";
 import { useQuality, type QualityState } from "./useQuality";
 
 const VSYNC_MS = 1000 / 60;
@@ -50,14 +60,9 @@ function Harness({ onQuality }: { onQuality: (quality: QualityState) => void }):
   return (
     <>
       <PerformanceMonitor onChange={quality.onPerformanceChange} />
-      <Ticker onFrame={quality.onFrame} />
+      <FrameTicker onFrame={quality.onFrame} />
     </>
   );
-}
-
-function Ticker({ onFrame }: { onFrame: (nowMs: number) => void }): null {
-  useFrame(() => onFrame(performance.now()));
-  return null;
 }
 
 /** Deterministic noise in [-1, 1] so frame times are not perfectly flat. */
@@ -85,10 +90,13 @@ function simulate(options: {
   startTier: QualityTier;
   seconds: number;
   cost: FrameCost;
-  /** Overrides the frame interval (idle on-demand periods). Return `undefined` to render back to back. */
+  /** Overrides the frame interval (idle on-demand periods, woken by an event, nothing requested). Return `undefined` to render back to back. */
   gapMs?: (tMs: number) => number | undefined;
+  /** Bursts of `frames` back-to-back frames (each requesting the next) followed by `idleMs` of nothing: clicks and short animations. */
+  burst?: { frames: number; idleMs: number };
 }): Run {
   frameSubscribers.clear();
+  afterEffects.clear();
   const store = new LookSettingsStore(undefined, options.hints);
   store.set({ quality: "auto", autoTier: options.startTier });
   setLookSettingsForTests(store);
@@ -118,14 +126,26 @@ function simulate(options: {
   let lastDpr = current!.dpr;
   const end = t + options.seconds * 1000;
   const start = t;
+  let inBurst = 0;
   while (t < end) {
     const tier = current!.tier;
     const cost = options.cost(tier, current!.dpr, t - start) * (1 + 0.04 * rand());
-    const gap = options.gapMs?.(t - start);
+    let gap = options.gapMs?.(t - start);
+    let requestsNext = gap === undefined;
+    if (options.burst) {
+      // the last frame of a burst requests nothing; the frame that follows it was woken by an event after the idle gap
+      const lastOfBurst = inBurst === options.burst.frames - 1;
+      requestsNext = !lastOfBurst;
+      gap = inBurst === 0 ? options.burst.idleMs : undefined;
+      inBurst = lastOfBurst ? 0 : inBurst + 1;
+    }
     // A frame takes `cost` ms; the display presents on the next vsync after that.
     t += gap ?? Math.max(VSYNC_MS, Math.ceil(cost / VSYNC_MS - 1e-9) * VSYNC_MS);
+    // Continuous rendering requests the next frame from inside this one (`invalidate()` in a frame); an idle gap does not.
+    r3fState.frames = requestsNext ? 1 : 0;
     act(() => {
       for (const subscriber of [...frameSubscribers]) subscriber.callback();
+      for (const effect of [...afterEffects]) effect.callback();
     });
     const now = current!;
     if (now.tier !== lastTier) {
@@ -229,6 +249,24 @@ describe("adaptive quality, closed loop (real useQuality + drei PerformanceMonit
     expect(run.tierChanges).toEqual([]);
     expect(run.final.tier).toBe("high");
   });
+  it("ignores bursts of slow frames between idle periods (short animations on a slow machine are not a verdict)", () => {
+    // 8 frames at 200 ms (1.6 s) every 5 s: each burst looks like 5 fps, but none lasts a monitor window
+    const run = simulate({ hints: DESKTOP, startTier: "high", seconds: 300, cost: () => 200, burst: { frames: 8, idleMs: 3400 } });
+    expect(run.tierChanges).toEqual([]);
+    expect(run.final.tier).toBe("high");
+  });
+
+  it("steps a continuously rendering 5 fps device down to the floor and settles (a slow frame gap is not idle)", () => {
+    // 200 ms per frame at every tier and pixel ratio: back-to-back frames at 5 fps. Median gap 200 ms is above the old 120 ms "idle" cut.
+    const run = simulate({ hints: DESKTOP, startTier: "high", seconds: 240, cost: () => 200 });
+    expect(run.tierChanges.map((c) => c.tier)).toEqual(["medium", "low"]);
+    expect(run.final.tier).toBe("low");
+    expect(run.final.dpr).toBe(1);
+    const lastChange = run.tierChanges[run.tierChanges.length - 1]!.tMs;
+    expect(run.samples.filter((s) => s.tMs > lastChange).every((s) => s.tier === "low")).toBe(true);
+    expect(lastChange).toBeLessThan(180_000);
+  });
+
   it("settles within a bounded number of transitions for any device speed (grid of tier costs, 10 simulated minutes each)", () => {
     const failures: string[] = [];
     for (const hints of [PHONE, DESKTOP]) {

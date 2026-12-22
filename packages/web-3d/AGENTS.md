@@ -296,8 +296,12 @@ When the EFFECTIVE cooling type (`RenderDatacenter.infrastructure.coolingType`) 
 - **Pitfall:** R3F's `TiltShift` defaults `blendFunction` to 0 and brightens the frame; we pass `BlendFunction.NORMAL`.
 - **Tiers** (`quality.ts`): low / medium / high toggle AO, tilt-shift, bloom + AO resolution, shadow map size, DPR cap and
   `districtQuality`. Phones (coarse pointer) start on low and auto stops at medium. `useQuality` drives the drei
-  `PerformanceMonitor` (DPR ladder first, then tier steps; verdicts are ignored when frames are not continuous, because
-  `frameloop="demand"` idles look like low fps). Hysteresis in `governTier`: a tier step needs the pixel ratio to have been at its floor (down) / cap (up) for the judged window, a step up waits `STEP_UP_COOLDOWN_MS` (60 s) after a step down, and a step up undone within `STEP_UP_PROBATION_MS` lowers the auto ceiling. `look/qualityGovernor.sim.test.tsx` drives the real `useQuality` + drei `PerformanceMonitor` with a virtual clock and stubbed frame costs (down when slow, up when fast, bounded transitions over 10 simulated minutes); extend it when you touch the governor. Prefs persist in `dctycoon.web3d.look.v1`. `prefers-reduced-motion` drops tilt-shift
+  `PerformanceMonitor` (DPR ladder first, then tier steps; verdicts are ignored unless the demand loop has been driving itself for
+  a full monitor window, because `frameloop="demand"` idles look like low fps). The idle signal is the renderer's own, not the frame gap:
+  `scene/FrameTicker.tsx` reports after every frame whether another frame was already requested (`internal.frames > 0`, i.e. an
+  `invalidate()` from inside the frame), and `FrameContinuity` (`look/quality.ts`) trusts verdicts after ≥ 2.5 s of such chained frames. A
+  5 fps device that keeps rendering is therefore judged (and steps down); a page that renders on clicks, or short bursts of animation
+  between idle periods, never is. `look/qualityGovernor.sim.test.tsx` covers both. Hysteresis in `governTier`: a tier step needs the pixel ratio to have been at its floor (down) / cap (up) for the judged window, a step up waits `STEP_UP_COOLDOWN_MS` (60 s) after a step down, and a step up undone within `STEP_UP_PROBATION_MS` lowers the auto ceiling. `look/qualityGovernor.sim.test.tsx` drives the real `useQuality` + drei `PerformanceMonitor` with a virtual clock and stubbed frame costs (down when slow, up when fast, bounded transitions over 10 simulated minutes); extend it when you touch the governor. Prefs persist in `dctycoon.web3d.look.v1`. `prefers-reduced-motion` drops tilt-shift
   and freezes the sun.
 - **QA URL flags** (not persisted): `?quality=low|medium|high|auto`, `?fx=-ao,-bloom,-tilt,-lut,-smaa,-post`,
   `?tod=0..1` (pin the district's time of day).
@@ -434,7 +438,7 @@ How the pieces fit:
 - **Hash bridge revert:** setting `#/dc/<id>` (or `#/region/<id>`) right after a fresh load while the route is still `#/world` can be rewritten back to `#/world` by
   `useHashPanels` (`hud/hudPanels.ts`: a bare `#/dc/<id>` is the 2D "close DC panel" action and re-syncs to the last scene route). Navigating world → district → hall, or
   using `engine.navigate`, works; the e2e specs go through the district. Fixing it needs a decision on the 2D hash grammar, so it is only documented here.
-- `frameloop="demand"` idles look like low fps to `PerformanceMonitor`; verdicts are ignored when frames are not continuous.
+- `frameloop="demand"` idles look like low fps to `PerformanceMonitor`; verdicts are ignored unless frames were chained (each requested its successor) for a full window. A slow device that only renders short bursts (< 2.5 s) between idle periods never gets a verdict.
 - The TopBar's alert toast is an in-flow strip under the bar in 3D (`--alert-position: relative` in `sunny.css`): the HUD measures the bar's
   height into `--hud-top`, so sheets, drawers, the overlay switcher and the tutorial card all start below it and can never be covered.
 - `renderer.info` counters in headless Chromium (SwiftShader) are exact, but frame times are not representative of GPUs.

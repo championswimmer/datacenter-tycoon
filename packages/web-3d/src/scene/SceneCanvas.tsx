@@ -5,6 +5,7 @@ import type { WebGLRenderer } from "three";
 import { AssetLoader, createGltfBackend } from "../engine/assetLoader.js";
 import type { Engine } from "../engine/engine.js";
 import { DebugProbe } from "./DebugProbe.js";
+import { FrameTicker } from "./FrameTicker.js";
 import { LoadingOverlay } from "../engine/LoadingOverlay.js";
 import { SceneHost } from "../engine/SceneHost.js";
 import { useRenderModel } from "../model/useRenderModel.js";
@@ -217,11 +218,5 @@ function FpsProbe({ onSample }: { onSample: (text: string) => void }) {
       last.current = now;
     }
   });
-  return null;
-}
-
-/** Feeds frame timestamps to the quality governor so on-demand idle gaps are not mistaken for slow frames. */
-function FrameTicker({ onFrame }: { onFrame: (nowMs: number) => void }) {
-  useFrame(() => onFrame(performance.now()));
   return null;
 }
