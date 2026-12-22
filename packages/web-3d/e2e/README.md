@@ -85,3 +85,6 @@ a plain `npx playwright test` runs all four.
 - **WebGL:** WebKit has it (software). Playwright's Firefox has none in the image (`getContext("webgl2")` is null, `webgl.force-enabled` does not help), so
   3D specs call `skipWithoutWebGL(page)` and skip with that reason on Firefox; 2D specs, the 3D start screen and storage run everywhere. Any new spec that
   needs the 3D scene must call it first.
+- **Real touch drags:** a spec that needs the finger to move the *camera* (not a scroller), e.g. `district-lots` "a swipe that starts on a lot pans the view", skips
+  where `hasTouchDrag(page)` is false (WebKit, Firefox). The WebKit projects default to a phone / tablet viewport: specs written for a desktop layout (`scene-contrast`,
+  the desktop `district-lots` case) pin `viewport` / `isMobile: false` themselves.

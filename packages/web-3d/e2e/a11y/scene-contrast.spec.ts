@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { PERFORMANCE_FIXTURE_PROFILES, createCustomPerformanceFixture } from "@datacenter-tycoon/game-logic/perf/fixtures";
-import { goToRoute, installSave, openSavedGame } from "../support/browser";
+import { goToRoute, installSave, openSavedGame, skipWithoutWebGL } from "../support/browser";
 import { collectTextRuns, requiredRatio, worstContrast, type Pixels, type TextRun } from "../support/contrast";
 import { paused } from "../support/saves";
 
@@ -41,6 +41,8 @@ const SCENES: Array<{ name: SceneName; hash: string; minLabels: number }> = [
   { name: "district", hash: `#/region/${regionId}`, minLabels: 1 },
   { name: "hall", hash: `#/dc/${hallId}`, minLabels: 1 },
 ];
+// A desktop layout in every engine (the WebKit projects default to a phone / tablet viewport, where labels give way by design).
+test.use({ viewport: { width: 1280, height: 800 }, hasTouch: false, isMobile: false });
 const TIMES = [
   { name: "day", tod: "0.5" },
   { name: "night", tod: "0.9" },
@@ -132,6 +134,7 @@ async function openScene(page: Page, baseURL: string, scene: (typeof SCENES)[num
 for (const scene of SCENES) {
   for (const time of TIMES) {
     test(`${scene.name} by ${time.name}: label and HUD text over the scene meets WCAG AA`, async ({ page, baseURL }) => {
+      await skipWithoutWebGL(page);
       test.setTimeout(180_000);
       await openScene(page, baseURL!, scene, time.tod);
       const audit = await auditPage(page, `${scene.name}/${time.name}`);
@@ -146,6 +149,7 @@ for (const scene of SCENES) {
 // Negative control: the audit is only worth anything if it can fail. Strip the labels' backing plates (what keeps white
 // text readable over grass, roofs and water) and the pixel audit must flag them.
 test("control: labels without their backing plate are caught", async ({ page, baseURL }) => {
+  await skipWithoutWebGL(page);
   test.setTimeout(180_000);
   await openScene(page, baseURL!, SCENES[1]!, "0.5");
   await page.addStyleTag({ content: "[data-label-id] { background: transparent !important; }" });
