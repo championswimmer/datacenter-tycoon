@@ -114,7 +114,8 @@
 .hudMeta {
   font-family: var(--font-mono);
   font-size: 0.6rem;
-  color: var(--fg-3);
+  /* Readable text, not decoration: 3D lifts it off `--fg-3` (3.2:1 on cream) via `--topbar-meta-fg`. */
+  color: var(--topbar-meta-fg, var(--fg-3));
   letter-spacing: 0.06em;
   white-space: nowrap;
 }
