@@ -48,7 +48,7 @@ export default defineConfig({
       name: "chromium",
       use: { ...devices["Desktop Chrome"], viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1, launchOptions: { args: SOFTWARE_GL_ARGS } },
     },
-    // Cross-engine coverage (#193): touch, a11y and storage specs only. Real iOS Safari = WebKit, so these catch what Chromium's
+    // Cross-engine coverage: touch, a11y and storage specs only. Real iOS Safari = WebKit, so these catch what Chromium's
     // touch emulation cannot (IndexedDB behaviour, 100vh/viewport quirks, WebKit event ordering). The baselines in
     // `e2e/visual` never run here, and no per-engine baselines are added.
     { name: "webkit-iphone", testMatch: CROSS_ENGINE_SPECS, use: { ...devices["iPhone 13"], reducedMotion: "reduce", colorScheme: "light" } },

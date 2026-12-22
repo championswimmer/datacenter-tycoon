@@ -174,7 +174,7 @@ jobs:
             packages/web-3d/playwright-report
           if-no-files-found: ignore
 
-  # Cross-engine coverage (#193): the touch, a11y and storage specs on WebKit (iPhone 13 / iPad gen 7 descriptors, the closest
+  # Cross-engine coverage: the touch, a11y and storage specs on WebKit (iPhone 13 / iPad gen 7 descriptors, the closest
   # thing to iOS Safari CI has) and desktop Firefox. Not a required check yet: it is a different engine's timing and software GL,
   # so it reports without blocking merges until it has proven stable. Screenshot baselines never run here (Chromium only).
   web3d-cross-engine:
