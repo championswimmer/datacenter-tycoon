@@ -37,10 +37,10 @@ describe("SettingsPanel", () => {
     expect(screen.getByRole("radio", { name: "Auto" })).toBeTruthy();
   });
 
-  it("explains reduced motion and the orthographic AO fallback", () => {
+  it("explains reduced motion, and no longer claims AO is skipped in orthographic mode", () => {
     render(<SettingsPanel settings={settings} projection="orthographic" reducedMotion onQuality={noop} onDayNight={noop} onProjection={noop} />);
     expect(screen.getByText(/reduced motion/i)).toBeTruthy();
-    expect(screen.getByText(/ambient occlusion is skipped/i)).toBeTruthy();
+    expect(screen.queryByText(/ambient occlusion is skipped/i)).toBeNull();
   });
 });
 

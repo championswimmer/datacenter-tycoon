@@ -17,7 +17,7 @@ export interface QualitySettings {
   tier: QualityTier;
   /** Run the pmndrs `EffectComposer` at all. When false the renderer tone-maps and MSAA antialiases directly. */
   postprocessing: boolean;
-  /** N8AO ambient occlusion (perspective cameras only). */
+  /** N8AO ambient occlusion (perspective and orthographic cameras alike). */
   ao: boolean;
   aoHalfRes: boolean;
   aoQuality: "performance" | "low" | "medium" | "high";

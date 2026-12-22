@@ -82,7 +82,6 @@ export function SettingsPanel({ settings, projection, reducedMotion, onQuality, 
               </label>
             ))}
           </div>
-          {projection === "orthographic" && <p className={styles.hint}>Ambient occlusion is skipped in orthographic mode.</p>}
         </fieldset>
       )}
 

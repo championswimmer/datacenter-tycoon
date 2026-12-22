@@ -1,6 +1,5 @@
 import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useMemo, type ReactNode, type RefObject } from "react";
-import type { OrthographicCamera } from "three";
 import { subscribeTickFraction, getTickFraction } from "@datacenter-tycoon/web/store/tickFractionStore";
 import { applyRendererSettings, setToneMappingOwner } from "../engine/rendererFactory.js";
 import { getActiveEngine } from "../interaction/engineRegistry.js";
@@ -86,10 +85,5 @@ export function LookRig({ settings, dayNight, reducedMotion, sim, children }: Lo
     if (clock) controller.update(camera, size.width / Math.max(size.height, 1), clock, getTickFraction());
   });
 
-  const orthographic = (camera as OrthographicCamera).isOrthographicCamera === true;
-  return settings.postprocessing ? (
-    <LookEffects settings={settings} orthographic={orthographic}>
-      {children}
-    </LookEffects>
-  ) : null;
+  return settings.postprocessing ? <LookEffects settings={settings}>{children}</LookEffects> : null;
 }
