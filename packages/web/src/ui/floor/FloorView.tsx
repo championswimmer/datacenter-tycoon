@@ -1,4 +1,5 @@
-import { Suspense, useCallback, useMemo, useRef, useState, type MouseEvent } from "react";
+import { Suspense, useCallback, useContext, useMemo, useRef, useState, type MouseEvent } from "react";
+import { createPortal } from "react-dom";
 import { RACK_CATALOG } from "@datacenter-tycoon/game-logic";
 import type { DatacenterId, RackPlacementId, RackSpecId } from "@datacenter-tycoon/game-logic";
 import { useSelector, useGameDispatch } from "../../store/storeContext.js";
@@ -12,6 +13,7 @@ import {
 import { Grid } from "./Grid.js";
 import { RackPalette } from "./RackPalette.js";
 import { usePlaceRack } from "./placeRack.js";
+import { BuildDockContext } from "./buildDock.js";
 import { lazyWithPreload, useIdlePrefetch } from "../lazy.js";
 import styles from "./FloorView.module.css";
 
@@ -36,6 +38,7 @@ export function FloorView({ dcId }: FloorViewProps) {
   );
   const dispatch = useGameDispatch();
   const placeRack = usePlaceRack();
+  const buildDock = useContext(BuildDockContext);
   useIdlePrefetch(FLOOR_IDLE_PREFETCH);
 
   const [movePlacementId, setMovePlacementId] = useState<RackPlacementId | null>(null);
@@ -100,6 +103,17 @@ export function FloorView({ dcId }: FloorViewProps) {
 
   if (!datacenter) return null;
 
+  const palette = (
+    <RackPalette
+      className={styles.dock}
+      datacenter={datacenter}
+      armedSpecId={armedSpecId}
+      onArm={handleArm}
+      notice={notice}
+      attention={attention}
+    />
+  );
+
   return (
     <div className={styles.floor} data-testid="floor-view">
       <div className={styles.stage} onContextMenu={handleContextMenu}>
@@ -117,14 +131,7 @@ export function FloorView({ dcId }: FloorViewProps) {
         />
       </div>
 
-      <RackPalette
-        className={styles.dock}
-        datacenter={datacenter}
-        armedSpecId={armedSpecId}
-        onArm={handleArm}
-        notice={notice}
-        attention={attention}
-      />
+      {buildDock === undefined ? palette : buildDock && createPortal(palette, buildDock)}
 
       {movePlacementId && (
         <Suspense fallback={null}>

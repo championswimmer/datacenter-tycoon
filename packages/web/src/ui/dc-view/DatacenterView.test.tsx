@@ -146,3 +146,29 @@ describe("DatacenterView maintenance staffing controls", () => {
     expect(screen.getByText("Regional staff exhausted")).toBeTruthy();
   });
 });
+
+describe("DatacenterView build bar", () => {
+  it("docks the floor's build bar beside the tab panel, inside the view, and only on the floor tab", () => {
+    const { state, dcId } = buildState();
+    const store = createGameStore(state);
+    const ui = (tab: "floor" | "contracts") => (
+      <StoreProvider store={store}>
+        <DatacenterView dcId={dcId} tab={tab} />
+      </StoreProvider>
+    );
+    const { rerender, container } = render(ui("floor"));
+
+    const palettes = screen.getAllByTestId("rack-palette");
+    expect(palettes).toHaveLength(1);
+    // A direct-child slot of the scroller, so it can stick to the bottom of the whole view on phones.
+    expect(palettes[0]!.parentElement!.parentElement).toBe(container.firstElementChild);
+    expect(screen.getByRole("tabpanel").contains(palettes[0]!)).toBe(false);
+
+    fireEvent.click(palettes[0]!.querySelector('[data-spec-id="C1"]')!);
+    fireEvent.click(screen.getByRole("button", { name: /^Empty slot row A position 1 / }));
+    expect(store.getState().datacenters[0]!.placements).toHaveLength(1);
+
+    rerender(ui("contracts"));
+    expect(screen.queryByTestId("rack-palette")).toBeNull();
+  });
+});

@@ -258,6 +258,24 @@
   overflow: var(--embed-overflow, auto);
 }
 
+/* ── Build bar slot (floor tab) ───────────────────────────── */
+
+.buildDock {
+  flex-shrink: 0;
+  margin-top: auto;
+  min-width: 0;
+}
+
+/* Where the whole view scrolls (phones, very short screens) the bar sticks to the bottom of the screen from the start.
+   It stays in the flow after the floor, so it never hides the last slot. */
+@media (max-width: 767px), (max-height: 680px) {
+  .buildDock {
+    position: sticky;
+    bottom: 0;
+    z-index: var(--z-raised);
+  }
+}
+
 /* ── Not found ────────────────────────────────────────────── */
 
 .notFound {

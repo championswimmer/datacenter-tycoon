@@ -278,7 +278,7 @@ export const RackPalette = memo(function RackPalette({
   const tipIndex = hovered ?? focused;
   const tipSpec = tipIndex === null ? null : SPECS[tipIndex]!;
 
-  const idleText = touch ? "Tap a rack, then tap slots" : "Pick a rack, then click slots — B";
+  const idleText = touch ? "Tap a rack, then tap slots" : "Pick a rack, then click slots";
   const armedText = armedSpec
     ? touch
       ? `Placing ${specSummary(armedSpec)}`
@@ -286,6 +286,8 @@ export const RackPalette = memo(function RackPalette({
     : null;
   const statusText = message?.text ?? armedText ?? idleText;
   const tone = message ? "alert" : armedSpec ? "armed" : "idle";
+  // The hotkey only means something with a keyboard at hand.
+  const showKeycap = tone === "idle" && !touch;
 
   let index = -1;
   return (
@@ -298,7 +300,15 @@ export const RackPalette = memo(function RackPalette({
       {attention !== initialAttention && <span key={attention} className={styles.pulse} aria-hidden="true" />}
 
       <div className={styles.status} data-kind={armedSpec?.kind}>
-        <p className={styles.statusText} data-tone={tone} role="status" aria-live="polite">{statusText}</p>
+        <p className={styles.statusText} data-tone={tone} role="status" aria-live="polite">
+          {statusText}
+          {showKeycap && (
+            <kbd className={styles.keycap} title="Press B to focus the build bar">
+              <span aria-hidden="true">B</span>
+              <span className={styles.srOnly}>. Press B to focus the build bar</span>
+            </kbd>
+          )}
+        </p>
         {armedSpec && (
           <button type="button" className={styles.stop} onClick={() => onArm(null)} aria-label={`Stop placing ${armedSpec.id}`}>
             <span aria-hidden="true">✕</span>
@@ -319,6 +329,7 @@ export const RackPalette = memo(function RackPalette({
           role="toolbar"
           aria-label="Build racks"
           aria-orientation="horizontal"
+          aria-keyshortcuts="B"
           onKeyDown={onToolbarKeyDown}
           onPointerDown={onPointerDown}
         >

@@ -316,6 +316,25 @@ describe("RackPalette", () => {
     rerender({ notice: "Pick a rack from the build bar first", attention: 2 });
     expect(status()).toBe("Pick a rack from the build bar first");
     rerender({ notice: null, attention: 2 });
-    expect(status()).toBe("Pick a rack, then click slots — B");
+    expect(status()).toContain("Pick a rack, then click slots");
+  });
+
+  describe("idle hint", () => {
+    const keycap = () => screen.getByRole("status").querySelector("kbd");
+
+    it("ends in a B keycap that says what the key does", () => {
+      renderPalette();
+      expect(keycap()?.getAttribute("title")).toBe("Press B to focus the build bar");
+      expect(status()).toBe("Pick a rack, then click slotsB. Press B to focus the build bar");
+      fireEvent.click(item("C1"));
+      expect(keycap()).toBeNull();
+    });
+
+    it("says tap, with no keycap, on touch", () => {
+      renderPalette();
+      pointer(item("C1"), "pointerdown", "touch");
+      expect(status()).toBe("Tap a rack, then tap slots");
+      expect(keycap()).toBeNull();
+    });
   });
 });

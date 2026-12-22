@@ -58,6 +58,32 @@
   color: var(--fg-1);
 }
 
+.keycap {
+  display: inline-block;
+  min-width: 18px;
+  margin-left: 8px;
+  padding: 0 4px;
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  font-weight: 800;
+  line-height: 14px;
+  text-align: center;
+  color: var(--fg-0);
+  background: var(--bg-3);
+  border: 1px solid var(--fg-2);
+  border-bottom-width: 3px;
+  border-radius: 4px;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 .statusText[data-tone="armed"] {
   color: var(--fg-0);
   font-weight: 700;
