@@ -13,6 +13,7 @@ import {
 	datacenterUsage,
 	isLiveContractStatus,
 	rackCapacity,
+	rackPlacementBlocker,
 	summarizeAllDatacenterOperationalCapacities,
 } from "../index.js";
 import type {
@@ -548,6 +549,52 @@ test("canPlaceRack allows tier-3 racks in liquid-cooled datacenters when budgets
 	const datacenter = makeDatacenter(DATACENTER_CATALOG.hyperscale, [placement("rack-1", "G2", 0, 0)]);
 
 	assert.deepEqual(canPlaceRack(datacenter, RACK_CATALOG.C3, { row: 0, position: 1 }), { ok: true });
+});
+
+test("rackPlacementBlocker is null when the rack fits in some free slot", () => {
+	const datacenter = makeDatacenter(DATACENTER_CATALOG.garage, [placement("rack-1", "C1", 0, 0)]);
+
+	assert.equal(rackPlacementBlocker(datacenter, RACK_CATALOG.M1), null);
+});
+
+test("rackPlacementBlocker reports a full hall before any datacenter-wide budget", () => {
+	const { rows, positionsPerRow } = DATACENTER_CATALOG.garage;
+	const full = makeDatacenter(
+		DATACENTER_CATALOG.garage,
+		Array.from({ length: rows * positionsPerRow }, (_, index) =>
+			placement(`rack-${index}`, "C0", Math.floor(index / positionsPerRow), index % positionsPerRow),
+		),
+	);
+
+	assert.equal(rackPlacementBlocker(full, RACK_CATALOG.C0), "no_free_slot");
+	// Tier 3 in an air-cooled hall is also illegal, but there is nowhere to put it in the first place.
+	assert.equal(rackPlacementBlocker(full, RACK_CATALOG.C3), "no_free_slot");
+});
+
+test("rackPlacementBlocker returns the same datacenter-wide reason canPlaceRack gives for any free slot", () => {
+	const cases: Array<[string, Datacenter]> = [
+		["cooling_type_mismatch", makeDatacenter(DATACENTER_CATALOG.garage)],
+		[
+			"insufficient_power",
+			makeDatacenter(DATACENTER_CATALOG.warehouse, [placement("rack-1", "G2", 0, 0)], { powerCapacityKw: 8 }),
+		],
+		[
+			"insufficient_cooling",
+			makeDatacenter(DATACENTER_CATALOG.hyperscale, [placement("rack-1", "C2", 0, 0)], {
+				coolingCapacityBtuPerHr: 20_000,
+			}),
+		],
+		[
+			"insufficient_bandwidth",
+			makeDatacenter(DATACENTER_CATALOG.warehouse, [placement("rack-1", "G2", 0, 0)], { bandwidthGbps: 40 }),
+		],
+	];
+
+	for (const [reason, datacenter] of cases) {
+		const spec = reason === "cooling_type_mismatch" ? RACK_CATALOG.C3 : RACK_CATALOG.G2;
+		assert.equal(rackPlacementBlocker(datacenter, spec), reason);
+		assert.deepEqual(canPlaceRack(datacenter, spec, { row: 0, position: 1 }), { ok: false, reason });
+	}
 });
 
 // --- Regression: expired / cancelled contracts must NOT commit capacity ---
