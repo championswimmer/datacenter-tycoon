@@ -3,7 +3,7 @@ import { projectRenderModel } from "../model/renderModel";
 import { HALL_DC, createHallState } from "../scenes/hall/hallTestFixture";
 import { generateDistrict } from "../scenes/district/districtGenerator";
 import { layoutDistrict } from "../scenes/district/districtLayout";
-import { districtLabels, hallLabels, infrastructureLabel, regionLabels } from "./labelSources";
+import { DISTRICT_COMPACT_BELOW_SCALE, compactDatacenterName, districtLabels, hallLabels, infrastructureLabel, regionLabels } from "./labelSources";
 
 describe("label sources (#145)", () => {
   it("hall: one label per repairing rack with its progress, plus a breach banner", () => {
@@ -28,6 +28,31 @@ describe("label sources (#145)", () => {
     expect(labels.map((l) => l.id)).toEqual([`dc:${dc.id}`, `breach:${dc.id}`, `repair:${dc.id}`]);
     expect(labels[0]!.text).toBe(dc.name);
     expect(new Set(labels.map((l) => l.y)).size).toBe(3);
+  });
+
+  it("district: every label takes part in collision avoidance with a short form, alerts outranking names", () => {
+    const state = createHallState({ racks: 8, repairing: [0, 1] });
+    const model = projectRenderModel(state);
+    const dc = model.datacenters.get(HALL_DC)!;
+    const district = generateDistrict(model.seed, String(dc.regionId), model.regions.get(dc.regionId)!.grid);
+    const layout = layoutDistrict(district, [{ id: String(dc.id), specId: String(dc.specId), builtAtTick: dc.builtAtTick, lotId: dc.lotId, grid: dc.grid }]);
+    const labels = districtLabels(layout, model, new Set([String(dc.id)]));
+    expect(labels.every((l) => l.avoidOverlap === true)).toBe(true);
+    const [name, breach, repair] = labels;
+    expect(breach).toMatchObject({ text: "⚠ Contract breach", compactText: "⚠ Breach", compactBelowScale: DISTRICT_COMPACT_BELOW_SCALE });
+    expect(repair).toMatchObject({ text: "🔧 2 repairing", compactText: "🔧 2" });
+    expect(Math.min(breach!.priority!, repair!.priority!)).toBeGreaterThan(name!.priority!);
+    const site = layout.infrastructure[0]!;
+    expect(infrastructureLabel(layout, site.lotId)!.avoidOverlap).toBe(true);
+  });
+
+  it("compactDatacenterName drops the generic tail, else truncates, else offers nothing", () => {
+    expect(compactDatacenterName("Warehouse Datacenter")).toBe("Warehouse");
+    expect(compactDatacenterName("Hyperscale Campus")).toBe("Hyperscale");
+    expect(compactDatacenterName("Frankfurt Data Center")).toBe("Frankfurt");
+    expect(compactDatacenterName("Datacenter")).toBe(undefined);
+    expect(compactDatacenterName("Northern Virginia Edge Node 7")).toBe("Northern Vi…");
+    expect(compactDatacenterName("Garage")).toBe(undefined);
   });
 
   it("district: an infrastructure lot is named only while it is the hovered lot", () => {

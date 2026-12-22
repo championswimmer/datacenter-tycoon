@@ -9,7 +9,7 @@
  * - The projection / clipping math (`projectLabels`) is separate from the DOM writes so it can be measured on its own
  *   (< 1 ms for thousands of labels) and DOM writes only happen for labels whose rounded screen position changed.
  */
-import { Vector3, type Camera } from "three";
+import { Vector3, type Camera, type OrthographicCamera } from "three";
 import { estimateLabelWidth, resolveLabelOverlaps, type LabelBox, type ResolvedLabel } from "./labelCollisions";
 
 export type LabelKind = "region" | "datacenter" | "alert";
@@ -59,6 +59,12 @@ export interface LabelSpec {
   /** Shorter text (e.g. the code without the city) used when the full label would collide. */
   compactText?: string;
   /**
+   * Level of detail by zoom: while the ground scale (CSS px per metre on an orthographic camera) is below this, the label shows its
+   * `compactText` even when nothing collides, so zoomed-out views do not flip between long and short names as neighbours move.
+   * Needs `avoidOverlap` and `compactText`.
+   */
+  compactBelowScale?: number;
+  /**
    * Bar rows drawn under the text. Updated in place; when space is tight the layer drops them (before it hides the
    * label) — see `resolveLabelOverlaps`. Needs `avoidOverlap` to be collision aware.
    */
@@ -85,6 +91,14 @@ const LABEL_HALF_WIDTH = 60;
 const LABEL_HEIGHT = 24;
 /** Box height used by the collision resolver (18px line + 2×2px padding). */
 const LABEL_BOX_HEIGHT = 22;
+
+/** CSS px per metre on the ground of an orthographic camera (1 unit on screen = 1 m at any zoom); `Infinity` for a perspective camera. */
+export function groundScale(camera: Camera, viewportHeight: number): number {
+  const ortho = camera as Partial<OrthographicCamera>;
+  if (!ortho.isOrthographicCamera || ortho.top === undefined || ortho.bottom === undefined) return Number.POSITIVE_INFINITY;
+  const zoom = ortho.zoom ?? 1;
+  return (viewportHeight * zoom) / (ortho.top - ortho.bottom);
+}
 
 /** Projects `specs` to `out` (resized as needed) and applies the clip rules. Pure math: no DOM. */
 export function projectLabels(
@@ -227,7 +241,7 @@ export class LabelLayer {
   /** Replaces the label set. Cheap no-op when the (id, text, tone) content and positions are unchanged. */
   setLabels(specs: readonly LabelSpec[]): void {
     const chosen = specs.length > this.pool.length ? [...specs].sort((a, b) => (b.priority ?? 0) - (a.priority ?? 0)).slice(0, this.pool.length) : specs;
-    const key = chosen.map((s) => `${s.id}|${s.kind}|${s.text}|${s.tone ?? ""}|${s.compactText ?? ""}|${s.avoidOverlap ? 1 : 0}|${barsKey(s.bars)}|${s.x.toFixed(2)},${s.y.toFixed(2)},${s.z.toFixed(2)}`).join("\n");
+    const key = chosen.map((s) => `${s.id}|${s.kind}|${s.text}|${s.tone ?? ""}|${s.compactText ?? ""}|${s.compactBelowScale ?? ""}|${s.avoidOverlap ? 1 : 0}|${barsKey(s.bars)}|${s.x.toFixed(2)},${s.y.toFixed(2)},${s.z.toFixed(2)}`).join("\n");
     if (key === this.dataKey) return;
     this.dataKey = key;
     this.active = [...chosen];
@@ -280,11 +294,11 @@ export class LabelLayer {
    * `cameraKey` (e.g. the camera matrix elements) lets a caller skip the work entirely when nothing moved.
    */
   update(camera: Camera, width: number, height: number): void {
-    const cameraKey = `${width}x${height}|${camera.matrixWorld.elements.join(",")}|${(camera as { zoom?: number }).zoom ?? 1}`;
+    const cameraKey = `${width}x${height}|${camera.matrixWorld.elements.join(",")}|${(camera as { zoom?: number }).zoom ?? 1}|${(camera as { top?: number }).top ?? ""}`;
     if (cameraKey === this.lastCameraKey) return;
     this.lastCameraKey = cameraKey;
     projectLabels(this.active, camera, width, height, this.occluders, this.placements);
-    const collisions = this.resolveCollisions(width, height);
+    const collisions = this.resolveCollisions(camera, width, height);
     for (let i = 0; i < this.active.length; i++) {
       const label = this.orderedPool[i]!;
       const placement = this.placements[i]!;
@@ -322,10 +336,11 @@ export class LabelLayer {
   }
 
   /** Collision avoidance for the labels that opted in (`avoidOverlap`) and are currently on screen; keyed by active index. */
-  private resolveCollisions(width: number, height: number): Map<number, ResolvedLabel> {
+  private resolveCollisions(camera: Camera, width: number, height: number): Map<number, ResolvedLabel> {
     const out = new Map<number, ResolvedLabel>();
     const boxes: LabelBox[] = [];
     const indices: number[] = [];
+    const scale = groundScale(camera, height);
     this.active.forEach((spec, i) => {
       const placement = this.placements[i]!;
       if (!spec.avoidOverlap) return;
@@ -341,6 +356,7 @@ export class LabelLayer {
         width: estimateLabelWidth(spec.text),
         height: LABEL_BOX_HEIGHT,
         compactWidth: spec.compactText !== undefined ? estimateLabelWidth(spec.compactText) : undefined,
+        compactOnly: spec.compactBelowScale !== undefined && scale < spec.compactBelowScale,
         bars: spec.bars && spec.bars.length > 0 ? { width: BARS_BLOCK_WIDTH, height: barsBlockHeight(spec.bars.length) } : undefined,
         priority: spec.priority,
       });

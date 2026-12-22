@@ -75,7 +75,10 @@ export class InteractionController {
 
     const el = options.domElement;
     const onMove = (event: PointerEvent): void => this.onPointerMove(event);
-    const onLeave = (): void => this.clearHover();
+    // A finger lifting fires `pointerleave` right after the tap: it must not wipe the label a tapped infrastructure lot keeps up.
+    const onLeave = (event: PointerEvent): void => {
+      if (event.pointerType !== "touch") this.clearHover();
+    };
     el.addEventListener("pointermove", onMove);
     el.addEventListener("pointerleave", onLeave);
     this.unsubscribers.push(() => {

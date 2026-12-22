@@ -396,6 +396,85 @@ describe("district camera focus", () => {
     scene.dispose();
   });
 
+  describe("phone-sized lot tap targets", () => {
+    /** Screen box (px) of one lot's ground rectangle through the rig's camera. */
+    function lotBoxPx(rig: CameraRig, rect: { minX: number; maxX: number; minZ: number; maxZ: number }, width: number, height: number) {
+      const xs: number[] = [];
+      const ys: number[] = [];
+      for (const [x, z] of [[rect.minX, rect.minZ], [rect.maxX, rect.minZ], [rect.maxX, rect.maxZ], [rect.minX, rect.maxZ]] as const) {
+        const ndc = ndcOf(rig, x, z);
+        xs.push((ndc.x * 0.5 + 0.5) * width);
+        ys.push((-ndc.y * 0.5 + 0.5) * height);
+      }
+      return { w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) };
+    }
+
+    it("opens on a zoom where a lot is at least 44 px on phones, still reaches the whole grid, and leaves desktops on the whole grid", () => {
+      const { scene } = mounted(projectRenderModel(state), regionId);
+      const layout = scene.getLayout()!;
+      const lot = layout.freeLots[0]!.rect;
+      for (const [width, height] of [[390, 844], [360, 640], [412, 915]] as const) {
+        const focus = scene.focus({ from: null, viewport: { width, height } })!;
+        expect(focus.fit).not.toEqual(districtGridFit(layout));
+        const rig = new CameraRig(scene.bounds, "orthographic");
+        rig.setViewport(width, height);
+        rig.setBounds(scene.bounds, { reset: true, snap: true });
+        rig.refreshBounds();
+        rig.frame([focus.x, focus.z], focus.fit, { snap: true });
+        const box = lotBoxPx(rig, lot, width, height);
+        expect(Math.min(box.w, box.h), `${width}x${height}`).toBeGreaterThanOrEqual(43.5);
+        expect(Math.min(box.w, box.h), `${width}x${height}`).toBeLessThan(48);
+        // The default build lot is on screen, and one pinch-out later the whole grid is too.
+        const centre = ndcOf(rig, layout.available!.center.x, layout.available!.center.z);
+        expect(Math.abs(centre.x)).toBeLessThan(1);
+        expect(Math.abs(centre.y)).toBeLessThan(1);
+        rig.zoomBy(0.01);
+        rig.update(10);
+        expect(rig.atFurthestZoom).toBe(true);
+      }
+      for (const [width, height] of [[1440, 900], [1280, 800], [1024, 768]] as const) {
+        expect(scene.focus({ from: null, viewport: { width, height } })!.fit).toEqual(districtGridFit(layout));
+      }
+      scene.dispose();
+    });
+
+    it("keeps the whole grid on a phone while the scene is asked for the overview (a rack move)", () => {
+      const scene = createDistrictScene({ overview: () => true });
+      scene.mount(makeContext().ctx, { scene: "district", regionId });
+      scene.update(projectRenderModel(state), 0.016);
+      expect(scene.focus({ from: null, viewport: { width: 390, height: 844 } })!.fit).toEqual(districtGridFit(scene.getLayout()!));
+      scene.dispose();
+    });
+
+    it("selects the campus when a phone tap lands on the meadow around it, and the nearest lot on a road; desktops stay exact", () => {
+      const { scene } = mounted(projectRenderModel(state), regionId);
+      const layout = scene.getLayout()!;
+      const dc = layout.lots[0]!;
+      const phone = { width: 390, height: 844 };
+      const { rig } = framedRig(scene, phone.width, phone.height, { from: null, viewport: phone });
+      const tap = (x: number, z: number, viewport?: { width: number; height: number }) => {
+        const ndc = ndcOf(rig, x, z);
+        return scene.pick(ndc.x, ndc.y, rig.camera, viewport);
+      };
+      // A corner of the campus's lot, far from its building: the exact boxes miss, the lot under the finger counts.
+      const corner = { x: dc.rect.minX + 8, z: dc.rect.minZ + 8 };
+      expect(tap(corner.x, corner.z)).toBeNull();
+      expect(tap(corner.x, corner.z, phone)).toEqual({ kind: "datacenter", datacenterId: dc.datacenterId });
+      // On the road between two lots: the nearest lot's box (grown to 44 px) takes it.
+      const free = layout.freeLots[0]!;
+      const road = tap(free.rect.maxX + 3, (free.rect.minZ + free.rect.maxZ) / 2, phone);
+      expect(road).not.toBeNull();
+      // Outside the grid nothing is forgiven.
+      expect(tap(layout.lotGrid.maxX + 200, layout.lotGrid.maxZ + 200, phone)).toBeNull();
+      // A desktop-sized screen (lots well over 44 px): picking stays exact, forgiveness off.
+      const desk = { width: 1440, height: 900 };
+      const wide = framedRig(scene, desk.width, desk.height).rig;
+      const ndc = new Vector3(corner.x, 0, corner.z).project(wide.camera);
+      expect(scene.pick(ndc.x, ndc.y, wide.camera, desk)).toBeNull();
+      scene.dispose();
+    });
+  });
+
   it("has no focus before the first model update", () => {
     const scene = createDistrictScene();
     expect(scene.focus()).toBeNull();

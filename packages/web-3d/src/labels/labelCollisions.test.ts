@@ -143,4 +143,20 @@ describe("resolveLabelOverlaps", () => {
       expect(plain.every((l) => l.bars === false)).toBe(true);
     });
   });
+
+  it("compactOnly (zoomed-out level of detail) never shows the full text, with or without a collision; without a short form it is ignored", () => {
+    const alone = resolveLabelOverlaps([box("a", 100, 100, { compactOnly: true })], view)[0]!;
+    expect([alone.visible, alone.compact]).toEqual([true, true]);
+    const none = resolveLabelOverlaps([box("a", 100, 100, { compactOnly: true, compactWidth: undefined })], view)[0]!;
+    expect([none.visible, none.compact]).toEqual([true, false]);
+  });
+
+  it("a ring of 12 crowded labels (lots ~44 px apart) ends with no two overlapping and the highest priority kept in place", () => {
+    const boxes = Array.from({ length: 12 }, (_, i) => box(`l${i}`, 200 + (i % 4) * 44, 200 + Math.floor(i / 4) * 30, { priority: i === 5 ? 50 : 10, width: 130, compactWidth: 56, compactOnly: true }));
+    const out = resolveLabelOverlaps(boxes, view);
+    expectNoOverlap(out, boxes);
+    const top = out.find((l) => l.id === "l5")!;
+    expect([top.visible, top.x, top.y]).toEqual([true, 200 + 44, 200 + 30]);
+    expect(out.filter((l) => l.visible).length).toBeGreaterThan(3);
+  });
 });

@@ -38,6 +38,8 @@ export interface SceneFocus {
 /** How the scene was reached: the route that was showing before (`null` for the first scene), e.g. the hall a district is entered from. */
 export interface SceneArrival {
   from: SceneRoute | null;
+  /** The canvas size in CSS px, for framings that depend on how big things end up on screen (the district's tap-sized lots). */
+  viewport?: { width: number; height: number };
 }
 
 export interface SceneModule<TModel = unknown> {

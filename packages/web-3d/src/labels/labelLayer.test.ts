@@ -1,6 +1,6 @@
-import { PerspectiveCamera } from "three";
+import { OrthographicCamera, PerspectiveCamera } from "three";
 import { beforeEach, describe, expect, it } from "vitest";
-import { barsBlockHeight, LabelLayer, projectLabels, type LabelBar, type LabelPlacement, type LabelSpec } from "./labelLayer";
+import { barsBlockHeight, groundScale, LabelLayer, projectLabels, type LabelBar, type LabelPlacement, type LabelSpec } from "./labelLayer";
 
 function camera(): PerspectiveCamera {
   const cam = new PerspectiveCamera(30, 16 / 9, 1, 2000);
@@ -303,5 +303,33 @@ describe("LabelLayer bar blocks (#179)", () => {
     expect(out[0]!.visible).toBe(true); // a 24 px text label clears it
     projectLabels([{ ...centre, bars: [bar("p", 1), bar("w", 1), bar("t", 1)] }], cam, 1600, 900, [occluder], out);
     expect(out[0]!.visible).toBe(false); // with its bars it would run under it
+  });
+});
+
+describe("zoomed-out level of detail", () => {
+  /** An orthographic camera `metres` tall on screen (1 unit = 1 m), looking down the diagonal like the district. */
+  function ortho(metres: number): OrthographicCamera {
+    const cam = new OrthographicCamera(-metres, metres, metres / 2, -metres / 2, 1, 4000);
+    cam.position.set(300, 300, 300);
+    cam.lookAt(0, 0, 0);
+    cam.updateMatrixWorld();
+    cam.updateProjectionMatrix();
+    return cam;
+  }
+
+  it("measures the ground scale of an orthographic camera in px per metre (a perspective camera has none)", () => {
+    expect(groundScale(ortho(500), 800)).toBeCloseTo(800 / 500, 9);
+    expect(groundScale(camera(), 800)).toBe(Number.POSITIVE_INFINITY);
+  });
+
+  it("shows the short text below the scale and the full text above it, with nothing colliding", () => {
+    const layer = new LabelLayer(container, { capacity: 4 });
+    layer.setLabels([spec(1, { text: "Warehouse Datacenter", compactText: "Warehouse", compactBelowScale: 0.6, avoidOverlap: true, x: 0, z: 0 })]);
+    const text = () => layer.elements[0]!.firstElementChild!.textContent;
+    layer.update(ortho(2000), 1000, 800); // 0.4 px/m
+    expect(text()).toBe("Warehouse");
+    expect(layer.visibleCount).toBe(1);
+    layer.update(ortho(1000), 1000, 800); // 0.8 px/m
+    expect(text()).toBe("Warehouse Datacenter");
   });
 });

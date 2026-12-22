@@ -76,6 +76,22 @@ describe("InteractionController", () => {
     expect(store.get().hover).toBeNull();
   });
 
+  it("a tapped infrastructure lot keeps its hover through the pointerleave a lifted finger fires; a mouse leaving clears it", () => {
+    const { select, store, pick, dom, event } = setup();
+    pick.mockReturnValue({ kind: "infrastructure", regionId: "r", lotId: "r:1:1", infrastructureKind: "power_station" });
+    const leave = (pointerType: string) => {
+      const e = new MouseEvent("pointerleave", { bubbles: true });
+      Object.defineProperty(e, "pointerType", { value: pointerType });
+      dom.dispatchEvent(e);
+    };
+    select.emit(event(0, 0, "touch"));
+    expect(store.get().hover).toMatchObject({ kind: "infrastructure", lotId: "r:1:1" });
+    leave("touch");
+    expect(store.get().hover).toMatchObject({ kind: "infrastructure" });
+    leave("mouse");
+    expect(store.get().hover).toBeNull();
+  });
+
   it("drops hover / selection / placement when the scene changes but keeps a move in progress", () => {
     const { controller, store, setRoute } = setup();
     controller.sync();

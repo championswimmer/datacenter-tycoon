@@ -363,7 +363,7 @@ export class Engine<TModel = unknown> {
       this.focusPending = false;
       return;
     }
-    const point = module.focus({ from: this.focusFrom });
+    const point = module.focus({ from: this.focusFrom, viewport: this.rig.viewportSize });
     if (!point) return;
     this.focusPending = false;
     this.rig.refreshBounds();
