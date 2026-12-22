@@ -147,7 +147,7 @@ describe("Grid windowing: desktop", () => {
     const floor = document.querySelector("[role='group'][aria-label^='Datacenter floor']");
     expect(floor?.getAttribute("aria-label")).toMatch(/8 rows by 25 slots/);
     // Every mounted slot still says where it is.
-    expect(slotAt(0, 0)?.getAttribute("aria-label")).toBe("Empty slot row A position 1 — click to install rack");
+    expect(slotAt(0, 0)?.getAttribute("aria-label")).toBe("Empty slot row A position 1 — pick a rack from the build bar");
     // Mounted slots sit on their own grid column so skipped ones leave their tracks.
     expect(slotAt(0, 3)?.style.gridColumn).toMatch(/^5/);
   });

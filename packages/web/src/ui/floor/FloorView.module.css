@@ -5,3 +5,33 @@
   overflow: hidden;
   background: var(--bg-0);
 }
+
+/* The grid scrolls in here; the build bar below never moves. */
+.stage {
+  flex: 1;
+  min-height: 0;
+}
+
+.dock {
+  flex-shrink: 0;
+}
+
+@media (max-width: 767px), (max-height: 680px) {
+  /* Phones and very short screens scroll the whole datacenter view (see DatacenterView.module.css), so the floor takes its natural height and
+     the bar sticks to the bottom of the screen. No `overflow` here: it would trap the sticky bar. The bar is in the
+     flow, so it never hides the last row. */
+  .floor {
+    height: auto;
+    overflow: visible;
+  }
+
+  .stage {
+    flex: none;
+  }
+
+  .dock {
+    position: sticky;
+    bottom: 0;
+    z-index: var(--z-raised);
+  }
+}

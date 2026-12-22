@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import {
   newGame,
   reduce,
@@ -179,10 +180,52 @@ describe("Grid", () => {
       />,
     );
     // 1 filled slot → only 7 empty buttons (+ 1 decommission button inside the tile = 8 total)
-    const emptySlots = screen.getAllByRole("button").filter(
-      btn => btn.getAttribute("aria-label")?.includes("click to install"),
-    );
-    expect(emptySlots).toHaveLength(7);
+    expect(screen.getAllByRole("button", { name: /^Empty slot/ })).toHaveLength(7);
+  });
+
+  describe("build mode", () => {
+    function renderArmed(armed: boolean, onSlotClick = vi.fn()) {
+      const { state, dcId } = buildState();
+      const dc = state.datacenters.find(d => d.id === dcId)!;
+      const view = render(
+        <Grid
+          datacenter={dc}
+          armedSpec={armed ? RACK_CATALOG.M1 : undefined}
+          rackMaintenanceByPlacementId={maintenanceMapFor(dc.placements)}
+          rackActivityByPlacementId={activityMapFor(dc.placements)}
+          hasActiveContract={false}
+          hasFault={false}
+          onSlotClick={onSlotClick}
+          onDecommission={vi.fn()}
+          onMove={vi.fn()}
+        />,
+      );
+      return { view, onSlotClick, first: screen.getAllByRole("button")[0]! };
+    }
+
+    it("says what a click will do, and previews the armed rack in every empty slot", () => {
+      const { view, first } = renderArmed(true);
+      expect(first.getAttribute("aria-label")).toBe("Empty slot row A position 1 — place M1 Memory Rack");
+      expect(first.getAttribute("data-kind")).toBe("memory");
+      expect(first.hasAttribute("title")).toBe(false);
+      expect(view.container.querySelectorAll('[data-ghost="M1"]')).toHaveLength(8);
+    });
+
+    it("has no ghost while nothing is armed", () => {
+      const { view, first } = renderArmed(false);
+      expect(first.getAttribute("aria-label")).toBe("Empty slot row A position 1 — pick a rack from the build bar");
+      expect(view.container.querySelector("[data-ghost]")).toBeNull();
+    });
+
+    it("activates a slot once per key press (the native button click is the only handler)", async () => {
+      const { onSlotClick, first } = renderArmed(true);
+      const user = userEvent.setup();
+      first.focus();
+      await user.keyboard("{Enter}");
+      expect(onSlotClick).toHaveBeenCalledTimes(1);
+      await user.keyboard(" ");
+      expect(onSlotClick).toHaveBeenCalledTimes(2);
+    });
   });
 
   describe("liquid pipe layer", () => {

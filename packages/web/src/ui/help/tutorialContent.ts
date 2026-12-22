@@ -27,6 +27,8 @@ export const TUTORIAL_STEPS: TutorialStep[] = [
 • Storage — huge disk capacity for archives and databases. Example: ${exampleRack("storage")}.
 • GPU — specialized FLOPS for AI/ML and rendering. Example: ${exampleRack("gpu")}.
 
+To build, pick a rack in the build bar (hover or focus an icon to see its specs), then click empty slots one after another: it stays selected until you press Esc, right-click the floor, or click the icon again. A dimmed icon cannot be built right now, and says why.
+
 Racks come in tiers 0–3. Tier 0 is starter hardware for cheap early expansion, while higher tiers deliver more capacity at the cost of more power, heat, and upkeep. Tier-3 racks require liquid cooling, so they can only be placed in datacenters that support it.`,
   },
   {

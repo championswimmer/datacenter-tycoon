@@ -329,6 +329,32 @@
   border-radius: var(--radius-sm);
 }
 
+/* Short screens: a long header would squeeze the floor and its build bar into a sliver, so on the floor tab it scrolls
+   on its own and leaves the floor the rest. The shadow at its lower edge shows there is more. */
+@media (min-width: 768px) and (min-height: 681px) and (max-height: 820px) {
+  .view[data-tab="floor"] .dcHeader {
+    max-height: max(320px, calc(100dvh - 440px));
+    overflow-y: auto;
+    background:
+      linear-gradient(transparent, var(--bg-1) 75%) bottom / 100% 28px no-repeat local,
+      linear-gradient(transparent, rgba(0, 0, 0, 0.45)) bottom / 100% 14px no-repeat,
+      var(--bg-1);
+  }
+}
+
+/* Very short screens (landscape phones): no split can fit both, so the floor tab scrolls as one column like on phones
+   and the build bar sticks to the bottom (see FloorView.module.css). */
+@media (min-width: 768px) and (max-height: 680px) {
+  .view[data-tab="floor"] {
+    overflow: var(--embed-overflow, hidden auto);
+  }
+
+  .view[data-tab="floor"] .tabContent {
+    flex: var(--embed-flex, 0 0 auto);
+    overflow: var(--embed-overflow, visible);
+  }
+}
+
 @media (max-width: 767px) {
   /* The header (stats, upgrades, badges) can fill a small phone on its own: the view scrolls as one column and
      the tab content takes its natural height, instead of being squeezed to 0px and clipped (floor unreachable at

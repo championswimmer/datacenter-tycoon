@@ -76,7 +76,7 @@ export function DatacenterView({ dcId, tab }: DatacenterViewProps) {
   };
 
   return (
-    <div className={styles.view}>
+    <div className={styles.view} data-tab={tab}>
       <div className={styles.dcHeader}>
         <div className={styles.dcTitleRow}>
           <h2 className={styles.dcName}>{datacenter.name}</h2>
