@@ -304,6 +304,32 @@ describe("RackPalette", () => {
     });
   });
 
+  describe("a reason that no longer holds", () => {
+    /** There is no "earn money" command: set the cash, then dispatch something so subscribers hear of it. */
+    const setCash = (store: GameStore, cash: number) =>
+      act(() => {
+        store.getState().player.cash = cash as ReturnType<GameStore["getState"]>["player"]["cash"];
+        store.dispatch({ type: "SetSpeed", speed: 1 });
+      });
+
+    it("drops 'not enough cash' for a picked icon once the cash is there", () => {
+      const { store } = renderPalette({ cash: 30_000 });
+      fireEvent.click(item("C1"));
+      expect(status()).toContain("Not enough cash");
+      setCash(store, C1.capexCost);
+      expect(status()).toContain("Pick a rack, then click slots");
+    });
+
+    it("drops 'stopped placing' once that rack can be built again", () => {
+      const { store } = renderPalette({ cash: C1.capexCost });
+      fireEvent.click(item("C1"));
+      setCash(store, 0);
+      expect(status()).toContain("Stopped placing C1");
+      setCash(store, C1.capexCost);
+      expect(status()).toContain("Pick a rack, then click slots");
+    });
+  });
+
   it("speaks the host's notice, repeats it when attention is bumped, and pulses only then", () => {
     const { rerender } = renderPalette();
     const pulses = () => screen.getByTestId("rack-palette").querySelectorAll(':scope > span[aria-hidden="true"]').length;

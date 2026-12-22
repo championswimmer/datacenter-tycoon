@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { DATACENTER_CATALOG, RACK_CATALOG, newGame, reduce } from "@datacenter-tycoon/game-logic";
 import type { GameState } from "@datacenter-tycoon/game-logic";
 import { createGameStore } from "../../store/gameStore.js";
@@ -148,6 +148,31 @@ describe("DatacenterView maintenance staffing controls", () => {
 });
 
 describe("DatacenterView build bar", () => {
+  it("starts clean on another datacenter: nothing armed or said carries over", () => {
+    const { state, dcId } = buildState();
+    const otherId = nextDcId();
+    const two = reduce(state, {
+      type: "BuildDatacenter",
+      specId: DATACENTER_CATALOG.garage!.id,
+      dcId: otherId,
+      regionId: state.map.regions[0]!.id,
+    });
+    const store = createGameStore(two);
+    const ui = (id: typeof dcId) => (
+      <StoreProvider store={store}>
+        <DatacenterView dcId={id} tab="floor" />
+      </StoreProvider>
+    );
+    const { rerender } = render(ui(dcId));
+    const bar = () => screen.getByTestId("rack-palette");
+    fireEvent.click(bar().querySelector('[data-spec-id="C3"]')!);
+    const status = () => within(bar()).getByRole("status").textContent;
+    expect(status()).toContain("Tier 3 requires liquid cooling");
+
+    rerender(ui(otherId));
+    expect(status()).toContain("Pick a rack, then click slots");
+  });
+
   it("docks the floor's build bar beside the tab panel, inside the view, and only on the floor tab", () => {
     const { state, dcId } = buildState();
     const store = createGameStore(state);

@@ -112,6 +112,8 @@ interface Message {
   text: string;
   /** `host`: from the `notice` prop. `blocked`: a blocked icon was picked. `stopped`: auto-stop. */
   source: "host" | "blocked" | "stopped";
+  /** `blocked` / `stopped`: the rack type the message is about. It goes away once that type can be built again. */
+  specId?: RackSpecId;
 }
 
 export const RackPalette = memo(function RackPalette({
@@ -157,6 +159,9 @@ export const RackPalette = memo(function RackPalette({
   useEffect(() => {
     setMessage((current) => (current?.source === "blocked" ? null : current));
   }, [datacenter.placements.length]);
+  useEffect(() => {
+    setMessage((current) => (current?.specId && blocks.get(current.specId)?.length === 0 ? null : current));
+  }, [blocks]);
 
   // ── Auto-stop: the armed type can no longer be built anywhere ───────────
   useEffect(() => {
@@ -166,6 +171,7 @@ export const RackPalette = memo(function RackPalette({
     setMessage({
       text: `Stopped placing ${armedSpec.id}: ${problems.map((problem) => blockText(problem, armedSpec, cash)).join(". ")}`,
       source: "stopped",
+      specId: armedSpec.id,
     });
     onArm(null);
   }, [armedSpec, blocks, cash, onArm]);
@@ -232,6 +238,7 @@ export const RackPalette = memo(function RackPalette({
       setMessage({
         text: touch ? `${specSummary(spec)} — ${describeBlocks(spec)}` : `${spec.name}: ${describeBlocks(spec)}`,
         source: "blocked",
+        specId: spec.id,
       });
       return;
     }

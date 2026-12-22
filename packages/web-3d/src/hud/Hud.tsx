@@ -136,7 +136,8 @@ export function Hud({ route = { scene: "world" }, projection = "perspective", on
           <div className={`${styles.panel} ${styles.inspectorPanel}`}>
             <RackInspector onOpenPanel={setPanel} />
           </div>
-          <BuildPalette datacenterId={route.datacenterId} onHeight={setDockHeight} />
+          {/* Keyed: what the bar said about one hall must not carry over to the next. */}
+          <BuildPalette key={route.datacenterId} datacenterId={route.datacenterId} onHeight={setDockHeight} />
         </>
       )}
       <MoveHost />

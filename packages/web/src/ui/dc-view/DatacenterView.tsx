@@ -201,7 +201,8 @@ export function DatacenterView({ dcId, tab }: DatacenterViewProps) {
 }
 
 function TabContent({ dcId, tab }: { dcId: DatacenterId; tab: DcTab }) {
-  if (tab === "floor") return <FloorView dcId={dcId} />;
+  // Keyed: build mode and what the bar said belong to one datacenter.
+  if (tab === "floor") return <FloorView key={dcId} dcId={dcId} />;
   if (tab === "power") {
     return (
       <Suspense fallback={<PanelFallback />}>
