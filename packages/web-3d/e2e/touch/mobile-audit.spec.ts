@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { goToRoute, installSave, openSavedGame, skipWithoutWebGL, webglAvailable } from "../support/browser";
+import { emptyHallSlots, hallRackAt, hallRacks, paletteIcon, stopButton, tapIcon } from "../support/build";
 import { SHOWCASE_HALL_ID, buildShowcase } from "../support/showcase";
 import { PHONES, auditScreen, type ScreenAudit } from "../support/touch";
 
@@ -203,7 +204,7 @@ for (const phone of PHONES) {
       report(audits);
     });
 
-    test("hall: rack picker, rack inspector, move rack modal and upgrade review", async ({ page, baseURL }) => {
+    test("hall: build bar, rack inspector, move rack modal and upgrade review", async ({ page, baseURL }) => {
       await skipWithoutWebGL(page);
       test.setTimeout(180_000);
       const audits: ScreenAudit[] = [];
@@ -211,24 +212,23 @@ for (const phone of PHONES) {
       await goToRoute(page, `#/region/${regionId}`, "district");
       await goToRoute(page, `#/dc/${SHOWCASE_HALL_ID}`, "hall");
       await page.waitForTimeout(600);
-      const hall = state.datacenters.find((dc) => String(dc.id) === SHOWCASE_HALL_ID)!;
-      const placed = new Set(hall.placements.map((p) => `${p.row}:${p.position}`));
-      let empty = { row: 0, position: 0 };
-      search: for (let row = 0; row < hall.spec.rows; row += 1) {
-        for (let position = 0; position < hall.spec.positionsPerRow; position += 1) {
-          if (!placed.has(`${row}:${position}`)) {
-            empty = { row, position };
-            break search;
-          }
-        }
-      }
-      await page.evaluate(`window.__web3dInteraction.openPlacement(${JSON.stringify(SHOWCASE_HALL_ID)}, ${empty.row}, ${empty.position})`);
-      const picker = '[data-testid="placement-panel"] [role="dialog"]';
-      await expect(page.locator(picker)).toBeVisible();
-      await page.waitForTimeout(500);
-      audits.push(await auditScreen(page, "rack picker", picker));
-      await page.evaluate("window.__web3dInteraction.closePlacement()");
+      const bar = '[data-testid="build-palette"]';
+      await expect(page.locator(bar)).toBeVisible();
+      audits.push(await auditScreen(page, "build bar (idle)", bar));
+      await tapIcon(page, "C0");
+      await expect(paletteIcon(page, "C0")).toHaveAttribute("aria-pressed", "true");
+      audits.push(await auditScreen(page, "build bar (armed)", bar));
+      const racksBefore = (await hallRacks(page)).length;
+      const [empty] = await emptyHallSlots(page, 1);
+      await page.touchscreen.tap(empty!.x, empty!.y);
+      await expect.poll(() => hallRackAt(page, empty!)).toBe("C0");
+      expect((await hallRacks(page)).length).toBe(racksBefore + 1);
+      // The whole HUD with a rack armed: the bar (now with a status line and ✕) must not cover another control.
+      audits.push(await auditScreen(page, "hall HUD while building", '[data-testid="hud"]'));
+      await stopButton(page).tap();
+      await expect(paletteIcon(page, "C0")).toHaveAttribute("aria-pressed", "false");
 
+      const hall = state.datacenters.find((dc) => String(dc.id) === SHOWCASE_HALL_ID)!;
       const rack = hall.placements[0]!;
       await page.evaluate(
         `window.__web3dInteraction.select({ kind: "rack", datacenterId: ${JSON.stringify(SHOWCASE_HALL_ID)}, rackId: ${JSON.stringify(String(rack.id))}, row: ${rack.row}, position: ${rack.position} })`,

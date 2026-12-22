@@ -94,6 +94,11 @@ export async function drag(page: Page, x: number, fromY: number, toY: number): P
   await dragBetween(page, { x, y: fromY }, { x, y: toY }, 120);
 }
 
+/** The same drag sideways, at height `y` (a row of chips, the build bar). Dragging left scrolls towards the end. */
+export async function swipeAcross(page: Page, y: number, fromX: number, toX: number): Promise<void> {
+  await dragBetween(page, { x: fromX, y }, { x: toX, y }, 120);
+}
+
 export interface ScrollerInfo {
   /** Index into the page-side list produced by `SCROLLER_SOURCE` (stable between calls while the DOM is unchanged). */
   index: number;
@@ -309,13 +314,17 @@ export async function swipeHorizontalScrollers(page: Page, rootSelector: string 
   const results: SwipeResult[] = [];
   const position = async (index: number): Promise<number> =>
     (await page.evaluate(`(function () { var s = (${FIND_HSCROLLERS})(${JSON.stringify(rootSelector)})[${index}]; return s ? s.pos : 0; })()`)) as number;
-  const dragAcross = (y: number, fromX: number, toX: number): Promise<void> => dragBetween(page, { x: fromX, y }, { x: toX, y }, 120);
   for (const info of infos) {
     const result: SwipeResult = { label: `${info.label} (horizontal)`, moved: false, reachedEnd: false, swipes: 0, maxScroll: info.max };
+    // An earlier audit (its tap check scrolls each control into view) can leave the row scrolled: rewind with swipes first.
+    for (let i = 0; i < 20 && (await position(info.index)) > 1; i += 1) {
+      await swipeAcross(page, info.y, info.xLeft, info.xRight);
+      await onStep();
+    }
     let last = 0;
     for (let i = 0; i < 20; i += 1) {
       result.swipes += 1;
-      await dragAcross(info.y, info.xRight, info.xLeft);
+      await swipeAcross(page, info.y, info.xRight, info.xLeft);
       await page.waitForTimeout(60);
       const now = await position(info.index);
       if (now > last + 1) result.moved = true;
@@ -327,7 +336,7 @@ export async function swipeHorizontalScrollers(page: Page, rootSelector: string 
       if (now <= last + 1) break;
       last = now;
     }
-    for (let i = 0; i < 20 && (await position(info.index)) > 1; i += 1) await dragAcross(info.y, info.xLeft, info.xRight);
+    for (let i = 0; i < 20 && (await position(info.index)) > 1; i += 1) await swipeAcross(page, info.y, info.xLeft, info.xRight);
     results.push(result);
   }
   return results;
