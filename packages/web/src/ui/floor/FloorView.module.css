@@ -16,7 +16,7 @@
   flex-shrink: 0;
 }
 
-@media (max-width: 767px), (max-height: 680px) {
+@media (max-width: 767px), (max-height: 520px) {
   /* Phones and very short screens scroll the whole datacenter view (see DatacenterView.module.css, which also sticks the
      build bar to the bottom of it), so the floor takes its natural height. */
   .floor {
