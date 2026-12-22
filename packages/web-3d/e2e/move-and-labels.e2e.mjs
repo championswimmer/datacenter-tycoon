@@ -99,11 +99,14 @@ const slot = await page.evaluate((phone) => {
   }
   return { x: best.x, y: best.y };
 }, phone);
+const icon = page.locator('[data-testid="rack-palette"] [data-spec-id="C0"]');
+if (phone) await icon.tap(); else await icon.click();
+if (phone) await shot("02-armed");
 await clickCanvas(slot);
-await page.waitForSelector("text=INSTALL RACK", { timeout: 5000 }).catch(() => fail("picker"));
-if (phone) await shot("02-picker");
-await page.locator("button", { hasText: "Click to install" }).first().click();
 await sleep(1500);
+const stop = page.locator('[data-testid="rack-palette"]').getByRole("button", { name: /^Stop placing/ });
+if (phone) await stop.tap(); else await stop.click();
+await sleep(300);
 await clickCanvas({ x: slot.x, y: slot.y - 10 });
 await page.waitForSelector('[data-testid="rack-inspector"]', { timeout: 4000 }).catch(() => fail("inspector"));
 if (phone) await shot("03-inspector");

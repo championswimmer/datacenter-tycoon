@@ -35,12 +35,13 @@ const slot = await page.evaluate(() => { const { engine } = window.__web3d; cons
   for (let row = 0; row < dc.grid.rows; row++) for (let pos = 0; pos < dc.grid.positionsPerRow; pos++) { const p = new V((pos - (dc.grid.positionsPerRow - 1) / 2), 0.05, (row - (dc.grid.rows - 1) / 2) * 2.2); p.project(cam); const x = r.left + (p.x * 0.5 + 0.5) * r.width, y = r.top + (-p.y * 0.5 + 0.5) * r.height; const d = Math.hypot(x - r.width / 2, y - (r.height * 0.62)); if (!best || d < best.d) best = { x, y, d, row, pos }; }
   return best; });
 console.log("slot at", slot);
-await page.touchscreen.tap(slot.x, slot.y);
-await page.waitForSelector("text=INSTALL RACK", { timeout: 5000 });
+await page.locator('[data-testid="rack-palette"] [data-spec-id="C0"]').tap();
 await sleep(300);
-await shot("03-picker");
-await page.locator("button", { hasText: "Click to install" }).first().tap();
+await shot("03-armed");
+await page.touchscreen.tap(slot.x, slot.y);
 await sleep(1500);
+await page.locator('[data-testid="rack-palette"]').getByRole("button", { name: /^Stop placing/ }).tap();
+await sleep(300);
 await page.touchscreen.tap(slot.x, slot.y - 8);
 await page.waitForSelector('[data-testid="rack-inspector"]', { timeout: 4000 });
 await shot("04-inspector");
