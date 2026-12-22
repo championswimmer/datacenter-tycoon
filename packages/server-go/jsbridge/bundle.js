@@ -3948,8 +3948,30 @@
     "Subtick",
     "Tick"
   ];
+  function withLotForLegacyAutoBuild(state, action) {
+    if (action.type !== "BuildDatacenter" || action.lotId !== void 0) {
+      return state;
+    }
+    const prepared = ensureRegionLots(state);
+    const region = prepared.map.regions.find((candidate) => candidate.id === action.regionId);
+    if (!region || regionDefaultLot(region, prepared.datacenters)) {
+      return state;
+    }
+    let grid = region.grid;
+    while (!regionDefaultLot(__spreadProps(__spreadValues({}, region), { grid }), prepared.datacenters)) {
+      grid = extendRegionGridWithBuildableRows(region.id, grid, 1);
+    }
+    return __spreadProps(__spreadValues({}, prepared), {
+      map: __spreadProps(__spreadValues({}, prepared.map), {
+        regions: prepared.map.regions.map((candidate) => candidate.id === region.id ? __spreadProps(__spreadValues({}, candidate), { grid }) : candidate)
+      })
+    });
+  }
   function replayLeaderboardVerificationActions(initialState, actions) {
-    const state = actions.reduce((currentState, action) => reduce(currentState, action), initialState);
+    const state = actions.reduce(
+      (currentState, action) => reduce(withLotForLegacyAutoBuild(currentState, action), action),
+      initialState
+    );
     return {
       state,
       summary: summarizeLeaderboardFromState(state)

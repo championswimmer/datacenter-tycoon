@@ -91,6 +91,7 @@ These are already implemented and should usually be extended rather than replace
 - rack placement validation via datacenter constraints
 - rack move cost calculation and cross-datacenter relocation (`calculateMoveCost`, `canMoveRack`, `MoveRack` action)
 - region lot grid: deterministic lots/roads/infrastructure per region, `lotId` on datacenters, `BuildDatacenter` `lotId?` (plan 057; `sim/region-grid.ts`, `entities/region-grid.ts`, `query/region-lots.ts`, `state/region-lots.ts`, `balance/region-grid.ts`)
+- leaderboard replay compat: `replayLeaderboardVerificationActions` must keep replaying chains recorded under `leaderboard-ruleset-v1` (fixture `src/verification/fixtures/pre-190-chains.json`, recorded before the lot grid; mirrored in `packages/server-go/testdata/`). A rule change that rejects or re-scores them needs a replay shim or a new ruleset id.
 
 ## Performance Guardrails
 
