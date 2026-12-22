@@ -1,4 +1,4 @@
-import { Suspense } from "react";
+import { Suspense, useState } from "react";
 import { useGameDispatch, useSelector } from "../../store/storeContext.js";
 import {
   selectActiveContracts,
@@ -14,6 +14,7 @@ import {
 } from "../../store/selectors.js";
 import { navigate, type DcTab } from "../../router/hashRouter.js";
 import type { DatacenterId } from "@datacenter-tycoon/game-logic";
+import { BuildDockContext } from "../floor/buildDock.js";
 import { FloorView } from "../floor/FloorView.js";
 import { lazyWithPreload, PanelFallback, useIdlePrefetch } from "../lazy.js";
 import { ResourceBars } from "../stats/ResourceBars.js";
@@ -38,6 +39,7 @@ const TABS: { id: DcTab; label: string }[] = [
 const EMPTY_USAGE = { powerKw: 0, heatOutputBtuPerHr: 0, bandwidthGbps: 0, slotsUsed: 0 };
 
 export function DatacenterView({ dcId, tab }: DatacenterViewProps) {
+  const [buildDock, setBuildDock] = useState<HTMLDivElement | null>(null);
   const datacenter = useSelector((state) => selectDatacenter(state, dcId as DatacenterId));
   const maintenance = useSelector((state) => selectDatacenterMaintenanceView(state, dcId as DatacenterId));
   const fabricSummary = useSelector((state) => selectDatacenterFabricSummary(state, dcId as DatacenterId));
@@ -76,7 +78,7 @@ export function DatacenterView({ dcId, tab }: DatacenterViewProps) {
   };
 
   return (
-    <div className={styles.view}>
+    <div className={styles.view} data-tab={tab}>
       <div className={styles.dcHeader}>
         <div className={styles.dcTitleRow}>
           <h2 className={styles.dcName}>{datacenter.name}</h2>
@@ -187,14 +189,20 @@ export function DatacenterView({ dcId, tab }: DatacenterViewProps) {
       </div>
 
       <div className={styles.tabContent} role="tabpanel">
-        <TabContent dcId={datacenter.id} tab={tab} />
+        <BuildDockContext.Provider value={buildDock}>
+          <TabContent dcId={datacenter.id} tab={tab} />
+        </BuildDockContext.Provider>
       </div>
+
+      {/* The floor's build bar lands here; empty (and sizeless) on the other tabs. */}
+      <div ref={setBuildDock} className={styles.buildDock} />
     </div>
   );
 }
 
 function TabContent({ dcId, tab }: { dcId: DatacenterId; tab: DcTab }) {
-  if (tab === "floor") return <FloorView dcId={dcId} />;
+  // Keyed: build mode and what the bar said belong to one datacenter.
+  if (tab === "floor") return <FloorView key={dcId} dcId={dcId} />;
   if (tab === "power") {
     return (
       <Suspense fallback={<PanelFallback />}>

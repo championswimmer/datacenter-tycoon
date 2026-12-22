@@ -1534,6 +1534,23 @@
     const activities = datacenterRackActivityView(datacenter, assignedDemand);
     return summarizeRackActivity(activities);
   }
+  function datacenterPlacementFailure(datacenter, spec) {
+    const infrastructure = resolveDatacenterInfrastructure(datacenter);
+    if (infrastructure.coolingType === "air" && spec.tier === 3) {
+      return "cooling_type_mismatch";
+    }
+    const usage = datacenterUsage(datacenter);
+    if (usage.powerKw + spec.powerDrawKw > infrastructure.rackPowerCapacityKw) {
+      return "insufficient_power";
+    }
+    if (usage.heatOutputBtuPerHr + spec.heatOutputBtuPerHr > infrastructure.coolingCapacityBtuPerHr) {
+      return "insufficient_cooling";
+    }
+    if (usage.bandwidthGbps + spec.bandwidthGbps > infrastructure.bandwidthGbps) {
+      return "insufficient_bandwidth";
+    }
+    return null;
+  }
   function canPlaceRack(datacenter, spec, position) {
     if (!isWithinBounds(datacenter, position)) {
       return { ok: false, reason: "out_of_bounds" };
@@ -1541,21 +1558,8 @@
     if (isSlotTaken(datacenter, position)) {
       return { ok: false, reason: "slot_taken" };
     }
-    const infrastructure = resolveDatacenterInfrastructure(datacenter);
-    if (infrastructure.coolingType === "air" && spec.tier === 3) {
-      return { ok: false, reason: "cooling_type_mismatch" };
-    }
-    const usage = datacenterUsage(datacenter);
-    if (usage.powerKw + spec.powerDrawKw > infrastructure.rackPowerCapacityKw) {
-      return { ok: false, reason: "insufficient_power" };
-    }
-    if (usage.heatOutputBtuPerHr + spec.heatOutputBtuPerHr > infrastructure.coolingCapacityBtuPerHr) {
-      return { ok: false, reason: "insufficient_cooling" };
-    }
-    if (usage.bandwidthGbps + spec.bandwidthGbps > infrastructure.bandwidthGbps) {
-      return { ok: false, reason: "insufficient_bandwidth" };
-    }
-    return { ok: true };
+    const reason = datacenterPlacementFailure(datacenter, spec);
+    return reason ? { ok: false, reason } : { ok: true };
   }
   function canMoveRack(sourceDc, targetDc, placement, targetPosition) {
     if (sourceDc.id === targetDc.id) {

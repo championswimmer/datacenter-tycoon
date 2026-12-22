@@ -9,7 +9,7 @@ import { scenePickKey } from "../../engine/scenePick.js";
 import type { SceneRoute } from "../../engine/types.js";
 
 export interface SelectionItem {
-  /** `scenePickKey(pick)`: also the identity used to sync with hover / selection / placement in the interaction store. */
+  /** `scenePickKey(pick)`: also the identity used to sync with hover / selection in the interaction store. */
   key: string;
   label: string;
   detail?: string;
@@ -77,13 +77,11 @@ export function buildSelectionList(route: SceneRoute, source: SelectionSource): 
   return { heading: "Racks and slots", items, columns: positionsPerRow };
 }
 
-/** Index of the item that matches the interaction state: selected rack / datacenter, the slot the picker is open for, else hover. */
+/** Key of the item that matches the interaction state: the selected rack / datacenter, else the hovered thing. */
 export function activeKeyFor(state: {
   selection: { kind: string; datacenterId: string; rackId?: string } | null;
-  placement: { datacenterId: string; row: number; position: number } | null;
   hover: ScenePick | null;
 }): string | null {
-  if (state.placement) return scenePickKey({ kind: "slot", ...state.placement });
   const selection = state.selection;
   if (selection?.kind === "rack" && selection.rackId) {
     // Rack keys include the id only; the row/position fields are irrelevant to the key.

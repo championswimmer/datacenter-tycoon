@@ -4,8 +4,11 @@
  *
  *   engine.select (click / tap) ─┐
  *   pointermove (mouse / pen)  ──┴→ active module `pick()` → routePick → InteractionStore
- *   InteractionStore + model   ────→ planHighlights → HighlightRenderer (slot frames, selection frame, ghost rack)
+ *   engine.cancel (right click)  ──→ stop building
+ *   InteractionStore + model     ──→ planHighlights → HighlightRenderer (slot frames, selection frame, ghost rack)
  *
+ * In the hall the hover also follows the world under a resting pointer: when a rack is placed or the camera moves, the
+ * same screen point is picked again, so the ghost never stays on a slot that is now filled or somewhere else.
  * Input is ignored while a modal dialog is open (the engine already stops camera input; here we also stop hover/picks).
  */
 import type { Camera, Object3D } from "three";
@@ -18,15 +21,18 @@ import type { RenderModel } from "../model/types";
 import { clientToNdc } from "../engine/inputEvents";
 import type { WorldRect } from "../scenes/district/districtGenerator";
 import type { DistrictSceneModule } from "../scenes/district/districtScene";
+import { liftHallRoof } from "../scenes/hall/hallCutaway";
 import type { HallSceneModule } from "../scenes/hall/hallScene";
 import { planHighlights, type HighlightContext } from "./highlightPlan";
 import { HighlightRenderer } from "./highlights";
 import type { InteractionStore } from "./interactionStore";
+import type { SlotStatusCheck } from "./slotStatus";
 import { routePick, type PickActions } from "./routePick";
 
 /** The slice of `Engine` the controller needs (a structural type so tests can fake it). */
 export interface InteractionEngine {
   readonly select: Emitter<ScreenSelectEvent>;
+  readonly cancel: Emitter<void>;
   readonly controller: { readonly activeModule: SceneModule<never> | SceneModule<unknown> | null; readonly route: SceneRoute | null };
   readonly rig: { readonly camera: Camera };
 }
@@ -39,6 +45,8 @@ export interface InteractionControllerOptions {
   scene: Object3D;
   store: InteractionStore;
   actions: PickActions;
+  /** Legality of the armed rack at a hovered slot (tints the ghost). */
+  slotStatus: SlotStatusCheck;
   invalidate: () => void;
   isInputBlocked?: () => boolean;
   /**
@@ -59,6 +67,12 @@ export class InteractionController {
   private lastSelectKey = "";
   private hoverFrame = 0;
   private pendingHover: { ndcX: number; ndcY: number; clientX: number; clientY: number } | null = null;
+  /** Where a mouse / pen rests on the canvas, and the key of what it pointed at. */
+  private pointer: { clientX: number; clientY: number; pickKey: string } | null = null;
+  /** Hall: what was on screen at the last re-pick (model data and camera). */
+  private viewStamp: readonly unknown[] = [];
+  /** A rack that just appeared under a resting pointer: not outlined until the pointer moves. */
+  private quietKey = "";
   private readonly unsubscribers: (() => void)[] = [];
   private readonly isBlocked: () => boolean;
   private readonly requestFrame: (callback: () => void) => number;
@@ -71,6 +85,11 @@ export class InteractionController {
     this.cancelFrame = options.cancelFrame ?? ((h) => window.cancelAnimationFrame(h));
     options.scene.add(this.highlights.object);
     this.unsubscribers.push(options.engine.select.subscribe((event) => this.onSelect(event)));
+    this.unsubscribers.push(
+      options.engine.cancel.subscribe(() => {
+        if (!this.isBlocked()) options.store.disarm();
+      }),
+    );
     this.unsubscribers.push(options.store.subscribe(() => this.sync()));
 
     const el = options.domElement;
@@ -79,10 +98,16 @@ export class InteractionController {
     const onLeave = (event: PointerEvent): void => {
       if (event.pointerType !== "touch") this.clearHover();
     };
+    // The end of a right / middle drag: the hover was dropped while panning, pick again where the pointer is now.
+    const onUp = (event: PointerEvent): void => {
+      if (event.pointerType !== "touch" && event.button !== 0) this.onPointerMove(event);
+    };
     el.addEventListener("pointermove", onMove);
+    el.addEventListener("pointerup", onUp);
     el.addEventListener("pointerleave", onLeave);
     this.unsubscribers.push(() => {
       el.removeEventListener("pointermove", onMove);
+      el.removeEventListener("pointerup", onUp);
       el.removeEventListener("pointerleave", onLeave);
     });
   }
@@ -133,6 +158,8 @@ export class InteractionController {
         this.options.store.reset({ keepMove: true });
       }
     }
+    if (liftHallRoof(this.options.store.get().build !== null)) this.options.invalidate();
+    this.repickUnderPointer();
     const plan = planHighlights(this.options.store.get(), this.context());
     if (this.highlights.apply(plan)) this.options.invalidate();
   }
@@ -143,6 +170,7 @@ export class InteractionController {
     if (this.hoverFrame) this.cancelFrame(this.hoverFrame);
     for (const unsubscribe of this.unsubscribers.splice(0)) unsubscribe();
     this.highlights.dispose();
+    liftHallRoof(false);
   }
 
   // ── internals ──────────────────────────────────────────────────────────────
@@ -155,7 +183,15 @@ export class InteractionController {
       const hall = module as unknown as HallSceneModule;
       const dc = hall.getDatacenter();
       if (!dc || !model) return {};
-      return { hall: { datacenterId: String(dc.id), grid: dc.grid, rackById: (id) => model.racks.get(id as never) } };
+      const datacenterId = String(dc.id);
+      return {
+        hall: {
+          datacenterId,
+          grid: dc.grid,
+          rackById: (id) => model.racks.get(id as never),
+          slotStatus: (specId, row, position) => this.options.slotStatus(datacenterId, specId as never, row, position),
+        },
+      };
     }
     if (module.id === "district") {
       const layout = (module as unknown as DistrictSceneModule).getLayout();
@@ -183,6 +219,10 @@ export class InteractionController {
     const pickKey = scenePickKey(pick);
     const clickCount = event.clickCount === 2 && pickKey !== "" && pickKey === this.lastSelectKey ? 2 : 1;
     this.lastSelectKey = clickCount === 2 ? "" : pickKey;
+    // Recorded before routing: a placement changes the hall, and the same point is then picked again.
+    this.pointer = event.pointerType === "touch" ? null : { clientX: event.clientX, clientY: event.clientY, pickKey };
+    this.quietKey = "";
+    this.viewStamp = this.hallStamp() ?? this.viewStamp;
     routePick(pick, sceneId, store.get(), store, this.options.actions, clickCount);
     // A touch has no hover, except that a tapped infrastructure lot keeps its label up until the next tap.
     store.setHover(event.pointerType === "touch" && pick?.kind !== "infrastructure" ? null : pick);
@@ -204,12 +244,60 @@ export class InteractionController {
       this.pendingHover = null;
       if (!pending || this.disposed) return;
       if (this.isBlocked()) return this.clearHover();
-      this.options.store.setHover(this.pickAtPointer(pending.clientX, pending.clientY, pending.ndcX, pending.ndcY));
+      const pick = this.pickAtPointer(pending.clientX, pending.clientY, pending.ndcX, pending.ndcY);
+      this.pointer = { clientX: pending.clientX, clientY: pending.clientY, pickKey: scenePickKey(pick) };
+      this.quietKey = "";
+      this.viewStamp = this.hallStamp() ?? this.viewStamp;
+      this.options.store.setHover(pick);
     });
   }
 
   private clearHover(): void {
     this.pendingHover = null;
+    this.pointer = null;
     this.options.store.setHover(null);
+  }
+
+  /** What a screen point means in the hall depends on these: the shown datacenter and the camera. */
+  private hallStamp(): readonly unknown[] | null {
+    const module = this.options.engine.controller.activeModule;
+    if (module?.id !== "hall") return null;
+    const { position, quaternion, projectionMatrix } = this.options.engine.rig.camera;
+    return [
+      (module as unknown as HallSceneModule).getDatacenter(),
+      position.x,
+      position.y,
+      position.z,
+      quaternion.y,
+      quaternion.w,
+      projectionMatrix.elements[0],
+      projectionMatrix.elements[5],
+    ];
+  }
+
+  /**
+   * Hall only: a resting pointer still points somewhere after the world under it changed. Called every frame, so it only
+   * compares the stamp, and picks (O(1)) when it differs.
+   */
+  private repickUnderPointer(): void {
+    const stamp = this.hallStamp();
+    if (!stamp || stamp.every((value, i) => value === this.viewStamp[i])) return;
+    this.viewStamp = stamp;
+
+    const pointer = this.pointer;
+    const store = this.options.store;
+    const { hover, build } = store.get();
+    // Somebody else (the keyboard list) may own the hover by now: leave it alone.
+    const ownKey = this.quietKey ? "" : (pointer?.pickKey ?? "");
+    if (!pointer || scenePickKey(hover) !== ownKey || this.isBlocked()) return;
+    const [ndcX, ndcY] = clientToNdc(pointer.clientX, pointer.clientY, this.options.domElement.getBoundingClientRect());
+    const pick = this.pickAtPointer(pointer.clientX, pointer.clientY, ndcX, ndcY);
+    const key = scenePickKey(pick);
+    if (key === this.quietKey) return;
+    // A rack that just appeared where the empty slot was: say nothing about it until the pointer moves.
+    const appeared = build !== null && pick?.kind === "rack" && pointer.pickKey.startsWith("slot:");
+    this.quietKey = appeared ? key : "";
+    this.pointer = { ...pointer, pickKey: key };
+    store.setHover(appeared ? null : pick);
   }
 }

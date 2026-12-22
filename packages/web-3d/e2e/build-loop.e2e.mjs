@@ -92,7 +92,7 @@ await sleep(1500);
 console.log("  hash:", await page.evaluate(() => location.hash));
 await shot("07-hall-empty");
 
-// ── Place racks ──
+// ── Place racks: pick a type in the build bar, then click slots ──
 const slotScreen = (row, position) => page.evaluate(({ row, position }) => {
   const { engine } = window.__web3d;
   const dc = engine.controller.activeModule.getDatacenter();
@@ -111,32 +111,29 @@ const grid = await page.evaluate(() => window.__web3d.engine.controller.activeMo
 console.log("  grid:", JSON.stringify(grid));
 const slots = [];
 for (let r = 0; r < grid.rows && slots.length < 8; r++) for (let p = 0; p < grid.positionsPerRow && slots.length < 8; p++) slots.push([r, p]);
+const icon = (specId) => page.locator(`[data-testid="rack-palette"] [data-spec-id="${specId}"]`);
+const ghostShown = () => page.evaluate(() => !!window.__web3d.engine.controller.options.container.getObjectByName("ghost-rack")?.visible);
+// A tier 3 icon is blocked in an air-cooled hall: the tooltip says why.
+await icon("C3").hover(); await sleep(300);
+console.log("  blocked tooltip:", (await page.getByRole("tooltip").innerText()).replace(/\n/g, " | ").slice(-80));
+await shot("08-bar-blocked-tooltip");
 for (const [i, [row, position]] of slots.entries()) {
+  const wanted = ["C1", "M1", "S1", "M2", "S2", "C2", "M1", "S1"][i] ?? "C0";
+  const target = (await icon(wanted).getAttribute("aria-disabled")) === "true" ? "C0" : wanted;
+  if ((await icon(target).getAttribute("aria-pressed")) !== "true") await icon(target).click();
   const s = await slotScreen(row, position);
   await page.mouse.move(s.x, s.y); await sleep(250);
   const hk = await page.evaluate(() => window.__web3dInteraction.get().hover?.kind);
   if (hk !== "slot") await fail(`hover over empty slot gave ${hk}`);
-  if (i === 0) await shot("08-hall-hover-slot");
+  if (!(await ghostShown())) await fail("no ghost over an empty slot while armed");
+  if (i === 0) await shot("09-hall-ghost");
   await page.mouse.click(s.x, s.y);
-  await page.waitForSelector("text=INSTALL RACK", { timeout: 5000 }).catch(() => fail("rack picker did not open"));
-  // hover a legal card → ghost
-  const installable = page.locator("button", { hasText: "Click to install" });
-  const wanted = ["C1", "M1", "S1", "M2", "S2", "C2", "M1", "S1"][i] ?? "C0";
-  const pick = installable.filter({ hasText: new RegExp(`\\b${wanted} [A-Z]+ RACK`, "i") });
-  const card = (await pick.count()) ? pick.first() : installable.first();
-  await card.hover(); await sleep(400);
-  const pv = await page.evaluate(() => window.__web3dInteraction.get().placement);
-  if (!pv?.previewSpecId || !pv.previewLegal) await fail(`no legal preview: ${JSON.stringify(pv)}`);
-  if (i === 0) await shot("09-hall-ghost-legal");
-  if (i === 0) {
-    const bad = page.locator("button[aria-disabled=true]").first();
-    if (await bad.count()) { await bad.hover(); await sleep(400); const bp = await page.evaluate(() => window.__web3dInteraction.get().placement); console.log("  illegal preview:", JSON.stringify(bp)); await shot("10-hall-ghost-illegal"); }
-    await card.hover(); await sleep(200);
-  }
-  await card.click();
   await sleep(1200);
   if (!(await rackAt(row, position))) await fail(`rack not placed at ${row},${position}`);
 }
+// Stop building before the inspector part.
+await page.keyboard.press("Escape"); await sleep(200);
+if (await page.evaluate(() => window.__web3dInteraction.get().build)) await fail("Escape did not stop building");
 await shot("11-hall-racks");
 
 // ── Select a rack → inspector ──

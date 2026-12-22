@@ -44,15 +44,23 @@
   --neon-purple:  #c084fc;
   --neon-blue:    #60a5fa;
 
-  /* ── Semantic colors (map to neon) ───────────────────────────────────── */
+  /* ── Rack kinds ──────────────────────────────────────────────────────────
+     One colour per kind everywhere (build bar, floor, capacity, contracts);
+     the values are the 3D hall's rack LEDs. */
+  --rack-compute: #3ec8ff; /* blue */
+  --rack-memory:  #c06bff; /* purple */
+  --rack-storage: #4ee08a; /* green */
+  --rack-gpu:     #ffb13c; /* amber */
+
+  /* ── Semantic colors ─────────────────────────────────────────────────── */
   --color-capex:    var(--neon-magenta);
   --color-opex:     var(--neon-amber);
   --color-revenue:  var(--neon-lime);
   --color-penalty:  var(--neon-red);
-  --color-compute:  var(--neon-cyan);
-  --color-memory:   var(--neon-blue);
-  --color-storage:  var(--neon-purple);
-  --color-gpu:      var(--neon-amber);
+  --color-compute:  var(--rack-compute);
+  --color-memory:   var(--rack-memory);
+  --color-storage:  var(--rack-storage);
+  --color-gpu:      var(--rack-gpu);
 
   /* ── Glow / Shadow ───────────────────────────────────────────────────── */
   --glow-cyan:    0 0 6px var(--neon-cyan),    0 0 18px rgba(94,240,255,.45);

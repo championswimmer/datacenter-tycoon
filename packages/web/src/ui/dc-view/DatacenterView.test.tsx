@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { DATACENTER_CATALOG, RACK_CATALOG, newGame, reduce } from "@datacenter-tycoon/game-logic";
 import type { GameState } from "@datacenter-tycoon/game-logic";
 import { createGameStore } from "../../store/gameStore.js";
@@ -144,5 +144,56 @@ describe("DatacenterView maintenance staffing controls", () => {
 
     expect(screen.getByLabelText("Increase maintenance staff")).toHaveProperty("disabled", true);
     expect(screen.getByText("Regional staff exhausted")).toBeTruthy();
+  });
+});
+
+describe("DatacenterView build bar", () => {
+  it("starts clean on another datacenter: nothing armed or said carries over", () => {
+    const { state, dcId } = buildState();
+    const otherId = nextDcId();
+    const two = reduce(state, {
+      type: "BuildDatacenter",
+      specId: DATACENTER_CATALOG.garage!.id,
+      dcId: otherId,
+      regionId: state.map.regions[0]!.id,
+    });
+    const store = createGameStore(two);
+    const ui = (id: typeof dcId) => (
+      <StoreProvider store={store}>
+        <DatacenterView dcId={id} tab="floor" />
+      </StoreProvider>
+    );
+    const { rerender } = render(ui(dcId));
+    const bar = () => screen.getByTestId("rack-palette");
+    fireEvent.click(bar().querySelector('[data-spec-id="C3"]')!);
+    const status = () => within(bar()).getByRole("status").textContent;
+    expect(status()).toContain("Tier 3 requires liquid cooling");
+
+    rerender(ui(otherId));
+    expect(status()).toContain("Pick a rack, then click slots");
+  });
+
+  it("docks the floor's build bar beside the tab panel, inside the view, and only on the floor tab", () => {
+    const { state, dcId } = buildState();
+    const store = createGameStore(state);
+    const ui = (tab: "floor" | "contracts") => (
+      <StoreProvider store={store}>
+        <DatacenterView dcId={dcId} tab={tab} />
+      </StoreProvider>
+    );
+    const { rerender, container } = render(ui("floor"));
+
+    const palettes = screen.getAllByTestId("rack-palette");
+    expect(palettes).toHaveLength(1);
+    // A direct-child slot of the scroller, so it can stick to the bottom of the whole view on phones.
+    expect(palettes[0]!.parentElement!.parentElement).toBe(container.firstElementChild);
+    expect(screen.getByRole("tabpanel").contains(palettes[0]!)).toBe(false);
+
+    fireEvent.click(palettes[0]!.querySelector('[data-spec-id="C1"]')!);
+    fireEvent.click(screen.getByRole("button", { name: /^Empty slot row A position 1 / }));
+    expect(store.getState().datacenters[0]!.placements).toHaveLength(1);
+
+    rerender(ui("contracts"));
+    expect(screen.queryByTestId("rack-palette")).toBeNull();
   });
 });

@@ -1,0 +1,35 @@
+/*
+ * The 3D hall's dock for the shared RackPalette. Exactly as wide as the bar, so the canvas beside it keeps its input.
+ * The palette is a size container and needs a definite width; four kinds in one line take 836px.
+ */
+.dock {
+  position: absolute;
+  left: var(--hud-dock-left, 0px);
+  right: var(--hud-dock-right, 0px);
+  bottom: calc(max(8px, var(--safe-area-bottom, 0px)) + var(--hud-menu-offset, 0px));
+  width: min(852px, calc(100% - 16px - var(--hud-dock-left, 0px) - var(--hud-dock-right, 0px)));
+  margin-inline: auto;
+  pointer-events: auto;
+}
+
+/* Floating over the scene: a card, not the 2D floor's full-width bottom edge. */
+.dock > .bar {
+  border: var(--border-panel);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-panel);
+  padding-bottom: 4px;
+}
+
+/* Short screens: the kind captions go (glyph and colour still tell the kinds apart) so the floor keeps its height. */
+@media (max-height: 500px) {
+  .bar [role="group"] > [aria-hidden="true"] {
+    display: none;
+  }
+}
+
+/* Phones and short screens: the rack inspector takes the bar's place while a rack is selected. */
+@media (max-width: 767px), (max-height: 500px) {
+  .dock[data-inspecting] {
+    display: none;
+  }
+}

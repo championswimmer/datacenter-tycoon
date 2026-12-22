@@ -1,5 +1,6 @@
 import { Canvas, useFrame } from "@react-three/fiber";
 import { PerformanceMonitor } from "@react-three/drei";
+import { useGameStore } from "@datacenter-tycoon/web/store/storeContext";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { WebGLRenderer } from "three";
 import { AssetLoader, createGltfBackend } from "../engine/assetLoader.js";
@@ -54,6 +55,7 @@ const BENCH_ORBIT_DEG_PER_SEC = 8;
  */
 export default function SceneCanvas({ route, projection, bench = false, showFps = false, debug = false }: SceneCanvasProps) {
   const model = useRenderModel();
+  const gameStore = useGameStore();
   const webgl2 = useMemo(() => detectWebGL2(), []);
   const quality = useQuality();
   const { dpr, onPerformanceChange, onFrame, settings: qualitySettings, look, reducedMotion } = quality;
@@ -172,7 +174,7 @@ export default function SceneCanvas({ route, projection, bench = false, showFps 
             onEngine={onEngine}
             onError={(error) => console.warn("[web-3d] scene error", error)}
           />
-          <InteractionHost model={model} />
+          <InteractionHost model={model} gameStore={gameStore} />
           <LookRig settings={qualitySettings} dayNight={look.dayNight} reducedMotion={reducedMotion} sim={sim} />
           {showFps && <FpsProbe onSample={setFps} />}
           {debug && <DebugProbe />}

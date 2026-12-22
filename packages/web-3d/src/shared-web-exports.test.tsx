@@ -21,7 +21,8 @@ import { playSound } from "@datacenter-tycoon/web/audio/AudioEngine";
 import { navigateToDc, parseRoute } from "@datacenter-tycoon/web/router/hashRouter";
 import { useAppSession } from "@datacenter-tycoon/web/session/useAppSession";
 import { useIsPhoneViewport } from "@datacenter-tycoon/web/ui/responsive";
-import { RackPicker } from "@datacenter-tycoon/web/ui/floor/RackPicker";
+import { RackPalette } from "@datacenter-tycoon/web/ui/floor/RackPalette";
+import { checkRackPlacement, FAILURE_MESSAGES, placeRack, usePlaceRack } from "@datacenter-tycoon/web/ui/floor/placeRack";
 import { MoveRackModal } from "@datacenter-tycoon/web/ui/floor/MoveRackModal";
 import { NewDatacenterModal } from "@datacenter-tycoon/web/ui/onboarding/NewDatacenterModal";
 import { ContractsPage } from "@datacenter-tycoon/web/ui/contracts/ContractsPage";
@@ -69,11 +70,12 @@ describe("shared @datacenter-tycoon/web exports", () => {
       createGameStore, nextDcId, nextRackPlacementId, selectAllDatacenters, selectCash, useSelector,
       setTickFraction, useTickFraction, formatGameDate, tickToGameDate, createFreshSession,
       getLatestSaveInfo, getStoredPlayerIdentity, registerPlayer, submitLeaderboardRun, playSound,
-      navigateToDc, parseRoute, useAppSession, useIsPhoneViewport,
+      navigateToDc, parseRoute, useAppSession, useIsPhoneViewport, checkRackPlacement, placeRack, usePlaceRack,
     ]) {
       expect(typeof fn).toBe("function");
     }
     expect(Panel).toBeDefined();
+    expect(FAILURE_MESSAGES.slot_taken).toBeTruthy();
   });
 
   it("renders the shared TopBar with only a StoreProvider", () => {
@@ -89,7 +91,7 @@ describe("shared @datacenter-tycoon/web exports", () => {
     const onClose = vi.fn();
 
     const cases: Array<[string, ReactNode]> = [
-      ["RackPicker", <RackPicker datacenter={datacenter} row={0} position={1} onClose={onClose} />],
+      ["RackPalette", <RackPalette datacenter={datacenter} armedSpecId={null} onArm={vi.fn()} />],
       ["MoveRackModal", <MoveRackModal sourceDcId={dcId} placementId={placementId} onClose={onClose} />],
       ["NewDatacenterModal", <NewDatacenterModal regionId={regionId} onClose={onClose} />],
       ["ContractsPage", <ContractsPage />],

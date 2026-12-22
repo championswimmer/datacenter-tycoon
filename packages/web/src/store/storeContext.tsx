@@ -39,6 +39,11 @@ export function StoreProvider({ store, children }: StoreProviderProps) {
 
 // ── Public hooks ───────────────────────────────────────────────────────────────
 
+/** The store itself, for event handlers that must read the latest state rather than the rendered snapshot. */
+export function useGameStore(): GameStore {
+  return useStore();
+}
+
 /** Full GameState snapshot — re-renders on every dispatch. */
 export function useFullGameState(): GameState {
   return useGameState(useStore());

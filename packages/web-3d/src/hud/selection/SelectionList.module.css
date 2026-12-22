@@ -1,13 +1,21 @@
-/* Keyboard selection list (#160): a disclosure button + a listbox, docked bottom-left above the settings gear. Shared tokens
-   only, so it is neon in the 2D palette and sunny under `.web3d-theme`. */
+/* Keyboard selection list (#160): a disclosure button + a listbox, docked bottom-left above the settings gear (beside it on
+   phones in the hall: `--hud-selection-*` from Hud.module.css). Shared tokens only, so it is neon in the 2D palette and sunny
+   under `.web3d-theme`. */
 .root {
+  --list-offset: var(--hud-bottom-offset, 0px);
   position: absolute;
-  left: max(8px, var(--safe-area-left, 0px));
-  bottom: calc(max(8px, var(--safe-area-bottom, 0px)) + var(--touch-target-min, 44px) + var(--space-2, 8px) + var(--hud-bottom-offset, 0px));
+  left: var(--hud-selection-left, max(8px, var(--safe-area-left, 0px)));
+  bottom: calc(max(8px, var(--safe-area-bottom, 0px)) + var(--touch-target-min, 44px) + var(--space-2, 8px) - var(--hud-selection-drop, 0px) + var(--list-offset));
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   gap: var(--space-2, 8px);
+}
+
+/* The open list is wide: it always clears the hall's build bar, and lies above the other panels. */
+.root[data-open] {
+  --list-offset: var(--hud-stack-offset, var(--hud-bottom-offset, 0px));
+  z-index: 2;
 }
 
 .toggle {
@@ -53,9 +61,27 @@
   margin: 0;
   padding: 0;
   list-style: none;
-  max-height: min(36dvh, 300px);
+  /* Never taller than the room between the top bar and the bottom panels (heading, hint and toggle take ~220px). */
+  max-height: max(88px, min(36dvh, 300px, calc(100dvh - var(--hud-top, 56px) - var(--list-offset, 0px) - 220px)));
   overflow-y: auto;
   border-radius: var(--radius-md, 8px);
+}
+
+/* Phones: the key hint goes and the list is a little shorter, so it ends below the breadcrumb row. */
+@media (max-width: 767px) {
+  .hint {
+    display: none;
+  }
+  .list {
+    max-height: max(88px, min(36dvh, 300px, calc(100dvh - var(--hud-top, 56px) - var(--list-offset, 0px) - 240px)));
+  }
+}
+
+/* Short screens: the open list is beside its button (Hud.module.css), so only its heading and hint take height. */
+@media (max-height: 500px) {
+  .list {
+    max-height: max(64px, calc(100dvh - var(--hud-top, 56px) - var(--list-offset, 0px) - 112px));
+  }
 }
 
 .list:focus-visible {

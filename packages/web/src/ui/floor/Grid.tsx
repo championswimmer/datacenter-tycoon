@@ -1,6 +1,7 @@
 import { RACK_CATALOG } from "@datacenter-tycoon/game-logic";
 import {
   memo,
+  useCallback,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -14,6 +15,7 @@ import type {
   RackActivityView,
   RackPlacement,
   RackPlacementId,
+  RackSpec,
 } from "@datacenter-tycoon/game-logic";
 import type { RackMaintenanceView } from "../../store/selectors.js";
 import { useIsPhoneViewport } from "../responsive.js";
@@ -38,6 +40,8 @@ export interface GridProps {
   hasFault:          boolean;
   /** Effective cooling is liquid: draw the decorative under-floor pipe loop. */
   liquidCooled?:     boolean;
+  /** The rack type being built, if any. */
+  armedSpec?:        RackSpec;
   onSlotClick:       (row: number, position: number) => void;
   onDecommission:    (placementId: RackPlacementId) => void;
   onMove:            (placementId: RackPlacementId) => void;
@@ -304,6 +308,7 @@ export const Grid = memo(function Grid({
   hasActiveContract,
   hasFault,
   liquidCooled = false,
+  armedSpec,
   onSlotClick,
   onDecommission,
   onMove,
@@ -360,6 +365,30 @@ export const Grid = memo(function Grid({
     slot?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
     setFocusTarget(null);
   }, [focusTarget]);
+
+  // ── Keyboard building: after a placement the slot is gone, so move on to the next free one ──
+  const advanceFrom = useRef<SlotCoordinate | null>(null);
+  const armedRef = useRef(armedSpec);
+  armedRef.current = armedSpec;
+  const handleSlotClick = useCallback((row: number, position: number, viaKeyboard: boolean) => {
+    advanceFrom.current = viaKeyboard && armedRef.current ? { row, position } : null;
+    onSlotClick(row, position);
+  }, [onSlotClick]);
+  useLayoutEffect(() => {
+    const from = advanceFrom.current;
+    if (!from || !placementMap.has(`${from.row},${from.position}`)) return;
+    advanceFrom.current = null;
+    const total = rows * positionsPerRow;
+    const start = from.row * positionsPerRow + from.position;
+    for (let step = 1; step < total; step += 1) {
+      const flat = (start + step) % total;
+      const next = { row: Math.floor(flat / positionsPerRow), position: flat % positionsPerRow };
+      if (!placementMap.has(`${next.row},${next.position}`)) {
+        setFocusTarget(next);
+        return;
+      }
+    }
+  }, [placementMap, rows, positionsPerRow]);
 
   const handleFocus = (event: FocusEvent<HTMLElement>) => {
     const slot = slotCoordinateOf(event.target);
@@ -428,7 +457,8 @@ export const Grid = memo(function Grid({
         rackActivityView={rackActivityView}
         hasActiveContract={hasActiveContract}
         hasFault={hasFault}
-        onOpenPicker={onSlotClick}
+        onSlotClick={handleSlotClick}
+        armedSpec={placement ? undefined : armedSpec}
         onDecommission={onDecommission}
         onMove={onMove}
         layoutMode={layoutMode}

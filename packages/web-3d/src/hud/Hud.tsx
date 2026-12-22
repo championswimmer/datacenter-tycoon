@@ -16,7 +16,7 @@ import { HudMenu } from "./menu/HudMenu.js";
 import { HudPanelHost } from "./HudPanelHost.js";
 import { useHashPanels, type HudPanel } from "./hudPanels.js";
 import { MoveHost } from "./move/MoveHost.js";
-import { PlacementPanel } from "./placement/PlacementPanel.js";
+import { BuildPalette } from "./build-bar/BuildPalette.js";
 import { SceneNav } from "./SceneNav.js";
 import { SelectionList } from "./selection/SelectionList.js";
 import { TUTORIAL_3D_STEPS } from "./tutorial3d.js";
@@ -91,8 +91,13 @@ export function Hud({ route = { scene: "world" }, projection = "perspective", on
     return () => observer.disconnect();
   }, []);
 
+  // The hall's build bar is docked at the bottom; the bottom-anchored panels stay above it (--hud-dock-height).
+  const setDockHeight = useCallback((height: number) => {
+    hudRef.current?.style.setProperty("--hud-dock-height", `${height ? height + 8 : 0}px`); // 8px gap above the bar
+  }, []);
+
   return (
-    <div className={styles.hud} data-testid="hud" ref={hudRef}>
+    <div className={styles.hud} data-testid="hud" data-scene={route.scene} ref={hudRef}>
       <div className={`${styles.panel} ${styles.topPanel}`} data-testid="hud-panel-top" ref={topRef}>
         <TopBar
           speed={speed}
@@ -120,7 +125,7 @@ export function Hud({ route = { scene: "world" }, projection = "perspective", on
           <DistrictPanel regionId={route.regionId} />
         </div>
       )}
-      <div className={styles.panel} data-testid="hud-panel-selection">
+      <div className={`${styles.panel} ${styles.selectionPanel}`} data-testid="hud-panel-selection">
         <SelectionList route={route} />
       </div>
       {route.scene === "hall" && (
@@ -128,8 +133,11 @@ export function Hud({ route = { scene: "world" }, projection = "perspective", on
           <div className={`${styles.panel} ${styles.overlayPanel}`} data-testid="hud-panel-overlays">
             <HallOverlaySwitcher datacenterId={route.datacenterId} />
           </div>
-          <RackInspector onOpenPanel={setPanel} />
-          <PlacementPanel />
+          <div className={`${styles.panel} ${styles.inspectorPanel}`}>
+            <RackInspector onOpenPanel={setPanel} />
+          </div>
+          {/* Keyed: what the bar said about one hall must not carry over to the next. */}
+          <BuildPalette key={route.datacenterId} datacenterId={route.datacenterId} onHeight={setDockHeight} />
         </>
       )}
       <MoveHost />

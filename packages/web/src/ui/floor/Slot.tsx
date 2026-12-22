@@ -13,7 +13,10 @@ export interface SlotProps {
   rackActivityView?: RackActivityView;
   hasActiveContract: boolean;
   hasFault:          boolean;
-  onOpenPicker:      (row: number, position: number) => void;
+  /** Empty slot activated. `viaKeyboard` lets the grid move focus on to the next free slot. */
+  onSlotClick:       (row: number, position: number, viaKeyboard: boolean) => void;
+  /** The rack type being built, if any: the empty slot takes its colour and previews it on hover / focus. */
+  armedSpec?:        RackSpec;
   onDecommission:    (placementId: RackPlacement["id"]) => void;
   onMove:            (placementId: RackPlacement["id"]) => void;
   layoutMode?:       "desktop" | "phone";
@@ -33,7 +36,8 @@ export const Slot = memo(function Slot({
   rackActivityView,
   hasActiveContract,
   hasFault,
-  onOpenPicker,
+  onSlotClick,
+  armedSpec,
   onDecommission,
   onMove,
   layoutMode = "desktop",
@@ -55,8 +59,6 @@ export const Slot = memo(function Slot({
       aria-hidden="true"
     />
   ) : null;
-  const slotTitle = `Empty slot — Row ${String.fromCharCode(65 + row)}, Position ${position + 1}`;
-  const slotAriaLabel = `Empty slot row ${String.fromCharCode(65 + row)} position ${position + 1} — click to install rack`;
   if (placement && spec && maintenanceView) {
     return (
       <div
@@ -82,19 +84,32 @@ export const Slot = memo(function Slot({
     );
   }
 
+  const rowLabel = String.fromCharCode(65 + row);
+  const action = armedSpec ? `place ${armedSpec.name}` : "pick a rack from the build bar";
+
   return (
     <button
+      type="button"
       className={className}
       style={style}
       data-slot-row={row}
       data-slot-position={position}
       data-slot-label={slotLabel}
-      onClick={() => onOpenPicker(row, position)}
-      onKeyDown={e => { if (e.key === "Enter" || e.key === " ") onOpenPicker(row, position); }}
-      title={slotTitle}
-      aria-label={slotAriaLabel}
+      data-kind={armedSpec?.kind}
+      // Native <button>: Enter and Space arrive as a click (detail 0). A held key repeats that click, and focus moves on to
+      // the next free slot after each placement, so a repeat would keep buying: only the first press counts.
+      onKeyDown={(event) => {
+        if (event.repeat && (event.key === "Enter" || event.key === " ")) event.preventDefault();
+      }}
+      onClick={(event) => onSlotClick(row, position, event.detail === 0)}
+      title={armedSpec ? undefined : `Empty slot — Row ${rowLabel}, Position ${position + 1}`}
+      aria-label={`Empty slot row ${rowLabel} position ${position + 1} — ${action}`}
     >
-      <span className={styles.emptyPlus}>+</span>
+      {armedSpec ? (
+        <span className={styles.ghost} data-ghost={armedSpec.id} aria-hidden="true" />
+      ) : (
+        <span className={styles.emptyPlus}>+</span>
+      )}
       {branch}
     </button>
   );

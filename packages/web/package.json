@@ -18,6 +18,7 @@
     "./ui/responsive": "./src/ui/responsive.ts",
     "./ui/dialogFocus": "./src/ui/dialogFocus.ts",
     "./ui/help/tutorialContent": "./src/ui/help/tutorialContent.ts",
+    "./ui/floor/placeRack": "./src/ui/floor/placeRack.ts",
     "./ui/*": "./src/ui/*.tsx",
     "./package.json": "./package.json"
   },

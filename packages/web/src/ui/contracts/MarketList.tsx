@@ -1,6 +1,7 @@
 import { memo, useCallback, useState } from "react";
 import { DAYS_PER_TICK } from "@datacenter-tycoon/game-logic";
 import type {
+  RackKind,
   Capacity,
   Contract,
   Datacenter,
@@ -200,16 +201,16 @@ export function MarketList({ contractViews }: { contractViews: MarketContractVie
 
 const RequirementsRow = memo(function RequirementsRow({ reqs }: { reqs: Contract["requirements"] }) {
   const items = [
-    reqs.vCpu > 0 && { label: "vCPU", val: reqs.vCpu.toLocaleString(), color: "cyan" },
-    reqs.ramGb > 0 && { label: "RAM", val: `${reqs.ramGb.toLocaleString()} GB`, color: "blue" },
-    reqs.storageTb > 0 && { label: "STORAGE", val: `${reqs.storageTb} TB`, color: "purple" },
-    reqs.gpuFlops > 0 && { label: "GPU", val: `${reqs.gpuFlops} TFLOPS`, color: "amber" },
-  ].filter(Boolean) as { label: string; val: string; color: string }[];
+    reqs.vCpu > 0 && { label: "vCPU", val: reqs.vCpu.toLocaleString(), kind: "compute" },
+    reqs.ramGb > 0 && { label: "RAM", val: `${reqs.ramGb.toLocaleString()} GB`, kind: "memory" },
+    reqs.storageTb > 0 && { label: "STORAGE", val: `${reqs.storageTb} TB`, kind: "storage" },
+    reqs.gpuFlops > 0 && { label: "GPU", val: `${reqs.gpuFlops} TFLOPS`, kind: "gpu" },
+  ].filter(Boolean) as { label: string; val: string; kind: RackKind }[];
 
   return (
     <div className={styles.reqs}>
       {items.map((item) => (
-        <span key={item.label} className={[styles.req, styles[`req-${item.color}`]].join(" ")}>
+        <span key={item.label} className={[styles.req, styles[`req-${item.kind}`]].join(" ")}>
           <span className={styles.reqLabel}>{item.label}</span>
           <span className={styles.reqVal}>{item.val}</span>
         </span>

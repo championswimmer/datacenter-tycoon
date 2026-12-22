@@ -16,7 +16,7 @@ In Datacenter Tycoon, you act as the CEO and lead architect of a burgeoning infr
 ### How to Play
 
 1. **Build Datacenters:** Start by constructing a datacenter facility. Each facility provides a baseline of physical space (for racks), power capacity, and cooling.
-2. **Install Racks:** Populate your datacenters with specialized server racks. You can buy racks focused on:
+2. **Install Racks:** Populate your datacenters with specialized server racks. Pick a rack in the build bar, then click or tap empty slots to place as many as you like (Esc or ✕ stops). You can buy racks focused on:
    - **Compute (vCPUs):** For processing-heavy workloads.
    - **Memory (RAM):** For caching and memory-intensive applications.
    - **Storage (Disks):** For data archiving and databases.

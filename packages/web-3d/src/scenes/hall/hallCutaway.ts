@@ -2,7 +2,8 @@
  * Cutaway (#137): makes the interior visible from outside without transparency sorting.
  *
  * - **Roof**: screen-door dithered by the camera's distance to the hall. Hidden while you are "in" the hall (every zoom
- *   level the camera rig allows except the farthest), it fades back in as you zoom out to the exterior view.
+ *   level the camera rig allows except the farthest), it fades back in as you zoom out to the exterior view. While the
+ *   player is building it stays off at any distance (`liftHallRoof`): a click must never fill a slot nobody can see.
  * - **Walls facing the camera** are cut down to a low sill (waist height). The cut is a discard above a world height with
  *   a dithered band, so the wall edge dissolves instead of popping. Which walls face the camera is decided in the shader
  *   from the view matrix (`viewMatrix` row 2 = world-space direction toward the camera), so it follows the camera rig's
@@ -33,7 +34,17 @@ export const hallCutawayUniforms = {
   /** x: camera distance at/below which the roof is fully hidden, y: distance at/above which it is fully visible. */
   uRoofFade: { value: new Vector2(80, 100) },
   uHallCenter: { value: new Vector3() },
+  /** 1 while the roof is lifted for building, else 0. */
+  uRoofLift: { value: 0 },
 };
+
+/** Takes the roof off (or puts it back to its distance fade). Returns `true` when that changed something. */
+export function liftHallRoof(lifted: boolean): boolean {
+  const value = lifted ? 1 : 0;
+  if (hallCutawayUniforms.uRoofLift.value === value) return false;
+  hallCutawayUniforms.uRoofLift.value = value;
+  return true;
+}
 
 /** Default sill height of a cut wall (metres). */
 export const WALL_SILL_HEIGHT = 0.95;
@@ -110,6 +121,7 @@ const FRAGMENT_DECLS = /* glsl */ `
 uniform vec2 uWallCut;
 uniform vec2 uRoofFade;
 uniform vec3 uHallCenter;
+uniform float uRoofLift;
 varying vec3 vCutWorld;
 varying vec3 vCutOut;
 float cutBayer2( vec2 a ) { a = floor( a ); return fract( a.x / 2.0 + a.y * a.y * 0.75 ); }
@@ -120,7 +132,7 @@ const FRAGMENT_BODY = (mode: CutawayMode): string =>
   mode === "roof"
     ? /* glsl */ `
 #include <clipping_planes_fragment>
-float cutRoofVisible = smoothstep( uRoofFade.x, uRoofFade.y, distance( cameraPosition, uHallCenter ) );
+float cutRoofVisible = smoothstep( uRoofFade.x, uRoofFade.y, distance( cameraPosition, uHallCenter ) ) * ( 1.0 - uRoofLift );
 if ( ( 1.0 - cutRoofVisible ) > cutBayer4( gl_FragCoord.xy ) ) discard;
 `
     : /* glsl */ `
@@ -145,6 +157,7 @@ export function patchCutawayShader(
   shader.uniforms.uWallCut = hallCutawayUniforms.uWallCut;
   shader.uniforms.uRoofFade = hallCutawayUniforms.uRoofFade;
   shader.uniforms.uHallCenter = hallCutawayUniforms.uHallCenter;
+  shader.uniforms.uRoofLift = hallCutawayUniforms.uRoofLift;
   shader.vertexShader = replaceOnce(shader.vertexShader, "#include <common>", `#include <common>\n${VERTEX_DECLS}`);
   shader.vertexShader = replaceOnce(shader.vertexShader, "#include <begin_vertex>", VERTEX_BODY(mode));
   shader.fragmentShader = replaceOnce(shader.fragmentShader, "#include <common>", `#include <common>\n${FRAGMENT_DECLS}`);

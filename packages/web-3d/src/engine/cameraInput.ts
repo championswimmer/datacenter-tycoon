@@ -1,7 +1,7 @@
 /**
  * Single entry point that attaches all camera input to a canvas host element: desktop mouse/keyboard (#92) and touch
- * (#93). Left-click and tap both surface as one `select` event ("select at screen point") that picking (#141) will
- * consume later.
+ * (#93). Left-click and tap both surface as one `select` event ("select at screen point") consumed by picking (#141);
+ * a right click without a drag surfaces as `cancel`.
  */
 import { DesktopControls } from "./desktopControls.js";
 import { DoubleSelectDetector } from "./doubleSelect.js";
@@ -18,6 +18,7 @@ export interface CameraInputOptions {
 
 export class CameraInput {
   readonly select: Emitter<ScreenSelectEvent> = createEmitter<ScreenSelectEvent>();
+  readonly cancel: Emitter<void> = createEmitter<void>();
   private readonly desktop: DesktopControls;
   private readonly touch: TouchControls;
 
@@ -35,6 +36,7 @@ export class CameraInput {
     };
     this.desktop = new DesktopControls(element, target, {
       ...merged,
+      onSecondary: () => this.cancel.emit(),
       onSelect: (clientX, clientY, ndc) =>
         this.select.emit({
           clientX,
@@ -69,5 +71,6 @@ export class CameraInput {
     this.desktop.dispose();
     this.touch.dispose();
     this.select.clear();
+    this.cancel.clear();
   }
 }

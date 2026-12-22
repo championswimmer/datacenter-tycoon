@@ -141,6 +141,44 @@ describe("DesktopControls", () => {
     expect(ndc).toEqual([0, -0]);
   });
 
+  it("reports a right click that did not drag, and nothing for a right drag, a middle click or a cancelled press", () => {
+    controls.dispose();
+    const onSecondary = vi.fn();
+    controls = new DesktopControls(element, target.target, { isEnabled: () => enabled, onSelect, onSecondary });
+    const press = (button: number, to: number) => {
+      element.dispatchEvent(pointer("pointerdown", { button, clientX: 10, clientY: 10 }));
+      element.dispatchEvent(pointer("pointermove", { clientX: to, clientY: 10 }));
+      element.dispatchEvent(pointer("pointerup", { button, clientX: to, clientY: 10 }));
+    };
+    press(2, 12); // a shaky click is still a click
+    expect(onSecondary).toHaveBeenCalledTimes(1);
+    press(2, 60);
+    press(2, 10 + 30); // drag
+    press(1, 10);
+    element.dispatchEvent(pointer("pointerdown", { button: 2, clientX: 10, clientY: 10 }));
+    element.dispatchEvent(pointer("pointercancel", {}));
+    element.dispatchEvent(pointer("pointerup", { button: 2, clientX: 10, clientY: 10 }));
+    expect(onSecondary).toHaveBeenCalledTimes(1);
+    expect(onSelect).not.toHaveBeenCalled();
+  });
+
+  it("treats Control + left click as a right click on a Mac, and as a plain click elsewhere", () => {
+    const ctrlClick = (isMac: boolean, to = 10) => {
+      controls.dispose();
+      const onSecondary = vi.fn();
+      const clicked = vi.fn();
+      controls = new DesktopControls(element, target.target, { isMac, onSelect: clicked, onSecondary });
+      element.dispatchEvent(pointer("pointerdown", { button: 0, ctrlKey: true, clientX: 10, clientY: 10 }));
+      element.dispatchEvent(pointer("pointermove", { ctrlKey: true, clientX: to, clientY: 10 }));
+      element.dispatchEvent(pointer("pointerup", { button: 0, ctrlKey: true, clientX: to, clientY: 10 }));
+      return { secondary: onSecondary.mock.calls.length, select: clicked.mock.calls.length };
+    };
+    expect(ctrlClick(true)).toEqual({ secondary: 1, select: 0 });
+    expect(ctrlClick(true, 60)).toEqual({ secondary: 0, select: 0 }); // a drag pans, like the right button
+    expect(target.calls.filter(([n, dx]) => n === "panByPixels" && dx !== 0)).toEqual([["panByPixels", 50, 0]]);
+    expect(ctrlClick(false)).toEqual({ secondary: 0, select: 1 });
+  });
+
   it("prevents the context menu so right-drag can pan", () => {
     const event = new MouseEvent("contextmenu", { bubbles: true, cancelable: true });
     element.dispatchEvent(event);
@@ -194,6 +232,14 @@ describe("DesktopControls", () => {
     document.body.appendChild(modal);
     document.dispatchEvent(new KeyboardEvent("keydown", { key: "e", bubbles: true }));
     expect(target.calls).toEqual([]);
+  });
+
+  it("leaves a key alone that a widget already used (arrows in the build bar)", () => {
+    const widget = document.createElement("div");
+    widget.addEventListener("keydown", (event) => event.preventDefault());
+    document.body.appendChild(widget);
+    widget.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true, cancelable: true }));
+    expect(controls.isKeyPanning).toBe(false);
   });
 
   it("ignores shortcuts with modifier keys and stops all input while disabled", () => {

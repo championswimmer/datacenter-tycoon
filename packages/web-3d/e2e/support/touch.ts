@@ -94,6 +94,11 @@ export async function drag(page: Page, x: number, fromY: number, toY: number): P
   await dragBetween(page, { x, y: fromY }, { x, y: toY }, 120);
 }
 
+/** The same drag sideways, at height `y` (a row of chips, the build bar). Dragging left scrolls towards the end. */
+export async function swipeAcross(page: Page, y: number, fromX: number, toX: number): Promise<void> {
+  await dragBetween(page, { x: fromX, y }, { x: toX, y }, 120);
+}
+
 export interface ScrollerInfo {
   /** Index into the page-side list produced by `SCROLLER_SOURCE` (stable between calls while the DOM is unchanged). */
   index: number;
@@ -173,6 +178,14 @@ export interface SwipeResult {
   maxScroll: number;
 }
 
+/**
+ * How many swipes may be needed for a scroller: each moves it by about the drag distance, so a long list in a short box
+ * needs many. Only a bound on the loop: a scroller that stops moving ends it at once.
+ */
+function swipeBudget(scroller: ScrollerInfo): number {
+  return Math.max(40, Math.ceil((1.5 * scroller.maxScroll) / Math.max(1, scroller.yLow - scroller.yHigh)));
+}
+
 /** Swipes one scroller to its last pixel with touch gestures, then back to the top. */
 export async function swipeToEnd(
   page: Page,
@@ -183,7 +196,7 @@ export async function swipeToEnd(
   const result: SwipeResult = { label: scroller.label, moved: false, reachedEnd: false, swipes: 0, maxScroll: scroller.maxScroll };
   if (scroller.x < 0) return result;
   let last = scroller.scrollTop;
-  for (let i = 0; i < 40; i += 1) {
+  for (let i = 0; i < swipeBudget(scroller); i += 1) {
     result.swipes += 1;
     await drag(page, scroller.x, scroller.yLow, scroller.yHigh);
     await page.waitForTimeout(60);
@@ -200,10 +213,11 @@ export async function swipeToEnd(
   return result;
 }
 
-export async function swipeToTop(page: Page, rootSelector: string | null, scroller: ScrollerInfo): Promise<void> {
-  for (let i = 0; i < 40; i += 1) {
+export async function swipeToTop(page: Page, rootSelector: string | null, scroller: ScrollerInfo, onStep?: () => Promise<void>): Promise<void> {
+  for (let i = 0; i < swipeBudget(scroller); i += 1) {
     await drag(page, scroller.x, scroller.yHigh, scroller.yLow);
     await page.waitForTimeout(40);
+    if (onStep) await onStep();
     if ((await scrollTopOf(page, rootSelector, scroller.index)).top <= 1) return;
   }
 }
@@ -309,13 +323,17 @@ export async function swipeHorizontalScrollers(page: Page, rootSelector: string 
   const results: SwipeResult[] = [];
   const position = async (index: number): Promise<number> =>
     (await page.evaluate(`(function () { var s = (${FIND_HSCROLLERS})(${JSON.stringify(rootSelector)})[${index}]; return s ? s.pos : 0; })()`)) as number;
-  const dragAcross = (y: number, fromX: number, toX: number): Promise<void> => dragBetween(page, { x: fromX, y }, { x: toX, y }, 120);
   for (const info of infos) {
     const result: SwipeResult = { label: `${info.label} (horizontal)`, moved: false, reachedEnd: false, swipes: 0, maxScroll: info.max };
+    // An earlier audit (its tap check scrolls each control into view) can leave the row scrolled: rewind with swipes first.
+    for (let i = 0; i < 20 && (await position(info.index)) > 1; i += 1) {
+      await swipeAcross(page, info.y, info.xLeft, info.xRight);
+      await onStep();
+    }
     let last = 0;
     for (let i = 0; i < 20; i += 1) {
       result.swipes += 1;
-      await dragAcross(info.y, info.xRight, info.xLeft);
+      await swipeAcross(page, info.y, info.xRight, info.xLeft);
       await page.waitForTimeout(60);
       const now = await position(info.index);
       if (now > last + 1) result.moved = true;
@@ -327,7 +345,7 @@ export async function swipeHorizontalScrollers(page: Page, rootSelector: string 
       if (now <= last + 1) break;
       last = now;
     }
-    for (let i = 0; i < 20 && (await position(info.index)) > 1; i += 1) await dragAcross(info.y, info.xLeft, info.xRight);
+    for (let i = 0; i < 20 && (await position(info.index)) > 1; i += 1) await swipeAcross(page, info.y, info.xLeft, info.xRight);
     results.push(result);
   }
   return results;
@@ -385,6 +403,11 @@ export async function auditScreen(page: Page, screen: string, rootSelector: stri
     if (scroller.x < 0) {
       audit.problems.push(`scroller "${scroller.label}" has no point that a finger can start a swipe on (covered)`);
       continue;
+    }
+    // A list may open already scrolled (to its cursor): rewind with swipes first, so what is above is seen too.
+    if (scroller.scrollTop > 1) {
+      await swipeToTop(page, rootSelector, scroller, onStep);
+      scroller.scrollTop = (await scrollTopOf(page, rootSelector, scroller.index)).top;
     }
     const result = await swipeToEnd(page, rootSelector, scroller, onStep);
     audit.scrollers.push(result);

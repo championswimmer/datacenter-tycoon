@@ -34,11 +34,19 @@
   }
 }
 
-/* Kind colour theming */
-.kind-compute { border-color: rgba(94,240,255,.5);  background: rgba(94,240,255,.06);  }
-.kind-memory  { border-color: rgba(96,165,250,.5);  background: rgba(96,165,250,.06);  }
-.kind-storage { border-color: rgba(192,132,252,.5); background: rgba(192,132,252,.06); }
-.kind-gpu     { border-color: rgba(255,177,60,.5);  background: rgba(255,177,60,.06);  }
+/* Kind colour theming: `--kind` is the one colour of this rack everywhere. */
+.kind-compute { --kind: var(--rack-compute); }
+.kind-memory  { --kind: var(--rack-memory); }
+.kind-storage { --kind: var(--rack-storage); }
+.kind-gpu     { --kind: var(--rack-gpu); }
+
+.kind-compute,
+.kind-memory,
+.kind-storage,
+.kind-gpu {
+  border-color: color-mix(in srgb, var(--kind) 50%, transparent);
+  background: color-mix(in srgb, var(--kind) 6%, transparent);
+}
 
 /* ── Bezel ────────────────────────────────────────────────── */
 
@@ -66,25 +74,19 @@
   width: 4px;
   height: 4px;
   border-radius: 50%;
+  background: var(--kind);
 }
 
-.kind-compute .pip  { background: var(--neon-cyan);    }
-.kind-memory  .pip  { background: var(--neon-blue);    }
-.kind-storage .pip  { background: var(--neon-purple);  }
-.kind-gpu     .pip  { background: var(--neon-amber);   }
 
 .specId {
   font-family: var(--font-mono);
   font-size: 0.55rem;
   font-weight: 700;
   letter-spacing: 0.08em;
-  opacity: 0.6;
+  color: var(--kind);
+  opacity: 0.8;
 }
 
-.kind-compute .specId { color: var(--neon-cyan);   }
-.kind-memory  .specId { color: var(--neon-blue);   }
-.kind-storage .specId { color: var(--neon-purple); }
-.kind-gpu     .specId { color: var(--neon-amber);  }
 
 /* ── Blades ───────────────────────────────────────────────── */
 
@@ -94,47 +96,14 @@
   overflow: hidden;
   background-repeat: no-repeat;
   background-size: 100% 100%;
+  background-image: repeating-linear-gradient(
+    to bottom,
+    color-mix(in srgb, var(--kind) 12%, transparent) 0,
+    color-mix(in srgb, var(--kind) 12%, transparent) calc((100% / 6) - 2px),
+    transparent calc((100% / 6) - 2px),
+    transparent calc(100% / 6)
+  );
   border-radius: 1px;
-}
-
-.kind-compute .blades {
-  background-image: repeating-linear-gradient(
-    to bottom,
-    rgba(94,240,255,.12) 0,
-    rgba(94,240,255,.12) calc((100% / 6) - 2px),
-    transparent calc((100% / 6) - 2px),
-    transparent calc(100% / 6)
-  );
-}
-
-.kind-memory .blades {
-  background-image: repeating-linear-gradient(
-    to bottom,
-    rgba(96,165,250,.12) 0,
-    rgba(96,165,250,.12) calc((100% / 6) - 2px),
-    transparent calc((100% / 6) - 2px),
-    transparent calc(100% / 6)
-  );
-}
-
-.kind-storage .blades {
-  background-image: repeating-linear-gradient(
-    to bottom,
-    rgba(192,132,252,.12) 0,
-    rgba(192,132,252,.12) calc((100% / 6) - 2px),
-    transparent calc((100% / 6) - 2px),
-    transparent calc(100% / 6)
-  );
-}
-
-.kind-gpu .blades {
-  background-image: repeating-linear-gradient(
-    to bottom,
-    rgba(255,177,60,.12) 0,
-    rgba(255,177,60,.12) calc((100% / 6) - 2px),
-    transparent calc((100% / 6) - 2px),
-    transparent calc(100% / 6)
-  );
 }
 
 /* ── LED row ──────────────────────────────────────────────── */
@@ -158,13 +127,10 @@
   font-size: 0.5rem;
   font-weight: 700;
   letter-spacing: 0.1em;
-  opacity: 0.7;
+  color: var(--kind);
+  opacity: 0.85;
 }
 
-.kind-compute .kindBadge { color: var(--neon-cyan);   }
-.kind-memory  .kindBadge { color: var(--neon-blue);   }
-.kind-storage .kindBadge { color: var(--neon-purple); }
-.kind-gpu     .kindBadge { color: var(--neon-amber);  }
 
 .statusRow {
   display: flex;

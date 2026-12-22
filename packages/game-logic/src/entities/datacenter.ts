@@ -31,6 +31,7 @@ import type {
 	DatacenterUpgradeTrackNode,
 	GridPosition,
 	Money,
+	PlacementFailureReason,
 	RackActivityView,
 	RackPowerSummary,
 	RackPlacement,
@@ -663,6 +664,34 @@ export function datacenterMaintenanceStaffingView(
 	};
 }
 
+/**
+ * The `canPlaceRack` checks that do not depend on the slot, in precedence order. `null` when the datacenter's
+ * cooling, power and bandwidth can all take one more rack of this spec.
+ */
+function datacenterPlacementFailure(datacenter: Datacenter, spec: RackSpec): PlacementFailureReason | null {
+	const infrastructure = resolveDatacenterInfrastructure(datacenter);
+
+	if (infrastructure.coolingType === "air" && spec.tier === 3) {
+		return "cooling_type_mismatch";
+	}
+
+	const usage = datacenterUsage(datacenter);
+
+	if (usage.powerKw + spec.powerDrawKw > infrastructure.rackPowerCapacityKw) {
+		return "insufficient_power";
+	}
+
+	if (usage.heatOutputBtuPerHr + spec.heatOutputBtuPerHr > infrastructure.coolingCapacityBtuPerHr) {
+		return "insufficient_cooling";
+	}
+
+	if (usage.bandwidthGbps + spec.bandwidthGbps > infrastructure.bandwidthGbps) {
+		return "insufficient_bandwidth";
+	}
+
+	return null;
+}
+
 export function canPlaceRack(
 	datacenter: Datacenter,
 	spec: RackSpec,
@@ -676,27 +705,24 @@ export function canPlaceRack(
 		return { ok: false, reason: "slot_taken" };
 	}
 
-	const infrastructure = resolveDatacenterInfrastructure(datacenter);
+	const reason = datacenterPlacementFailure(datacenter, spec);
+	return reason ? { ok: false, reason } : { ok: true };
+}
 
-	if (infrastructure.coolingType === "air" && spec.tier === 3) {
-		return { ok: false, reason: "cooling_type_mismatch" };
+/** Why a rack of a given spec could not go into any slot of a datacenter. */
+export type RackPlacementBlocker = PlacementFailureReason | "no_free_slot";
+
+/**
+ * "Could this rack go anywhere in this datacenter?" — `null` when at least one free slot would pass `canPlaceRack`.
+ * Build UIs use it to disable a rack type without looping over slots. Cash is not a placement rule and is not checked.
+ */
+export function rackPlacementBlocker(datacenter: Datacenter, spec: RackSpec): RackPlacementBlocker | null {
+	// Placements are unique and in bounds (enforced by the reducer), so their count is the occupied slot count.
+	if (datacenter.placements.length >= datacenter.spec.rows * datacenter.spec.positionsPerRow) {
+		return "no_free_slot";
 	}
 
-	const usage = datacenterUsage(datacenter);
-
-	if (usage.powerKw + spec.powerDrawKw > infrastructure.rackPowerCapacityKw) {
-		return { ok: false, reason: "insufficient_power" };
-	}
-
-	if (usage.heatOutputBtuPerHr + spec.heatOutputBtuPerHr > infrastructure.coolingCapacityBtuPerHr) {
-		return { ok: false, reason: "insufficient_cooling" };
-	}
-
-	if (usage.bandwidthGbps + spec.bandwidthGbps > infrastructure.bandwidthGbps) {
-		return { ok: false, reason: "insufficient_bandwidth" };
-	}
-
-	return { ok: true };
+	return datacenterPlacementFailure(datacenter, spec);
 }
 
 export type CanMoveRackResult =

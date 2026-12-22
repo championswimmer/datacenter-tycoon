@@ -65,10 +65,129 @@ button.slot:focus-visible .emptyPlus {
   transform: scale(1.2);
 }
 
+/* ── Build mode ───────────────────────────────────────────────
+   Armed: empty slots take the rack kind's colour; hover / focus previews the rack ("ghost"). One span per slot, the
+   rest is drawn with pseudo-elements. */
+button.slot[data-kind="compute"] { --kind: var(--rack-compute); }
+button.slot[data-kind="memory"]  { --kind: var(--rack-memory); }
+button.slot[data-kind="storage"] { --kind: var(--rack-storage); }
+button.slot[data-kind="gpu"]     { --kind: var(--rack-gpu); }
+
+button.slot[data-kind] {
+  border-color: color-mix(in srgb, var(--kind) 55%, transparent);
+  background: color-mix(in srgb, var(--kind) 7%, transparent);
+  cursor: copy;
+}
+
+.ghost {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  font-family: var(--font-mono);
+  color: var(--kind);
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+.ghost::before {
+  content: "+";
+  font-size: 1.4rem;
+  font-weight: 300;
+  line-height: 1;
+  opacity: 0.8;
+}
+
+.ghost::after {
+  content: attr(data-ghost);
+  font-size: var(--text-xs);
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  opacity: 0.7;
+}
+
+button.slot[data-kind]:focus-visible {
+  border-color: var(--kind);
+  background: color-mix(in srgb, var(--kind) 14%, transparent);
+  outline: 2px solid var(--kind);
+}
+
+button.slot[data-kind]:focus-visible .ghost {
+  opacity: 0.85;
+  border: 2px solid var(--kind);
+  /* A translucent rack front: bezel bar on top, blade stripes below. */
+  background:
+    linear-gradient(var(--kind), var(--kind)) center 8px / calc(100% - 16px) 3px no-repeat,
+    repeating-linear-gradient(
+      to bottom,
+      color-mix(in srgb, var(--kind) 30%, transparent) 0 7px,
+      transparent 7px 11px
+    ) center / calc(100% - 16px) calc(100% - 32px) no-repeat;
+}
+
+button.slot[data-kind]:focus-visible .ghost::before {
+  content: none;
+}
+
+button.slot[data-kind]:focus-visible .ghost::after {
+  padding: 1px 8px;
+  font-size: var(--text-base);
+  opacity: 1;
+  color: var(--fg-0);
+  background: var(--bg-1);
+  border: 1px solid var(--kind);
+  border-radius: var(--radius-md);
+}
+
+/* Same preview under a hovering pointer only: a finger would leave it stuck after a tap. */
+@media (hover: hover) {
+  button.slot[data-kind]:hover {
+    border-color: var(--kind);
+    background: color-mix(in srgb, var(--kind) 14%, transparent);
+    box-shadow: 0 0 10px color-mix(in srgb, var(--kind) 45%, transparent);
+  }
+
+  button.slot[data-kind]:hover .ghost {
+    opacity: 0.85;
+    border: 2px solid var(--kind);
+    background:
+      linear-gradient(var(--kind), var(--kind)) center 8px / calc(100% - 16px) 3px no-repeat,
+      repeating-linear-gradient(
+        to bottom,
+        color-mix(in srgb, var(--kind) 30%, transparent) 0 7px,
+        transparent 7px 11px
+      ) center / calc(100% - 16px) calc(100% - 32px) no-repeat;
+  }
+
+  button.slot[data-kind]:hover .ghost::before {
+    content: none;
+  }
+
+  button.slot[data-kind]:hover .ghost::after {
+    padding: 1px 8px;
+    font-size: var(--text-base);
+    opacity: 1;
+    color: var(--fg-0);
+    background: var(--bg-1);
+    border: 1px solid var(--kind);
+    border-radius: var(--radius-md);
+  }
+}
+
 /* Filled slot — div wrapper */
 div.slot {
   border: none;
   padding: 0;
+}
+
+/* Keep a focused slot clear of the sticky build bar when the browser scrolls it into view. */
+@media (max-width: 767px), (max-height: 680px) {
+  button.slot {
+    scroll-margin-bottom: 160px;
+  }
 }
 
 @media (max-width: 767px) {

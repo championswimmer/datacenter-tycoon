@@ -1,7 +1,7 @@
 /**
  * Sound effects for 3D build-loop events (#146), on top of the web client's `attachAudioEvents` (which already plays the
  * contract accepted / completed / breached chimes, the revenue and spend blips, music and the ambient hum for every
- * client that uses the shared session — placing a rack in 3D already thuds the spend sound and `RackPicker` plays its own
+ * client that uses the shared session — placing a rack in 3D already thuds the spend sound and the shared `placeRack` plays its own
  * click). This module adds what is specific to what the player *sees* in the 3D world: a datacenter coming up, a rack
  * failing and a repair finishing.
  *

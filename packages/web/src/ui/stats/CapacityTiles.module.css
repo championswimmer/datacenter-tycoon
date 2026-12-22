@@ -93,13 +93,11 @@
 .tileFree { color: var(--fg-1); }
 .tileUsed { color: var(--fg-2); }
 
-/* Color variants */
-.color-cyan   .tileTotal { color: var(--neon-cyan);   text-shadow: var(--glow-cyan);    }
-.color-blue   .tileTotal { color: var(--neon-blue);                                      }
-.color-purple .tileTotal { color: var(--neon-purple);                                    }
-.color-amber  .tileTotal { color: var(--neon-amber);  text-shadow: var(--glow-amber);   }
+/* One colour per rack kind (`--rack-*`). */
+.kind-compute { --kind: var(--rack-compute); }
+.kind-memory  { --kind: var(--rack-memory); }
+.kind-storage { --kind: var(--rack-storage); }
+.kind-gpu     { --kind: var(--rack-gpu); }
 
-.color-cyan   .tileFill  { background: var(--neon-cyan);   box-shadow: 0 0 4px var(--neon-cyan);   }
-.color-blue   .tileFill  { background: var(--neon-blue);   box-shadow: 0 0 4px var(--neon-blue);   }
-.color-purple .tileFill  { background: var(--neon-purple); box-shadow: 0 0 4px var(--neon-purple); }
-.color-amber  .tileFill  { background: var(--neon-amber);  box-shadow: 0 0 4px var(--neon-amber);  }
+.tile .tileTotal { color: var(--kind); }
+.tile .tileFill  { background: var(--kind); box-shadow: 0 0 4px var(--kind); }

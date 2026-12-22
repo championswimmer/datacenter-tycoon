@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 import { reduce } from "@datacenter-tycoon/game-logic";
 import { buildDatacenter, createTestGame } from "../../src/testing/gameStates.js";
 import { goToRoute, installSave, openSavedGame, skipWithoutWebGL } from "../support/browser";
+import { emptyHallSlots, hallRackAt, tapIcon } from "../support/build";
 import { paused } from "../support/saves";
 import { PHONES, auditScreen } from "../support/touch";
 
@@ -27,10 +28,10 @@ for (const phone of PHONES) {
       await page.waitForTimeout(600);
       await expect(page.getByTestId("start-timeline-nudge-start")).toHaveCount(0);
 
-      await page.evaluate(`window.__web3dInteraction.openPlacement(${JSON.stringify(HALL)}, 0, 0)`);
-      const card = page.locator("button", { hasText: "Click to install" }).first();
-      await expect(card).toBeVisible();
-      await card.tap();
+      await tapIcon(page, "C0");
+      const [slot] = await emptyHallSlots(page, 1);
+      await page.touchscreen.tap(slot!.x, slot!.y);
+      await expect.poll(() => hallRackAt(page, slot!)).toBe("C0");
 
       const nudge = page.getByTestId("start-timeline-nudge");
       const start = page.getByTestId("start-timeline-nudge-start");

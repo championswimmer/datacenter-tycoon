@@ -79,10 +79,9 @@ test.describe("game saves live in IndexedDB (#50)", () => {
     await page.waitForSelector('[data-testid="floor-view"]');
     const racksBefore = await installedRacks(page);
     expect(racksBefore).toBeGreaterThan(0);
-    await page.getByRole("button", { name: /^Empty slot .* click to install rack$/ }).first().click();
-    const picker = page.getByRole("dialog");
-    await expect(picker).toBeVisible();
-    await picker.getByRole("button", { name: /install|buy|place|add/i }).first().click();
+    await page.locator('[data-testid="rack-palette"] [data-spec-id="C0"]').click();
+    await expect(page.locator('[data-testid="rack-palette"] [data-spec-id="C0"]')).toHaveAttribute("aria-pressed", "true");
+    await page.getByRole("button", { name: /^Empty slot .* place C0 Compute Rack$/ }).first().click();
     await expect.poll(() => installedRacks(page)).toBe(racksBefore + 1);
 
     // The autosave lands in IndexedDB, with no localStorage copy.

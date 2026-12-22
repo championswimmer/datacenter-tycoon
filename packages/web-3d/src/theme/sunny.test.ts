@@ -41,7 +41,7 @@ const hex = (name: string): string => {
 
 describe("sunny theme tokens", () => {
   it("overrides every colour token the 2D client's neon palette defines (nothing falls through to neon)", () => {
-    const neonColours = [...tokensCss.matchAll(/(--(?:bg|fg|neon)-[a-z0-9]+|--grid):/g)].map((m) => m[1] as string);
+    const neonColours = [...tokensCss.matchAll(/(--(?:bg|fg|neon|rack)-[a-z0-9]+|--grid):/g)].map((m) => m[1] as string);
     expect(neonColours.length).toBeGreaterThan(10);
     for (const name of neonColours) expect(tokens.has(name), `${name} is overridden`).toBe(true);
     for (const name of ["--glow-cyan", "--glow-magenta", "--glow-amber", "--glow-lime", "--glow-red", "--shadow-panel", "--shadow-float"]) {
@@ -61,6 +61,21 @@ describe("sunny theme tokens", () => {
     for (const surface of ["--bg-1", "--bg-2", "--bg-0", "--bg-3"]) {
       for (const accent of ["--neon-cyan", "--neon-magenta", "--neon-amber", "--neon-lime", "--neon-red", "--neon-purple", "--neon-blue"]) {
         expect(contrast(hex(accent), hex(surface)), `${accent} on ${surface}`).toBeGreaterThanOrEqual(4.5);
+      }
+    }
+  });
+
+  it("rack-kind colours are AA as text on every surface, also on the light tint chips use", () => {
+    const mix = (a: string, b: string, share: number): string =>
+      `#${[1, 3, 5]
+        .map((i) => Math.round(Number.parseInt(a.slice(i, i + 2), 16) * share + Number.parseInt(b.slice(i, i + 2), 16) * (1 - share)))
+        .map((c) => c.toString(16).padStart(2, "0"))
+        .join("")}`;
+    for (const kind of ["compute", "memory", "storage", "gpu"]) {
+      const color = hex(`--rack-${kind}`);
+      for (const surface of ["--bg-0", "--bg-1", "--bg-2", "--bg-3"]) {
+        expect(contrast(color, hex(surface)), `${kind} on ${surface}`).toBeGreaterThanOrEqual(4.5);
+        expect(contrast(color, mix(color, hex(surface), 0.12)), `${kind} on tinted ${surface}`).toBeGreaterThanOrEqual(4.5);
       }
     }
   });
