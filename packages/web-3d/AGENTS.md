@@ -385,6 +385,13 @@ How the pieces fit:
 - **Reduced motion:** use `prefersReducedMotion()` from `engine/motionPrefs.ts` (cached, test override `setReducedMotionOverride`) rather than reading the media query
   yourself. Anything that eases, bobs, blinks or animates cosmetically must check it (camera rig, transitions, `AnimationClock`, rack drop-in, sun and tilt-shift already do).
 - Tests: `SelectionList.test.tsx` (jsdom build loop), `e2e/a11y/keyboard.spec.ts` (headless Chromium, no pointer).
+- **Contrast over the scene** (`e2e/a11y/scene-contrast.spec.ts`, `e2e/support/contrast.ts`; part of the `web3d-visual` job): `theme/sunny.test.ts` audits the CSS tokens against each other; this audits what the
+  player reads over the WebGL canvas, for the world, district and hall at day (`?tod=0.5`) and night (`?tod=0.9`; only the district actually changes, the other two prove `?tod` is inert).
+  Two checks per scene: axe-core `color-contrast` on the DOM (it cannot see through a canvas: those nodes are "incomplete"), and a pixel audit: every visible text run (HUD and `[data-label-id]` labels, `::before` glyphs included) is
+  composited, colour + its translucent backing plates, over every canvas pixel in its box (screenshot with the DOM hidden); the worst pixel must reach 4.5:1 (3:1 for large text). A control test strips the
+  label plates and expects the audit to fail. The game is the "small" perf fixture with one DC's contracts set to breached, so info, warn and danger labels all exist. **New text on the HUD or a new label tone must pass it**:
+  give label text a plate (`.label` in `Labels.module.css`), and use `--fg-0…2` for text (`--fg-3` is decorative only: a shared component that shows real text in it needs a token like `--topbar-meta-fg`
+  that `sunny.css` raises). `CONTRAST_DEBUG=1` prints every run with its worst ratio. `@axe-core/playwright` / `axe-core` are MPL-2.0 dev dependencies (test-only, unmodified, never bundled): the one exception to the permissive-licence rule.
 
 ## Phones and touch (second QA pass)
 

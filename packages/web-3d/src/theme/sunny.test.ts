@@ -108,10 +108,10 @@ describe("sunny theme tokens", () => {
     walk(webUi);
     const exposed = new Set<string>();
     for (const file of files) {
-      for (const m of readFileSync(file, "utf8").matchAll(/var\((--(?:start|lb|modal|log|alert)-[a-z0-9-]+),/g)) exposed.add(m[1] as string);
+      for (const m of readFileSync(file, "utf8").matchAll(/var\((--(?:start|lb|modal|log|alert|topbar-meta)-[a-z0-9-]+),/g)) exposed.add(m[1] as string);
     }
     expect(exposed.size).toBeGreaterThan(30);
-    const declared = new Set([...css.matchAll(/(--(?:start|lb|modal|log|alert)-[a-z0-9-]+):/g)].map((m) => m[1] as string));
+    const declared = new Set([...css.matchAll(/(--(?:start|lb|modal|log|alert|topbar-meta)-[a-z0-9-]+):/g)].map((m) => m[1] as string));
     for (const name of exposed) {
       // `--log-link-*`/`--modal-scrim`: dark-on-dark scrims that are fine as they are keep their default.
       if (name === "--modal-scrim") continue;

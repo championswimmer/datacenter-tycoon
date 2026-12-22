@@ -192,6 +192,7 @@ body.web3d-theme {
   --modal-border: #7391b1;
   --modal-surface-from: #ffffff;
   --modal-surface-to: #fffaf0;
+  --topbar-meta-fg: #516b88; /* "— steady · 8 offers" under the reliability score: text, so --fg-2 (5.3:1 on cream), not decorative --fg-3 */
   --log-footer-border: rgba(115, 145, 177, 0.5);
   --log-footer-from: rgba(255, 250, 240, 0.9);
   --log-footer-to: #fffaf0;
