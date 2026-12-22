@@ -221,35 +221,41 @@ export function governTier(
 }
 
 /**
- * Whether the recent frames were rendered back to back. drei's `PerformanceMonitor` counts frames per window, but the
- * 3D client renders on demand: an idle second between two clicks would read as 1 fps. Verdicts are only trusted when
- * the last frames were continuous (typical frame gap well under `maxGapMs`).
+ * Whether the monitor's verdicts can be trusted, using the renderer's own demand signal rather than the gaps between frames.
+ *
+ * drei's `PerformanceMonitor` counts frames per window, but the 3D client renders on demand: an idle second between two
+ * clicks would read as 1 fps. What separates "idle" from "slow" is not how far apart frames are (a genuinely slow device
+ * also has big gaps) but whether the next frame was already *requested* when a frame finished. R3F keeps the number of
+ * requested frames in `state.internal.frames`; an animation (or the sim) that calls `invalidate()` from inside a frame
+ * leaves it above zero, so the frame loop keeps itself going and the gap to the next frame is pure render cost. A frame that
+ * leaves it at zero ends the loop: whatever comes next was woken by an event, and the gap before it is idle time.
+ *
+ * Callers pass that flag to {@link tick} once per rendered frame. A "chain" is an unbroken run of frames that each requested
+ * their successor; verdicts are trusted once the chain is at least `minChainMs` long (the monitor's window is 10 samples of
+ * 250 ms), so a short burst of animation between idle periods never counts, however slow or fast it was.
  */
 export class FrameContinuity {
-  private readonly gaps: number[] = [];
   private last: number | undefined;
+  private requestedNext = false;
+  private chainStart = 0;
 
   constructor(
-    private readonly window = 30,
-    private readonly maxGapMs = 120,
+    private readonly minChainMs = 2500,
+    /** A frame that asked for a successor which then took longer than this was not a render: the tab was hidden or frozen. */
+    private readonly maxStallMs = 3000,
   ) {}
 
-  /** Call once per rendered frame with a timestamp in ms. */
-  tick(nowMs: number): void {
-    if (this.last !== undefined) {
-      this.gaps.push(nowMs - this.last);
-      if (this.gaps.length > this.window) this.gaps.shift();
-    }
+  /** Call once per rendered frame, after it rendered: `requestedNext` = another frame was already requested. */
+  tick(nowMs: number, requestedNext: boolean): void {
+    if (this.last === undefined || !this.requestedNext || nowMs - this.last > this.maxStallMs) this.chainStart = nowMs;
     this.last = nowMs;
+    this.requestedNext = requestedNext;
   }
 
-  /** True when at least half a window of frames was seen and its median gap is below the threshold. */
+  /** True while frames are being rendered back to back (the demand loop is driving itself) and have been for a full window. */
   continuous(nowMs: number): boolean {
-    if (this.last === undefined || nowMs - this.last > this.maxGapMs * 2) return false;
-    if (this.gaps.length < this.window / 2) return false;
-    const sorted = [...this.gaps].sort((a, b) => a - b);
-    const median = sorted[Math.floor(sorted.length / 2)] as number;
-    return median < this.maxGapMs;
+    if (this.last === undefined || !this.requestedNext || nowMs - this.last > this.maxStallMs) return false;
+    return nowMs - this.chainStart >= this.minChainMs;
   }
 }
 

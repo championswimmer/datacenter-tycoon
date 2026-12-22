@@ -44,8 +44,11 @@ export interface QualityState {
   dpr: number;
   /** Pass to drei `<PerformanceMonitor onChange>` — adapts the pixel ratio, then the tier (auto mode). */
   onPerformanceChange: (api: PerformanceChange) => void;
-  /** Call once per rendered frame so verdicts from idle (on-demand) periods are ignored. */
-  onFrame: (nowMs: number) => void;
+  /**
+   * Call once per rendered frame, after it rendered, with whether another frame was already requested (see
+   * `FrameContinuity`), so verdicts from idle (on-demand) periods are ignored while slow continuous rendering still counts.
+   */
+  onFrame: (nowMs: number, requestedNext: boolean) => void;
 }
 
 /**
@@ -116,7 +119,7 @@ export function useQuality(): QualityState {
     [setFactor],
   );
 
-  const onFrame = useCallback((nowMs: number) => continuity.current.tick(nowMs), []);
+  const onFrame = useCallback((nowMs: number, requestedNext: boolean) => continuity.current.tick(nowMs, requestedNext), []);
 
   return { look, tier, settings, reducedMotion, dpr: adaptive.dpr, onPerformanceChange, onFrame };
 }

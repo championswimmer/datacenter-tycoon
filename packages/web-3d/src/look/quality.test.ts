@@ -169,27 +169,56 @@ describe("governTier hysteresis and ladder awareness", () => {
 });
 
 describe("FrameContinuity (on-demand rendering vs PerformanceMonitor)", () => {
-  it("is false before enough frames have been seen", () => {
-    const c = new FrameContinuity(10, 100);
-    for (let i = 0; i < 4; i += 1) c.tick(i * 16);
-    expect(c.continuous(70)).toBe(false);
+  /** `frames` frames `gapMs` apart, each requesting the next; returns the time of the last one. */
+  function chain(c: FrameContinuity, start: number, frames: number, gapMs: number): number {
+    for (let i = 0; i < frames; i += 1) c.tick(start + i * gapMs, true);
+    return start + (frames - 1) * gapMs;
+  }
+
+  it("is false before a full window of back-to-back frames has been seen", () => {
+    const c = new FrameContinuity(1000, 3000);
+    const last = chain(c, 0, 20, 16);
+    expect(c.continuous(last + 16)).toBe(false);
   });
 
-  it("is true while frames arrive back to back", () => {
-    const c = new FrameContinuity(10, 100);
-    for (let i = 0; i < 12; i += 1) c.tick(i * 16);
-    expect(c.continuous(12 * 16)).toBe(true);
+  it("is true while frames keep requesting their successors", () => {
+    const c = new FrameContinuity(1000, 3000);
+    const last = chain(c, 0, 100, 16);
+    expect(c.continuous(last + 16)).toBe(true);
   });
 
-  it("is false after an idle gap (the verdict of a demand-driven pause must not lower quality)", () => {
-    const c = new FrameContinuity(10, 100);
-    for (let i = 0; i < 12; i += 1) c.tick(i * 16);
-    expect(c.continuous(12 * 16 + 5000)).toBe(false);
+  it("is true for slow frames too: a 5 fps device that keeps rendering is not idle", () => {
+    const c = new FrameContinuity(1000, 3000);
+    const last = chain(c, 0, 20, 200);
+    expect(c.continuous(last + 200)).toBe(true);
   });
 
-  it("is false for genuinely slow continuous frames only when their median gap exceeds the threshold", () => {
-    const c = new FrameContinuity(10, 100);
-    for (let i = 0; i < 12; i += 1) c.tick(i * 150);
-    expect(c.continuous(12 * 150)).toBe(false);
+  it("is false once the frame loop stopped (the last frame requested nothing), however long the chain was", () => {
+    const c = new FrameContinuity(1000, 3000);
+    const last = chain(c, 0, 100, 16);
+    c.tick(last + 16, false);
+    expect(c.continuous(last + 32)).toBe(false);
+    expect(c.continuous(last + 5000)).toBe(false);
+  });
+
+  it("starts a new chain after an idle gap: a frame woken by an event is not part of the previous burst", () => {
+    const c = new FrameContinuity(1000, 3000);
+    let last = chain(c, 0, 100, 16);
+    c.tick(last + 16, false);
+    last += 5000;
+    c.tick(last, true); // woken by a click: first frame of a new chain
+    for (let i = 1; i < 10; i += 1) c.tick(last + i * 16, true);
+    expect(c.continuous(last + 10 * 16)).toBe(false);
+    chain(c, last, 100, 16);
+    expect(c.continuous(last + 100 * 16)).toBe(true);
+  });
+
+  it("does not count a stall (hidden tab) inside a chain, and is false while no frame arrives", () => {
+    const c = new FrameContinuity(1000, 3000);
+    let last = chain(c, 0, 100, 16);
+    expect(c.continuous(last + 4000)).toBe(false);
+    last += 30_000; // rAF resumed after the tab came back
+    c.tick(last, true);
+    expect(c.continuous(last + 16)).toBe(false);
   });
 });
