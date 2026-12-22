@@ -213,10 +213,11 @@ export async function swipeToEnd(
   return result;
 }
 
-export async function swipeToTop(page: Page, rootSelector: string | null, scroller: ScrollerInfo): Promise<void> {
+export async function swipeToTop(page: Page, rootSelector: string | null, scroller: ScrollerInfo, onStep?: () => Promise<void>): Promise<void> {
   for (let i = 0; i < swipeBudget(scroller); i += 1) {
     await drag(page, scroller.x, scroller.yHigh, scroller.yLow);
     await page.waitForTimeout(40);
+    if (onStep) await onStep();
     if ((await scrollTopOf(page, rootSelector, scroller.index)).top <= 1) return;
   }
 }
@@ -402,6 +403,11 @@ export async function auditScreen(page: Page, screen: string, rootSelector: stri
     if (scroller.x < 0) {
       audit.problems.push(`scroller "${scroller.label}" has no point that a finger can start a swipe on (covered)`);
       continue;
+    }
+    // A list may open already scrolled (to its cursor): rewind with swipes first, so what is above is seen too.
+    if (scroller.scrollTop > 1) {
+      await swipeToTop(page, rootSelector, scroller, onStep);
+      scroller.scrollTop = (await scrollTopOf(page, rootSelector, scroller.index)).top;
     }
     const result = await swipeToEnd(page, rootSelector, scroller, onStep);
     audit.scrollers.push(result);
