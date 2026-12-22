@@ -1,6 +1,6 @@
 import { createGameStore } from "@datacenter-tycoon/web/store/gameStore";
 import { StoreProvider } from "@datacenter-tycoon/web/store/storeContext";
-import { act, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { interactionStore } from "../../interaction/interactionStore.js";
@@ -85,6 +85,20 @@ describe("selection list — keyboard-only build loop in the hall (#160)", () =>
     expect(interactionStore.get().selection).toBeNull();
     expect(screen.getByTestId("rack-palette").textContent).toContain("Slot is already occupied");
     expect(store.getState().datacenters[0]!.placements).toHaveLength(3);
+  });
+
+  it("a held Enter acts once: its key repeats neither place nor toggle the inspector", async () => {
+    const user = userEvent.setup();
+    const { store } = hall();
+    const list = await openList(user);
+    act(() => interactionStore.arm("dc-a", "C0" as never));
+    await user.keyboard("{ArrowRight}");
+    fireEvent.keyDown(list, { key: "Enter", repeat: true });
+    expect(store.getState().datacenters[0]!.placements).toHaveLength(1);
+    fireEvent.keyDown(list, { key: "Enter" });
+    fireEvent.keyDown(list, { key: "Enter", repeat: true });
+    expect(store.getState().datacenters[0]!.placements).toHaveLength(2);
+    expect(screen.getByTestId("rack-palette").textContent).not.toContain("Slot is already occupied");
   });
 
   it("Enter on an empty slot with nothing armed asks for a rack; Enter on a rack opens the inspector", async () => {

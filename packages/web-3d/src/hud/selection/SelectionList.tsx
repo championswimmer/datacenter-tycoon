@@ -125,7 +125,8 @@ export function SelectionList({ route }: SelectionListProps) {
     }
     if ((event.key === "Enter" || event.key === " ") && activeItem) {
       event.preventDefault();
-      activate(activeItem);
+      // One press, one action: a held key must not keep placing (or toggle the inspector on and off).
+      if (!event.repeat) activate(activeItem);
     } else if (event.key === "Escape") {
       // The build bar hears Escape first (capture phase) and marks it used when it stopped building.
       if (event.defaultPrevented) return;

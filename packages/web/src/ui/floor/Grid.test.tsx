@@ -226,6 +226,16 @@ describe("Grid", () => {
       await user.keyboard(" ");
       expect(onSlotClick).toHaveBeenCalledTimes(2);
     });
+
+    it("cancels the repeats of a held Enter or Space, so one press buys one rack", () => {
+      const { first } = renderArmed(true);
+      // A cancelled keydown never becomes the native button click.
+      for (const key of ["Enter", " "]) {
+        expect(fireEvent.keyDown(first, { key })).toBe(true);
+        expect(fireEvent.keyDown(first, { key, repeat: true })).toBe(false);
+      }
+      expect(fireEvent.keyDown(first, { key: "ArrowRight", repeat: true })).toBe(true);
+    });
   });
 
   describe("liquid pipe layer", () => {

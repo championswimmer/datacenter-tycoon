@@ -96,7 +96,11 @@ export const Slot = memo(function Slot({
       data-slot-position={position}
       data-slot-label={slotLabel}
       data-kind={armedSpec?.kind}
-      // Native <button>: Enter and Space arrive as a click (detail 0), so there is no key handler of our own.
+      // Native <button>: Enter and Space arrive as a click (detail 0). A held key repeats that click, and focus moves on to
+      // the next free slot after each placement, so a repeat would keep buying: only the first press counts.
+      onKeyDown={(event) => {
+        if (event.repeat && (event.key === "Enter" || event.key === " ")) event.preventDefault();
+      }}
       onClick={(event) => onSlotClick(row, position, event.detail === 0)}
       title={armedSpec ? undefined : `Empty slot — Row ${rowLabel}, Position ${position + 1}`}
       aria-label={`Empty slot row ${rowLabel} position ${position + 1} — ${action}`}
