@@ -107,6 +107,7 @@ The server never treats a client-supplied hash as proof.
 - New replay-accepted checkpoints are persisted as `verificationStatus: "verified"`.
 - A pre-existing local save only becomes eligible if it can submit an unbroken journal from genesis that stays within the configured gap. In practice this usually means a fresh run.
 - Gameplay rule changes must either preserve the same verifier behavior for the active ruleset id or start a new verified-leaderboard season/ruleset id.
+- `leaderboard-ruleset-v1` survived the region lot grid (#190) by preserving behavior: chains recorded before it replay to the same score and economic state, from a fresh genesis and from a stored old-shape head. Region lots never affect economics, and an auto-placed `BuildDatacenter` (no `lotId`) in a region with no free lot makes replay grow the grid instead of failing `region_full` (v1 only limited builds by the region's power and staff pools). Guarded by `packages/game-logic/src/verification/leaderboard-compat.test.ts` and `packages/server-go/internal/leaderboard/pre190_compat_test.go`, both over `pre-190-chains.json` (recorded with the pre-#190 code; never regenerate it from current code).
 
 ## Idempotent retry behavior
 
