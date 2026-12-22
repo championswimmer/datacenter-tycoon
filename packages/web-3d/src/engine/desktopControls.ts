@@ -1,6 +1,6 @@
 /**
  * Desktop camera controls (#92): right/middle-drag pans, the wheel zooms toward the cursor, Q/E rotate in 90° steps,
- * WASD / arrow keys pan. Keys are ignored while an input, dialog or modal has focus so typing and dialog keyboard
+ * WASD / arrow keys pan. A right click that did not drag is reported separately (`onSecondary`: "cancel"). Keys are ignored while an input, dialog or modal has focus so typing and dialog keyboard
  * handling never move the camera.
  *
  * The decision logic (`keyAction`, `shouldIgnoreKeyboard`, `wheelZoomFactor`) is pure and tested; `DesktopControls`
@@ -85,6 +85,8 @@ export interface DesktopControlsOptions {
   onActivity?: () => void;
   /** Left click without drag (mouse "select at screen point"). */
   onSelect?: (clientX: number, clientY: number, ndc: [number, number]) => void;
+  /** Right click without drag. A right drag only pans. */
+  onSecondary?: () => void;
   doc?: Document;
 }
 
@@ -93,6 +95,8 @@ const CLICK_SLOP_PX = 5;
 export class DesktopControls {
   private readonly keysDown = new Set<string>();
   private panPointerId: number | null = null;
+  /** The right button's press point, while it has not moved far enough to be a drag. */
+  private secondary: { x: number; y: number } | null = null;
   private lastX = 0;
   private lastY = 0;
   private press: { id: number; x: number; y: number; moved: boolean } | null = null;
@@ -170,6 +174,7 @@ export class DesktopControls {
     if (event.button === 1 || event.button === 2) {
       event.preventDefault();
       this.panPointerId = event.pointerId;
+      this.secondary = event.button === 2 ? { x: event.clientX, y: event.clientY } : null;
       this.lastX = event.clientX;
       this.lastY = event.clientY;
       this.element.setPointerCapture?.(event.pointerId);
@@ -184,6 +189,7 @@ export class DesktopControls {
       if (Math.hypot(event.clientX - this.press.x, event.clientY - this.press.y) > CLICK_SLOP_PX) this.press.moved = true;
     }
     if (this.panPointerId !== event.pointerId || !this.enabled()) return;
+    if (this.secondary && Math.hypot(event.clientX - this.secondary.x, event.clientY - this.secondary.y) > CLICK_SLOP_PX) this.secondary = null;
     const dx = event.clientX - this.lastX;
     const dy = event.clientY - this.lastY;
     this.lastX = event.clientX;
@@ -197,6 +203,9 @@ export class DesktopControls {
     if (this.panPointerId === event.pointerId) {
       this.panPointerId = null;
       this.element.releasePointerCapture?.(event.pointerId);
+      const clicked = this.secondary !== null;
+      this.secondary = null;
+      if (clicked && this.enabled()) this.options.onSecondary?.();
       return;
     }
     const press = this.press;
@@ -208,7 +217,10 @@ export class DesktopControls {
   };
 
   private readonly onPointerCancel = (event: PointerEvent): void => {
-    if (this.panPointerId === event.pointerId) this.panPointerId = null;
+    if (this.panPointerId === event.pointerId) {
+      this.panPointerId = null;
+      this.secondary = null;
+    }
     if (this.press?.id === event.pointerId) this.press = null;
   };
 
@@ -222,7 +234,8 @@ export class DesktopControls {
   };
 
   private readonly onKeyDown = (event: KeyboardEvent): void => {
-    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    // A widget that used the key (arrows in the build bar or the selection list) must not move the camera too.
+    if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
     const action = keyAction(event.key);
     if (!action) return;
     if (shouldIgnoreKeyboard(event.target as FocusTargetLike | null, this.doc.activeElement as FocusTargetLike | null, this.doc)) {
@@ -250,6 +263,7 @@ export class DesktopControls {
   private readonly onBlur = (): void => {
     this.keysDown.clear();
     this.panPointerId = null;
+    this.secondary = null;
     this.press = null;
   };
 }

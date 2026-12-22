@@ -1,8 +1,9 @@
 /**
  * Click / tap routing (#141): what a pick *does*, per scene. This replaces the select handlers that used to live inside
- * each scene module, so there is exactly one place that decides "click on a rack selects it, click on an empty slot opens
- * the rack picker, click on a campus enters its hall".
+ * each scene module, so there is exactly one place that decides "click on a rack selects it, click on an empty slot places
+ * the armed rack, click on a campus enters its hall".
  */
+import { FAILURE_MESSAGES } from "@datacenter-tycoon/web/ui/floor/placeRack";
 import type { ScenePick } from "../engine/scenePick";
 import type { SceneId, SceneRoute } from "../engine/types";
 import type { InteractionState, InteractionStore } from "./interactionStore";
@@ -31,12 +32,18 @@ export function routePick(
   clickCount: 1 | 2 = 1,
 ): void {
   if (scene === "hall") {
+    const build = state.build && pick && "datacenterId" in pick && pick.datacenterId === state.build.datacenterId ? state.build : null;
+    // Empty space deselects. While building it does nothing: a near miss must not stop the run.
     if (!pick) return store.select(null);
     if (pick.kind === "rack") {
+      if (build) return store.setNotice(FAILURE_MESSAGES.slot_taken);
       const same = state.selection?.kind === "rack" && state.selection.rackId === pick.rackId;
       return store.select(same ? null : { kind: "rack", datacenterId: pick.datacenterId, rackId: pick.rackId, row: pick.row, position: pick.position });
     }
-    if (pick.kind === "slot") return store.openPlacement(pick.datacenterId, pick.row, pick.position);
+    if (pick.kind === "slot") {
+      if (!build) return store.askToPickRack();
+      return store.requestPlacement({ datacenterId: pick.datacenterId, specId: build.specId, row: pick.row, position: pick.position });
+    }
     return;
   }
 

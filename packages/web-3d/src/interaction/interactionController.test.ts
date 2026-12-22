@@ -1,3 +1,4 @@
+import type { RackSpecId } from "@datacenter-tycoon/game-logic";
 import { Group, PerspectiveCamera, Scene } from "three";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { navigateToScene } from "../engine/routes";
@@ -5,6 +6,7 @@ import { createEmitter, type ScreenSelectEvent } from "../engine/inputEvents";
 import type { ScenePick } from "../engine/scenePick";
 import type { SceneRoute } from "../engine/types";
 import { createInteractionStore } from "./interactionStore";
+import { hallCutawayUniforms } from "../scenes/hall/hallCutaway";
 import { InteractionController, type InteractionEngine } from "./interactionController";
 
 function setup(options: { blocked?: boolean } = {}) {
@@ -12,8 +14,10 @@ function setup(options: { blocked?: boolean } = {}) {
   const camera = new PerspectiveCamera();
   let route: SceneRoute | null = { scene: "hall", datacenterId: "dc-1" };
   const pick = vi.fn().mockReturnValue({ kind: "slot", datacenterId: "dc-1", row: 1, position: 1 });
-  const module = { id: "hall", root: new Group(), pick, getDatacenter: () => null };
-  const engine = { select, controller: { get activeModule() { return module; }, get route() { return route; } }, rig: { camera } } as unknown as InteractionEngine;
+  let datacenter: object | null = null;
+  const module = { id: "hall", root: new Group(), pick, getDatacenter: () => datacenter };
+  const cancel = createEmitter<void>();
+  const engine = { select, cancel, controller: { get activeModule() { return module; }, get route() { return route; } }, rig: { camera } } as unknown as InteractionEngine;
   const dom = document.createElement("div");
   const store = createInteractionStore();
   const actions = { navigate: vi.fn(), requestBuild: vi.fn() };
@@ -24,42 +28,148 @@ function setup(options: { blocked?: boolean } = {}) {
     scene: new Scene(),
     store,
     actions,
+    slotStatus: () => "ok",
     invalidate: vi.fn(),
     isInputBlocked: () => options.blocked ?? false,
     requestFrame: (cb) => frames.push(cb),
     cancelFrame: () => undefined,
   });
   const event = (x = 0, y = 0, pointerType: ScreenSelectEvent["pointerType"] = "mouse", clickCount: 1 | 2 = 1): ScreenSelectEvent => ({ clientX: 0, clientY: 0, ndcX: x, ndcY: y, pointerType, clickCount });
-  return { controller, select, store, pick, dom, frames, event, setRoute: (r: SceneRoute) => (route = r), actions };
+  const placements = vi.fn();
+  store.onPlacementRequest(placements);
+  // jsdom has no PointerEvent: a MouseEvent of the same name carries the fields the controller reads.
+  const pointer = (type: string, init: { pointerType?: string; buttons?: number; button?: number } = {}) => {
+    const e = new MouseEvent(type, { bubbles: true, clientX: 10, clientY: 10, buttons: init.buttons ?? 0, button: init.button ?? 0 });
+    Object.defineProperty(e, "pointerType", { value: init.pointerType ?? "mouse" });
+    dom.dispatchEvent(e);
+  };
+  /** The mouse moves onto the canvas and the throttled hover pick runs. */
+  const hover = () => {
+    pointer("pointermove");
+    frames.shift()?.();
+  };
+  /** The hall scene applies a new model (a placement, a tick). */
+  const redraw = () => {
+    datacenter = {};
+    controller.sync();
+  };
+  return { controller, select, cancel, store, pick, dom, frames, event, pointer, hover, redraw, camera, placements, setRoute: (r: SceneRoute) => (route = r), actions };
 }
 
 describe("InteractionController", () => {
   it("routes a click through the active scene's pick, and a tap works the same on touch", () => {
-    const { select, store, pick, event } = setup();
+    const { select, store, pick, event, placements } = setup();
+    store.arm("dc-1", "C1" as RackSpecId);
     select.emit(event(0.25, -0.5));
     expect(pick).toHaveBeenCalledWith(0.25, -0.5, expect.anything(), expect.objectContaining({ width: expect.any(Number), height: expect.any(Number) }));
-    expect(store.get().placement).toMatchObject({ row: 1, position: 1 });
-    store.closePlacement();
+    expect(placements).toHaveBeenLastCalledWith({ datacenterId: "dc-1", specId: "C1", row: 1, position: 1 });
     select.emit(event(0, 0, "touch"));
-    expect(store.get().placement).not.toBeNull();
+    expect(placements).toHaveBeenCalledTimes(2);
     expect(store.get().hover).toBeNull(); // no hover on touch
+    expect(store.get().build).not.toBeNull();
   });
 
   it("ignores clicks while a modal dialog is open", () => {
     const { select, store, pick, event } = setup({ blocked: true });
     select.emit(event());
     expect(pick).not.toHaveBeenCalled();
-    expect(store.get().placement).toBeNull();
+    expect(store.get().attention).toBe(0);
+  });
+
+  it("lifts the hall roof while a rack is armed, and puts it back on disarm or dispose", () => {
+    const { controller, store } = setup();
+    store.arm("dc-1", "C1" as RackSpecId);
+    expect(hallCutawayUniforms.uRoofLift.value).toBe(1);
+    store.disarm();
+    expect(hallCutawayUniforms.uRoofLift.value).toBe(0);
+    store.arm("dc-1", "C1" as RackSpecId);
+    controller.dispose();
+    expect(hallCutawayUniforms.uRoofLift.value).toBe(0);
+  });
+
+  it("a right click stops building, but not while a modal dialog is open", () => {
+    const open = setup();
+    open.store.arm("dc-1", "C1" as RackSpecId);
+    open.cancel.emit();
+    expect(open.store.get().build).toBeNull();
+    const blocked = setup({ blocked: true });
+    blocked.store.arm("dc-1", "C1" as RackSpecId);
+    blocked.cancel.emit();
+    expect(blocked.store.get().build).not.toBeNull();
+  });
+
+  describe("a resting pointer in the hall", () => {
+    const slot = { kind: "slot", datacenterId: "dc-1", row: 1, position: 1 } as const;
+    const rack = { kind: "rack", datacenterId: "dc-1", rackId: "r9", row: 1, position: 1 } as const;
+
+    it("is picked again only when the hall or the camera changed", () => {
+      const { controller, pick, hover, redraw, camera } = setup();
+      redraw();
+      hover();
+      expect(pick).toHaveBeenCalledTimes(1);
+      controller.sync();
+      controller.sync();
+      expect(pick).toHaveBeenCalledTimes(1);
+      redraw();
+      expect(pick).toHaveBeenCalledTimes(2);
+      camera.position.x += 1;
+      controller.sync();
+      expect(pick).toHaveBeenCalledTimes(3);
+    });
+
+    it("follows the camera to another slot", () => {
+      const { controller, store, pick, hover, redraw, camera } = setup();
+      redraw();
+      hover();
+      pick.mockReturnValue({ ...slot, position: 2 });
+      camera.position.x += 1;
+      controller.sync();
+      expect(store.get().hover).toMatchObject({ position: 2 });
+    });
+
+    it("says nothing about the rack that just filled the slot until the pointer moves", () => {
+      const { store, pick, hover, redraw, select, event } = setup();
+      redraw();
+      store.arm("dc-1", "C1" as RackSpecId);
+      hover();
+      select.emit(event());
+      expect(store.get().hover).toMatchObject(slot);
+      pick.mockReturnValue(rack);
+      redraw();
+      expect(store.get().hover).toBeNull();
+      redraw(); // a later tick must not bring it back
+      expect(store.get().hover).toBeNull();
+      hover();
+      expect(store.get().hover).toMatchObject(rack);
+    });
+
+    it("leaves a hover it did not set (keyboard list) alone, and forgets a pointer that left or is panning", () => {
+      const { store, pick, hover, redraw, pointer } = setup();
+      redraw();
+      hover();
+      store.setHover({ ...slot, position: 5 });
+      redraw();
+      expect(store.get().hover).toMatchObject({ position: 5 });
+      expect(pick).toHaveBeenCalledTimes(1);
+      pointer("pointerleave");
+      redraw();
+      expect(store.get().hover).toBeNull();
+      expect(pick).toHaveBeenCalledTimes(1);
+    });
+
+    it("hovers again where a right-drag pan ends", () => {
+      const { store, hover, frames, pointer } = setup();
+      hover();
+      pointer("pointermove", { buttons: 2 });
+      expect(store.get().hover).toBeNull();
+      pointer("pointerup", { button: 2 });
+      frames.shift()!();
+      expect(store.get().hover).toMatchObject(slot);
+    });
   });
 
   it("throttles hover to one pick per animation frame and skips touch / dragging pointers", () => {
-    const { store, pick, dom, frames } = setup();
-    // jsdom has no PointerEvent: a MouseEvent of the same name carries the fields the controller reads.
-    const pointer = (type: string, init: { pointerType?: string; buttons?: number } = {}) => {
-      const e = new MouseEvent(type, { bubbles: true, clientX: 10, clientY: 10, buttons: init.buttons ?? 0 });
-      Object.defineProperty(e, "pointerType", { value: init.pointerType ?? "mouse" });
-      dom.dispatchEvent(e);
-    };
+    const { store, pick, frames, pointer } = setup();
     const move = (init: { pointerType?: string; buttons?: number }) => pointer("pointermove", init);
     move({ pointerType: "mouse" });
     move({ pointerType: "mouse" });
@@ -92,14 +202,14 @@ describe("InteractionController", () => {
     expect(store.get().hover).toBeNull();
   });
 
-  it("drops hover / selection / placement when the scene changes but keeps a move in progress", () => {
+  it("drops hover / selection / build mode when the scene changes but keeps a move in progress", () => {
     const { controller, store, setRoute } = setup();
     controller.sync();
-    store.openPlacement("dc-1", 0, 0);
+    store.arm("dc-1", "C1" as RackSpecId);
     store.beginMove("dc-1", "r1", "map");
     setRoute({ scene: "district", regionId: "r" });
     controller.sync();
-    expect(store.get().placement).toBeNull();
+    expect(store.get().build).toBeNull();
     expect(store.get().move).not.toBeNull();
   });
 
@@ -117,7 +227,7 @@ describe("InteractionController", () => {
       const pick = vi.fn(() => queue.shift() ?? null);
       const module = { id: "world", root: new Group(), pick };
       const route: SceneRoute = { scene: "world" };
-      const engine = { select, controller: { activeModule: module, route }, rig: { camera: new PerspectiveCamera() } } as unknown as InteractionEngine;
+      const engine = { select, cancel: createEmitter<void>(), controller: { activeModule: module, route }, rig: { camera: new PerspectiveCamera() } } as unknown as InteractionEngine;
       const selected: (string | null)[] = [];
       const controller = new InteractionController({
         engine,
@@ -126,6 +236,7 @@ describe("InteractionController", () => {
         store: createInteractionStore(),
         // The same wiring as `InteractionHost`: navigation is the real hash navigation the region panel uses.
         actions: { navigate: (r) => navigateToScene(r), requestBuild: vi.fn(), selectRegion: (id) => selected.push(id) },
+        slotStatus: () => "ok",
         invalidate: vi.fn(),
         isInputBlocked: () => false,
         pickOverlay,

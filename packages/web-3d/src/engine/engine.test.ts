@@ -398,6 +398,22 @@ describe("Engine", () => {
     engine.dispose();
   });
 
+  it("forwards a right click as cancel", () => {
+    const { engine } = setup();
+    const element = (engine as unknown as { options: { domElement: HTMLElement } }).options.domElement;
+    let cancelled = 0;
+    engine.cancel.subscribe(() => (cancelled += 1));
+    engine.navigate({ scene: "world" });
+    for (const type of ["pointerdown", "pointerup"]) {
+      const e = new MouseEvent(type, { button: 2, clientX: 400, clientY: 300, bubbles: true }) as unknown as Record<string, unknown>;
+      e.pointerId = 1;
+      e.pointerType = "mouse";
+      element.dispatchEvent(e as unknown as Event);
+    }
+    expect(cancelled).toBe(1);
+    engine.dispose();
+  });
+
   it("dispose frees every loaded scene and detaches input; later frames are no-ops", () => {
     const { engine, scene } = setup();
     engine.navigate({ scene: "world" });

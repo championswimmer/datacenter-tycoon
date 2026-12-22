@@ -38,7 +38,7 @@ export const TUTORIAL_3D_STEPS: readonly TutorialStep[] = [
     id: "hall",
     title: "Fill the hall with racks",
     illustration: "racks",
-    body: `The hall is the inside of one datacenter: the floor is your grid of rack slots.\n\n• Hover a slot and click it. The rack list opens on the right.\n• Hover a rack card to see a ghost rack on the slot: green fits, red does not — the card says why (power, cooling, bandwidth or cash).\n• Click a card to install it. Click a placed rack to inspect, move or decommission it.\n• The overlay buttons colour the floor by power, heat, network or health.`,
+    body: `The hall is the inside of one datacenter: the floor is your grid of rack slots.\n\n• Pick a rack from the build bar at the bottom. Hover an icon to see its specs; a locked one says why it cannot be built (power, cooling, bandwidth or cash).\n• Click (or tap) empty slots to place it, as many as you like: a ghost rack shows where it goes, green when it fits.\n• Press Esc, right-click or click the icon again to stop. Then click a placed rack to inspect, move or decommission it.\n• The overlay buttons colour the floor by power, heat, network or health.`,
   },
   {
     id: "first-contract",

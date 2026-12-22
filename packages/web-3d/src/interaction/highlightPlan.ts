@@ -12,6 +12,7 @@ import { SLOT_PITCH_X } from "../render/dimensions";
 import { hallRackYaw, hallSlotPosition, type HallGridSource } from "../scenes/hall/hallLayout";
 import type { InteractionState } from "./interactionStore";
 import type { PickableRack } from "./hallPicking";
+import type { SlotStatus } from "./slotStatus";
 
 export type HighlightRole = "hover" | "selection" | "legal" | "illegal" | "buildLot";
 
@@ -51,6 +52,8 @@ export interface HallHighlightContext {
   datacenterId: string;
   grid: HallGridSource["grid"];
   rackById(id: string): PickableRack | undefined;
+  /** May `specId` go into this slot right now? Asked every frame while a ghost is up, so it must be cheap when unchanged. */
+  slotStatus(specId: string, row: number, position: number): SlotStatus;
 }
 
 export interface DistrictHighlightContext {
@@ -114,37 +117,39 @@ export function planHighlights(state: InteractionState, ctx: HighlightContext): 
   const district = ctx.district;
 
   if (hall) {
-    const { placement, selection, hover } = state;
-    // Hover: only when it is not already the selection / placement target.
+    const { selection, hover } = state;
+    const build = state.build?.datacenterId === hall.datacenterId ? state.build : null;
     if (hover && "datacenterId" in hover && hover.datacenterId === hall.datacenterId) {
+      // Hover: only when it is not already the selection. While building, a rack under the pointer is a "not here".
       if (hover.kind === "rack" && !(selection?.kind === "rack" && selection.rackId === hover.rackId)) {
         const rack = hall.rackById(hover.rackId);
-        if (rack) frames.push(rackFrame(hall, rack, "hover"));
-      } else if (hover.kind === "slot" && !placement) {
+        if (rack) frames.push(rackFrame(hall, rack, build ? "illegal" : "hover"));
+      } else if (hover.kind === "slot" && !build) {
         frames.push(slotFrame(hall, hover.row, hover.position, "hover"));
+      } else if (hover.kind === "slot" && build) {
+        // A hover can lag behind the game by a frame (the slot was just filled): a taken slot gets no ghost.
+        const status = hall.slotStatus(build.specId, hover.row, hover.position);
+        if (status !== "taken") {
+          const legal = status === "ok";
+          frames.push(slotFrame(hall, hover.row, hover.position, legal ? "legal" : "illegal"));
+          const form = getRackFormFactor(build.specId);
+          const c = hallSlotPosition({ grid: hall.grid }, hover.row, hover.position);
+          ghost = {
+            specId: build.specId,
+            widthClass: form.widthClass,
+            heightU: form.heightU,
+            x: c.x,
+            y: c.y,
+            z: c.z,
+            yaw: hallRackYaw(hover.row),
+            legal,
+          };
+        }
       }
     }
     if (selection?.kind === "rack" && selection.datacenterId === hall.datacenterId) {
       const rack = hall.rackById(selection.rackId);
       if (rack) frames.push(rackFrame(hall, rack, "selection", 0.1));
-    }
-    if (placement && placement.datacenterId === hall.datacenterId) {
-      const role: HighlightRole = placement.previewSpecId ? (placement.previewLegal ? "legal" : "illegal") : "selection";
-      frames.push(slotFrame(hall, placement.row, placement.position, role));
-      if (placement.previewSpecId) {
-        const form = getRackFormFactor(placement.previewSpecId);
-        const c = hallSlotPosition({ grid: hall.grid }, placement.row, placement.position);
-        ghost = {
-          specId: placement.previewSpecId,
-          widthClass: form.widthClass,
-          heightU: form.heightU,
-          x: c.x,
-          y: c.y,
-          z: c.z,
-          yaw: hallRackYaw(placement.row),
-          legal: placement.previewLegal,
-        };
-      }
     }
   }
 

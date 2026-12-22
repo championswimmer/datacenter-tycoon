@@ -145,7 +145,8 @@ export function SettingsMenu({ projection, onProjectionChange, projectionLocked 
   useEffect(() => {
     if (!open) return;
     const onKey = (event: KeyboardEvent): void => {
-      if (event.key === "Escape") {
+      // An Escape the build bar used to stop building is not also for this panel.
+      if (event.key === "Escape" && !event.defaultPrevented) {
         setOpen(false);
         toggleRef.current?.focus();
       }

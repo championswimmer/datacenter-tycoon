@@ -1,11 +1,19 @@
+import type { RackSpecId } from "@datacenter-tycoon/game-logic";
 import { Group } from "three";
 import { describe, expect, it } from "vitest";
 import { HighlightRenderer, frameGeometry } from "./highlights";
 import { planHighlights, type HighlightContext } from "./highlightPlan";
 import { INITIAL_INTERACTION, type InteractionState } from "./interactionStore";
+import type { SlotStatus } from "./slotStatus";
 
 const rack = { id: "r1", specId: "C1", kind: "compute", tier: 1, slot: { row: 1, position: 2 } };
-const hall: HighlightContext = { hall: { datacenterId: "dc-1", grid: { rows: 4, positionsPerRow: 6 }, rackById: (id) => (id === "r1" ? rack : undefined) } };
+const hallWith = (status: SlotStatus = "ok"): HighlightContext => ({
+  hall: { datacenterId: "dc-1", grid: { rows: 4, positionsPerRow: 6 }, rackById: (id) => (id === "r1" ? rack : undefined), slotStatus: () => status },
+});
+const hall = hallWith();
+const hoverSlot = { kind: "slot", datacenterId: "dc-1", row: 0, position: 3 } as const;
+const hoverRack = { kind: "rack", datacenterId: "dc-1", rackId: "r1", row: 1, position: 2 } as const;
+const building = (specId: "C1" | "C3" = "C3") => ({ datacenterId: "dc-1", specId: specId as RackSpecId });
 const state = (patch: Partial<InteractionState>): InteractionState => ({ ...INITIAL_INTERACTION, ...patch });
 
 describe("highlight plan", () => {
@@ -23,14 +31,35 @@ describe("highlight plan", () => {
     expect(selected.frames[0]!.h).toBeGreaterThan(1);
   });
 
-  it("shows a ghost rack tinted by legality at the placement slot", () => {
-    const legal = planHighlights(state({ placement: { datacenterId: "dc-1", row: 0, position: 3, previewSpecId: "C3", previewLegal: true } }), hall);
+  it("shows a ghost of the armed rack at the hovered slot, tinted by whether it may go in", () => {
+    const legal = planHighlights(state({ build: building(), hover: hoverSlot }), hall);
     expect(legal.ghost).toMatchObject({ specId: "C3", heightU: 48, legal: true });
-    expect(legal.frames[0]!.role).toBe("legal");
-    const illegal = planHighlights(state({ placement: { datacenterId: "dc-1", row: 0, position: 3, previewSpecId: "C3", previewLegal: false } }), hall);
+    expect(legal.frames.map((f) => f.role)).toEqual(["legal"]);
+    const illegal = planHighlights(state({ build: building(), hover: hoverSlot }), hallWith("illegal"));
     expect(illegal.ghost?.legal).toBe(false);
-    expect(illegal.frames[0]!.role).toBe("illegal");
-    expect(planHighlights(state({ placement: { datacenterId: "dc-1", row: 0, position: 3, previewSpecId: null, previewLegal: true } }), hall).ghost).toBeNull();
+    expect(illegal.frames.map((f) => f.role)).toEqual(["illegal"]);
+    // The ghost follows the hover.
+    const moved = planHighlights(state({ build: building(), hover: { ...hoverSlot, position: 4 } }), hall);
+    expect(moved.ghost!.x).toBeGreaterThan(legal.ghost!.x);
+  });
+
+  it("draws no ghost and no frame on a slot that has just been filled, however stale the hover is", () => {
+    expect(planHighlights(state({ build: building(), hover: hoverSlot }), hallWith("taken"))).toEqual({ frames: [], ghost: null });
+  });
+
+  it("without an armed rack a hovered slot is only framed; no hover (touch) means no ghost", () => {
+    const plain = planHighlights(state({ hover: hoverSlot }), hall);
+    expect(plain.frames.map((f) => f.role)).toEqual(["hover"]);
+    expect(plain.ghost).toBeNull();
+    expect(planHighlights(state({ build: building() }), hall)).toEqual({ frames: [], ghost: null });
+    // Armed for another datacenter: the same as not armed.
+    expect(planHighlights(state({ build: { datacenterId: "dc-9", specId: "C1" as RackSpecId }, hover: hoverSlot }), hall).ghost).toBeNull();
+  });
+
+  it("frames a rack hovered while building as not placeable, without a ghost over it", () => {
+    const plan = planHighlights(state({ build: building(), hover: hoverRack }), hall);
+    expect(plan.frames.map((f) => f.role)).toEqual(["illegal"]);
+    expect(plan.ghost).toBeNull();
   });
 
   it("ignores state that belongs to another datacenter", () => {
@@ -67,7 +96,7 @@ describe("HighlightRenderer", () => {
   it("pools frames, only re-applies changed plans and frees everything on dispose", () => {
     const renderer = new HighlightRenderer();
     new Group().add(renderer.object);
-    const plan = planHighlights(state({ placement: { datacenterId: "dc-1", row: 0, position: 3, previewSpecId: "C1", previewLegal: true } }), hall);
+    const plan = planHighlights(state({ build: building("C1"), hover: hoverSlot }), hall);
     expect(renderer.apply(plan)).toBe(true);
     expect(renderer.apply(plan)).toBe(false);
     expect(renderer.activeFrameCount).toBe(1);

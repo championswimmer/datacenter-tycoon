@@ -9,6 +9,11 @@
   flex-direction: column;
   pointer-events: none;
   z-index: 1;
+  /* Bottom-anchored panels sit `--hud-bottom-offset` above the edge: the phone menu row, and in the hall also the build bar
+     (`--hud-dock-height`, measured). `--hud-stack-offset` is both, for panels that must always clear them. */
+  --hud-menu-offset: 0px;
+  --hud-bottom-offset: var(--hud-menu-offset);
+  --hud-stack-offset: calc(var(--hud-menu-offset) + var(--hud-dock-height, 0px));
 }
 
 .panel {
@@ -65,7 +70,7 @@
 
 /* Phone: the menu is one row along the bottom edge; bottom-anchored panels sit above it. */
 @media (max-width: 767px) {
-  .hud { --hud-bottom-offset: calc(var(--touch-target-min, 44px) + 16px); }
+  .hud { --hud-menu-offset: calc(var(--touch-target-min, 44px) + 16px); }
   .menuPanel {
     position: absolute;
     margin-left: 0;
@@ -95,4 +100,56 @@
   bottom: calc(max(8px, var(--safe-area-bottom, 0px)) + var(--hud-bottom-offset, 0px));
   display: flex;
   align-items: flex-end;
+}
+
+/* The hall's build bar is 852px wide at the bottom centre: wherever a corner panel would reach it, it moves above it. */
+@media (max-width: 1559px) {
+  .inspectorPanel { --hud-bottom-offset: var(--hud-stack-offset); }
+}
+@media (max-width: 1159px) {
+  .selectionPanel,
+  .settingsPanel { --hud-bottom-offset: var(--hud-stack-offset); }
+}
+
+/* Raised above the bar, the inspector has less height to spare under the overlay switcher: its actions fit one row. */
+@media (min-width: 768px) and (max-width: 1559px) {
+  .inspectorPanel > section { width: 424px; }
+}
+
+/* The open list is tall: beside the management buttons, not on top of them. */
+@media (min-width: 768px) {
+  .hud[data-scene="hall"] .selectionPanel > [data-open] { left: calc(max(8px, var(--safe-area-left, 0px)) + 136px); }
+}
+
+/* Phone: gear and list button share one row above the bar, so the floor keeps its height (an open list stacks again,
+   beside the overlay column). */
+@media (max-width: 767px) {
+  .hud[data-scene="hall"] .selectionPanel > :not([data-open]) {
+    --hud-selection-left: calc(max(8px, var(--safe-area-left, 0px)) + 108px);
+    --hud-selection-drop: 52px;
+  }
+  .hud[data-scene="hall"] .selectionPanel > [data-open] > div[id] { width: min(320px, calc(100vw - 84px)); }
+}
+
+/* Landscape phones: the management column takes the left edge to the bottom, so the bar and the corner buttons start
+   beside it, the bar stops short of the (icon-only) overlay column, and an open list sits next to its button. */
+@media (min-width: 768px) and (max-height: 500px) {
+  .hud[data-scene="hall"] {
+    --hud-dock-left: calc(max(8px, var(--safe-area-left, 0px)) + 136px);
+    --hud-dock-right: calc(max(8px, var(--safe-area-right, 0px)) + 68px);
+  }
+  .hud[data-scene="hall"] .settingsPanel,
+  .hud[data-scene="hall"] .selectionPanel { --hud-bottom-offset: var(--hud-stack-offset); }
+  .hud[data-scene="hall"] .settingsPanel { left: var(--hud-dock-left); }
+  .hud[data-scene="hall"] .selectionPanel > * {
+    --hud-selection-left: calc(var(--hud-dock-left) + 108px);
+    --hud-selection-drop: 52px;
+  }
+  .hud[data-scene="hall"] .selectionPanel > [data-open] {
+    --hud-selection-drop: 52px;
+    left: var(--hud-selection-left);
+    flex-direction: row;
+    align-items: flex-end;
+  }
+  .hud[data-scene="hall"] .inspectorPanel > section { right: var(--hud-dock-right); width: 400px; }
 }

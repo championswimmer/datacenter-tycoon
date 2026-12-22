@@ -74,6 +74,8 @@ export class Engine<TModel = unknown> {
   readonly transition: SceneTransition;
   /** Left click / tap: "select at screen point" (consumed by picking, #141). */
   readonly select: Emitter<ScreenSelectEvent> = createEmitter<ScreenSelectEvent>();
+  /** Right click without a drag: "cancel what you are doing" (build mode). */
+  readonly cancel: Emitter<void> = createEmitter<void>();
   /** Emitted at the end of every rendered frame (after the camera and scene updated): DOM overlays follow the camera. */
   readonly frameDone: Emitter<void> = createEmitter<void>();
 
@@ -91,6 +93,7 @@ export class Engine<TModel = unknown> {
   private disposed = false;
   private lastModel: TModel | undefined;
   private unsubscribeSelect: () => void;
+  private unsubscribeCancel: () => void;
   private readonly zoomExit = new ZoomOutExitDetector();
   private readonly now: () => number;
   private lastExitProgress = 0;
@@ -121,6 +124,7 @@ export class Engine<TModel = unknown> {
       now: this.now,
     });
     this.unsubscribeSelect = this.input.select.subscribe((event) => this.select.emit(event));
+    this.unsubscribeCancel = this.input.cancel.subscribe(() => this.cancel.emit());
     options.onCameraChange?.(this.rig.camera);
     if (options.orbitDegPerSec) this.rig.setYawOverride(this.orbitYaw);
   }
@@ -257,7 +261,9 @@ export class Engine<TModel = unknown> {
     this.disposed = true;
     this.navToken += 1;
     this.unsubscribeSelect();
+    this.unsubscribeCancel();
     this.select.clear();
+    this.cancel.clear();
     this.frameDone.clear();
     this.input.dispose();
     this.controller.dispose();

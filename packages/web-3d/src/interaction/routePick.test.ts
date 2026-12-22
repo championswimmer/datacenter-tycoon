@@ -1,5 +1,6 @@
+import type { RackSpecId } from "@datacenter-tycoon/game-logic";
 import { describe, expect, it, vi } from "vitest";
-import { createInteractionStore } from "./interactionStore";
+import { createInteractionStore, PICK_FIRST_MESSAGE } from "./interactionStore";
 import { NO_SLOT_NOTICE, routePick, type PickActions } from "./routePick";
 
 function setup() {
@@ -10,21 +11,63 @@ function setup() {
 }
 
 describe("routePick (#141): one place for click / tap routing", () => {
-  it("hall: a rack selects (and toggles), an empty slot opens the placement flow, empty space deselects", () => {
+  const rack = { kind: "rack", datacenterId: "dc-1", rackId: "r1", row: 1, position: 2 } as const;
+  const slot = { kind: "slot", datacenterId: "dc-1", row: 0, position: 3 } as const;
+
+  it("hall, not building: a rack selects (and toggles), empty space deselects", () => {
     const { store, route } = setup();
-    const rack = { kind: "rack", datacenterId: "dc-1", rackId: "r1", row: 1, position: 2 } as const;
     route(rack, "hall");
     expect(store.get().selection).toEqual(rack);
     route(rack, "hall");
     expect(store.get().selection).toBeNull();
     route(rack, "hall");
-    route({ kind: "slot", datacenterId: "dc-1", row: 0, position: 3 }, "hall");
-    expect(store.get().placement).toMatchObject({ datacenterId: "dc-1", row: 0, position: 3, previewSpecId: null });
-    expect(store.get().selection).toBeNull();
-    store.closePlacement();
-    route(rack, "hall");
     route(null, "hall");
     expect(store.get().selection).toBeNull();
+  });
+
+  it("hall, not building: an empty slot places nothing and asks to pick a rack first, pulsing every time", () => {
+    const { store, route } = setup();
+    const placements = vi.fn();
+    store.onPlacementRequest(placements);
+    route(rack, "hall");
+    route(slot, "hall");
+    expect(store.get()).toMatchObject({ selection: null, notice: PICK_FIRST_MESSAGE, attention: 1 });
+    route(slot, "hall");
+    expect(store.get().attention).toBe(2);
+    expect(placements).not.toHaveBeenCalled();
+  });
+
+  it("hall, building: each empty slot asks for one placement and the type stays armed", () => {
+    const { store, route } = setup();
+    const placements = vi.fn();
+    store.onPlacementRequest(placements);
+    store.arm("dc-1", "C1" as RackSpecId);
+    route(slot, "hall");
+    route({ ...slot, position: 4 }, "hall");
+    expect(placements.mock.calls.map(([request]) => request)).toEqual([
+      { datacenterId: "dc-1", specId: "C1", row: 0, position: 3 },
+      { datacenterId: "dc-1", specId: "C1", row: 0, position: 4 },
+    ]);
+    expect(store.get().build).toEqual({ datacenterId: "dc-1", specId: "C1" });
+  });
+
+  it("hall, building: a rack says the slot is taken without opening the inspector, empty space keeps the type armed", () => {
+    const { store, route } = setup();
+    store.arm("dc-1", "C1" as RackSpecId);
+    route(rack, "hall");
+    expect(store.get()).toMatchObject({ selection: null, notice: "Slot is already occupied" });
+    route(null, "hall");
+    expect(store.get().build).not.toBeNull();
+  });
+
+  it("hall: a rack type armed for another datacenter places nothing here", () => {
+    const { store, route } = setup();
+    const placements = vi.fn();
+    store.onPlacementRequest(placements);
+    store.arm("dc-other", "C1" as RackSpecId);
+    route(slot, "hall");
+    expect(placements).not.toHaveBeenCalled();
+    expect(store.get().notice).toBe(PICK_FIRST_MESSAGE);
   });
 
   it("district: a campus enters its hall and the free lot asks to build", () => {

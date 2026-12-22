@@ -1,5 +1,6 @@
 import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useRef } from "react";
+import type { GameStore } from "@datacenter-tycoon/web/store/gameStore";
 import type { RenderModel } from "../model/types";
 import { navigateToScene } from "../engine/routes";
 import { requestBuildDatacenter } from "../scenes/district/districtEvents";
@@ -8,12 +9,13 @@ import { setWorldUi } from "../scenes/world/worldUiStore";
 import { subscribeActiveEngine } from "./engineRegistry";
 import { InteractionController } from "./interactionController";
 import { interactionStore } from "./interactionStore";
+import { createSlotStatusCheck } from "./slotStatus";
 
 /**
  * Mounts the `InteractionController` inside the R3F tree (it needs the canvas element, the scene and `invalidate`).
  * Renders nothing; the engine arrives through the engine registry because `SceneHost` owns its lifetime.
  */
-export function InteractionHost({ model }: { model: RenderModel | undefined }) {
+export function InteractionHost({ model, gameStore }: { model: RenderModel | undefined; gameStore: GameStore }) {
   const scene = useThree((state) => state.scene);
   const gl = useThree((state) => state.gl);
   const invalidate = useThree((state) => state.invalidate);
@@ -35,6 +37,7 @@ export function InteractionHost({ model }: { model: RenderModel | undefined }) {
         domElement: gl.domElement,
         scene,
         store: interactionStore,
+        slotStatus: createSlotStatusCheck(gameStore),
         actions: {
           navigate: (route) => navigateToScene(route),
           requestBuild: requestBuildDatacenter,
@@ -51,7 +54,7 @@ export function InteractionHost({ model }: { model: RenderModel | undefined }) {
       controller?.dispose();
       controllerRef.current = null;
     };
-  }, [gl, scene, invalidate]);
+  }, [gl, scene, invalidate, gameStore]);
 
   useEffect(() => {
     controllerRef.current?.setModel(model);

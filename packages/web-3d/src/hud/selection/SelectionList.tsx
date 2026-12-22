@@ -9,7 +9,7 @@ import { interactionStore } from "../../interaction/interactionStore.js";
 import { routePick } from "../../interaction/routePick.js";
 import { useInteraction } from "../../interaction/useInteraction.js";
 import { requestBuildDatacenter } from "../../scenes/district/districtEvents.js";
-import { activeKeyFor, buildSelectionList, nextIndex, type SelectionItem } from "./selectionItems.js";
+import { activeKeyFor, buildSelectionList, nextIndex, slotLabel, type SelectionItem } from "./selectionItems.js";
 import styles from "./SelectionList.module.css";
 
 export interface SelectionListProps {
@@ -25,8 +25,9 @@ function isTypingTarget(target: EventTarget | null): boolean {
 /**
  * Keyboard and screen-reader route to everything the pointer can pick (#160). A listbox of the current scene's regions,
  * datacenters, or hall slots (racks and empty slots): arrows move a cursor that shows up as the 3D hover frame, Enter
- * does what a click does (via `routePick`: open the district / hall, the build dialog, the rack picker, the inspector),
- * and a canvas click moves the cursor here. `L` opens it from anywhere; Escape closes the picker / inspector, then the list.
+ * does what a click does (via `routePick`: open the district / hall, the build dialog, place the armed rack, the inspector),
+ * and a canvas click moves the cursor here. `L` opens it from anywhere; Escape stops building, then closes the inspector,
+ * then the list. Focus and cursor stay put after a placement, so one can move on and place the next rack.
  */
 export function SelectionList({ route }: SelectionListProps) {
   const regions = useSelector(selectRegions);
@@ -37,6 +38,7 @@ export function SelectionList({ route }: SelectionListProps) {
 
   const [open, setOpen] = useState(false);
   const [activeKey, setActiveKey] = useState<string | null>(null);
+  const cursorIndex = useRef(0);
   const listRef = useRef<HTMLUListElement>(null);
   const toggleRef = useRef<HTMLButtonElement>(null);
   const baseId = useId();
@@ -44,11 +46,15 @@ export function SelectionList({ route }: SelectionListProps) {
 
   const items = list.items;
   const foundIndex = activeKey ? items.findIndex((entry) => entry.key === activeKey) : -1;
-  const activeIndex = foundIndex >= 0 ? foundIndex : 0;
+  // A filled slot turns into a rack (another key) at the same place: the cursor stays there.
+  const activeIndex = foundIndex >= 0 ? foundIndex : Math.max(0, Math.min(cursorIndex.current, items.length - 1));
   const activeItem: SelectionItem | undefined = items[activeIndex];
 
   // A new scene is a new list.
-  useEffect(() => setActiveKey(null), [routeKey]);
+  useEffect(() => {
+    cursorIndex.current = 0;
+    setActiveKey(null);
+  }, [routeKey]);
 
   // The 3D side → list: a clicked rack / datacenter, the slot the picker is open for, or the hovered thing moves the cursor.
   const syncedKey = activeKeyFor(interaction);
@@ -82,24 +88,27 @@ export function SelectionList({ route }: SelectionListProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, activeItem?.key]);
 
-  // The rack picker (a modal) closed and took focus with it: give it back to the list.
-  const hadPlacement = useRef(false);
-  useEffect(() => {
-    const has = interaction.placement !== null;
-    if (hadPlacement.current && !has && open && (!document.activeElement || document.activeElement === document.body)) focusList();
-    hadPlacement.current = has;
-  }, [interaction.placement, open, focusList]);
-
   const showCursor = useCallback((entry: SelectionItem | undefined) => {
     interactionStore.setHover(entry?.pick ?? null);
   }, []);
 
+  // The item under the cursor changed (a slot was filled): move the 3D cursor frame with it.
+  const shownKey = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    cursorIndex.current = activeIndex;
+    const previous = shownKey.current;
+    shownKey.current = activeItem?.key;
+    if (previous === activeItem?.key || !open || document.activeElement !== listRef.current) return;
+    if (scenePickKey(interactionStore.get().hover) === previous) showCursor(activeItem);
+  }, [activeIndex, activeItem, open, showCursor]);
+
   const activate = useCallback(
     (entry: SelectionItem) => {
+      cursorIndex.current = Math.max(0, items.indexOf(entry));
       setActiveKey(entry.key);
       routePick(entry.pick, route.scene, interactionStore.get(), interactionStore, { navigate: (next) => navigateToScene(next), requestBuild: requestBuildDatacenter });
     },
-    [route.scene],
+    [route.scene, items],
   );
 
   const onKeyDown = (event: KeyboardEvent<HTMLUListElement>): void => {
@@ -118,9 +127,11 @@ export function SelectionList({ route }: SelectionListProps) {
       event.preventDefault();
       activate(activeItem);
     } else if (event.key === "Escape") {
+      // The build bar hears Escape first (capture phase) and marks it used when it stopped building.
+      if (event.defaultPrevented) return;
       event.preventDefault();
       const state = interactionStore.get();
-      if (state.placement) interactionStore.closePlacement();
+      if (state.build) interactionStore.disarm();
       else if (state.selection) interactionStore.select(null);
       else {
         setOpen(false);
@@ -129,24 +140,23 @@ export function SelectionList({ route }: SelectionListProps) {
     }
   };
 
+  // The build bar announces what is armed and why something failed; here: what was placed or selected.
   const announcement = useMemo(() => {
-    const placement = interaction.placement;
-    if (placement) {
-      const slot = items.find((entry) => entry.key === `slot:${placement.datacenterId}:${placement.row}:${placement.position}`);
-      return `Choosing a rack for ${slot?.label.replace(/: empty$/, "") ?? "the slot"}.`;
-    }
+    const placed = interaction.placed;
+    if (placed) return `Placed ${placed.specId} at ${slotLabel(placed.row, placed.position)}.`;
     const selection = interaction.selection;
     if (selection?.kind === "rack") {
       const entry = items.find((candidate) => candidate.key === `rack:${selection.datacenterId}:${selection.rackId}`);
       return `Selected ${entry?.label ?? "rack"}. The rack inspector is open.`;
     }
-    return interaction.notice ?? "";
-  }, [interaction.placement, interaction.selection, interaction.notice, items]);
+    return route.scene === "hall" ? "" : (interaction.notice ?? "");
+  }, [interaction.placed, interaction.selection, interaction.notice, items, route.scene]);
 
-  const chosenKey = activeKeyFor({ selection: interaction.selection, placement: interaction.placement, hover: null });
+  const chosenKey = activeKeyFor({ selection: interaction.selection, hover: null });
+  const armedSpecId = route.scene === "hall" ? interaction.build?.specId : undefined;
   const panelId = `${baseId}-panel`;
   return (
-    <div className={styles.root} data-testid="selection-list">
+    <div className={styles.root} data-testid="selection-list" data-open={open || undefined}>
       <button
         ref={toggleRef}
         type="button"
@@ -166,7 +176,9 @@ export function SelectionList({ route }: SelectionListProps) {
           <h2 className={styles.heading} id={`${baseId}-heading`}>
             {list.heading}
           </h2>
-          <p className={styles.hint}>Arrow keys move, Enter selects, Esc goes back.</p>
+          <p className={styles.hint}>
+            {armedSpecId ? `Arrow keys move, Enter places ${armedSpecId}, Esc stops building.` : "Arrow keys move, Enter selects, Esc goes back."}
+          </p>
           <ul
             ref={listRef}
             role="listbox"

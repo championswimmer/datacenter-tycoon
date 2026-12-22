@@ -50,12 +50,12 @@ describe("selection items", () => {
   });
 
   it("maps interaction state to the list cursor", () => {
-    expect(activeKeyFor({ selection: null, placement: { datacenterId: "d", row: 1, position: 2 }, hover: null })).toBe("slot:d:1:2");
-    expect(activeKeyFor({ selection: { kind: "rack", datacenterId: "d", rackId: "r" }, placement: null, hover: null })).toBe("rack:d:r");
-    expect(activeKeyFor({ selection: { kind: "datacenter", datacenterId: "d" }, placement: null, hover: null })).toBe("dc:d");
-    expect(activeKeyFor({ selection: null, placement: null, hover: { kind: "buildLot", regionId: "us", lotId: "us:1:2" } })).toBe("build:us:us:1:2");
-    expect(activeKeyFor({ selection: null, placement: null, hover: { kind: "infrastructure", regionId: "us", lotId: "us:0:0", infrastructureKind: "substation" } })).toBe("infra:us:us:0:0");
-    expect(activeKeyFor({ selection: null, placement: null, hover: null })).toBeNull();
+    expect(activeKeyFor({ selection: { kind: "rack", datacenterId: "d", rackId: "r" }, hover: null })).toBe("rack:d:r");
+    expect(activeKeyFor({ selection: { kind: "datacenter", datacenterId: "d" }, hover: null })).toBe("dc:d");
+    expect(activeKeyFor({ selection: null, hover: { kind: "slot", datacenterId: "d", row: 1, position: 2 } })).toBe("slot:d:1:2");
+    expect(activeKeyFor({ selection: null, hover: { kind: "buildLot", regionId: "us", lotId: "us:1:2" } })).toBe("build:us:us:1:2");
+    expect(activeKeyFor({ selection: null, hover: { kind: "infrastructure", regionId: "us", lotId: "us:0:0", infrastructureKind: "substation" } })).toBe("infra:us:us:0:0");
+    expect(activeKeyFor({ selection: null, hover: null })).toBeNull();
   });
 
   it("moves the cursor like a grid", () => {

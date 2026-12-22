@@ -1,4 +1,3 @@
-import { RACK_CATALOG } from "@datacenter-tycoon/game-logic";
 import { createGameStore } from "@datacenter-tycoon/web/store/gameStore";
 import { StoreProvider } from "@datacenter-tycoon/web/store/storeContext";
 import { act, render, screen } from "@testing-library/react";
@@ -6,7 +5,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { interactionStore } from "../../interaction/interactionStore.js";
 import { buildDatacenter, createTestGame, dcId, placeRack } from "../../testing/gameStates.js";
-import { PlacementPanel } from "../placement/PlacementPanel.js";
+import { BuildPalette } from "../build/BuildPalette.js";
 import { RackInspector } from "../inspector/RackInspector.js";
 import { SelectionList } from "./SelectionList.js";
 
@@ -24,7 +23,7 @@ function hall() {
     <StoreProvider store={store}>
       <SelectionList route={{ scene: "hall", datacenterId: "dc-a" }} />
       <RackInspector onOpenPanel={() => undefined} />
-      <PlacementPanel />
+      <BuildPalette datacenterId="dc-a" />
     </StoreProvider>
   );
   return { store, ...render(ui) };
@@ -51,38 +50,71 @@ describe("selection list — keyboard-only build loop in the hall (#160)", () =>
     expect(active.textContent).toMatch(/Row B, slot 2: empty/);
   });
 
-  it("Enter on an empty slot opens the rack picker, Enter on a card places the rack, Enter on a rack opens the inspector", async () => {
-    const user = userEvent.setup();
-    const { store } = hall();
+  const listStatus = () => screen.getByTestId("selection-status").textContent;
+  const cursorText = () => screen.getAllByRole("option").find((option) => option.getAttribute("data-active") === "true")!.textContent;
+
+  async function openList(user: ReturnType<typeof userEvent.setup>) {
     await user.keyboard("l");
     const list = await screen.findByRole("listbox");
     await vi.waitFor(() => expect(document.activeElement).toBe(list));
+    return list;
+  }
+
+  it("Enter places the armed rack and keeps focus and cursor, so one can move on and place again", async () => {
+    const user = userEvent.setup();
+    const { store } = hall();
+    const list = await openList(user);
+    act(() => interactionStore.arm("dc-a", "C0" as never));
+    expect(screen.getByText("Arrow keys move, Enter places C0, Esc stops building.")).toBeTruthy();
+
     await user.keyboard("{ArrowRight}{Enter}"); // Row A, slot 2
-    expect(interactionStore.get().placement).toMatchObject({ datacenterId: "dc-a", row: 0, position: 1 });
-    expect(await screen.findByText("INSTALL RACK")).toBeTruthy();
-    expect(screen.getByRole("status").textContent).toMatch(/Choosing a rack for Row A, slot 2/);
+    expect(store.getState().datacenters[0]!.placements).toHaveLength(2);
+    expect(document.activeElement).toBe(list);
+    expect(cursorText()).toMatch(/Row A, slot 2: .*\(compute\)/);
+    // The 3D cursor frame moved from the now-filled slot to the rack standing there.
+    expect(interactionStore.get().hover).toMatchObject({ kind: "rack", row: 0, position: 1 });
+    expect(listStatus()).toBe("Placed C0 at Row A, slot 2.");
 
-    // The dialog moves focus to its close button on the next frame; a keyboard user Tabs on from there.
-    await vi.waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "Close" })));
-    // The picker is a keyboard-operable dialog: Tab to a legal spec card and press Enter.
-    const before = store.getState().datacenters[0]!.placements.length;
-    const card = screen.getByText(RACK_CATALOG.C0!.name).closest("button")!;
-    card.focus();
+    await user.keyboard("{ArrowRight}{Enter}");
+    expect(store.getState().datacenters[0]!.placements.map((p) => p.position)).toEqual([0, 1, 2]);
+    expect(listStatus()).toBe("Placed C0 at Row A, slot 3.");
+    expect(interactionStore.get().build).not.toBeNull();
+
+    // Enter on the rack just placed: the slot is taken, no inspector.
     await user.keyboard("{Enter}");
-    expect(store.getState().datacenters[0]!.placements).toHaveLength(before + 1);
-    expect(interactionStore.get().placement).toBeNull();
+    expect(interactionStore.get().selection).toBeNull();
+    expect(screen.getByTestId("rack-palette").textContent).toContain("Slot is already occupied");
+    expect(store.getState().datacenters[0]!.placements).toHaveLength(3);
+  });
 
-    // Focus returns to the list; the placed rack is now a rack item, and Enter selects it (inspector opens).
-    await vi.waitFor(() => expect(document.activeElement).toBe(screen.getByRole("listbox")));
+  it("Enter on an empty slot with nothing armed asks for a rack; Enter on a rack opens the inspector", async () => {
+    const user = userEvent.setup();
+    const { store } = hall();
+    await openList(user);
+    await user.keyboard("{ArrowRight}{Enter}");
+    expect(store.getState().datacenters[0]!.placements).toHaveLength(1);
+    expect(screen.getByTestId("rack-palette").textContent).toContain("Pick a rack from the build bar first");
+
     await user.keyboard("{Home}{Enter}");
     expect(interactionStore.get().selection).toMatchObject({ kind: "rack", row: 0, position: 0 });
     expect(screen.getByTestId("rack-inspector")).toBeTruthy();
-    expect(screen.getByRole("status").textContent).toMatch(/Selected Row A, slot 1/);
+    expect(listStatus()).toMatch(/Selected Row A, slot 1/);
     expect(screen.getAllByRole("option")[0]!.getAttribute("aria-selected")).toBe("true");
+  });
 
-    // Escape steps back: selection first, then the list.
+  it("Escape steps back: stop building, then the selection, then the list", async () => {
+    const user = userEvent.setup();
+    hall();
+    await openList(user);
+    act(() => interactionStore.arm("dc-a", "C0" as never));
+    await user.keyboard("{Escape}");
+    expect(interactionStore.get().build).toBeNull();
+    expect(screen.getByRole("listbox")).toBeTruthy();
+
+    act(() => interactionStore.select(hallRack()));
     await user.keyboard("{Escape}");
     expect(interactionStore.get().selection).toBeNull();
+    expect(screen.getByRole("listbox")).toBeTruthy();
     await user.keyboard("{Escape}");
     expect(screen.queryByRole("listbox")).toBeNull();
     expect(document.activeElement).toBe(screen.getByRole("button", { name: "Selection list" }));
@@ -109,10 +141,12 @@ describe("selection list — keyboard-only build loop in the hall (#160)", () =>
     await user.keyboard("l");
     expect(screen.queryByRole("listbox")).toBeNull();
     input.remove();
-    act(() => interactionStore.openPlacement("dc-a", 0, 2));
-    await screen.findByRole("dialog");
+    const modal = document.createElement("div");
+    modal.setAttribute("aria-modal", "true");
+    document.body.appendChild(modal);
     await user.keyboard("l");
     expect(screen.queryByRole("listbox")).toBeNull();
+    modal.remove();
   });
 });
 

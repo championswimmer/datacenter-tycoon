@@ -49,8 +49,8 @@
   font-size: 1.2em;
 }
 
-/* Icon-only on narrow screens (phones). */
-@media (max-width: 640px) {
+/* Icon-only on narrow and short screens (phones): the build bar needs the width. */
+@media (max-width: 640px), (max-height: 500px) {
   .label {
     display: none;
   }

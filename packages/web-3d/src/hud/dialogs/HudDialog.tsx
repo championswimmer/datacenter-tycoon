@@ -28,7 +28,8 @@ export function HudDialog({ title, onClose, children, variant = "modal", testId 
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
-      if (event.key === "Escape") onClose();
+      // Non-modal side panels sit beside the build bar, which takes the first Escape to stop building.
+      if (event.key === "Escape" && !event.defaultPrevented) onClose();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
