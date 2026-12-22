@@ -525,7 +525,7 @@ When Playwright is upgraded, bump the image tag in `scripts/visual-docker.sh` an
 ### #159 Real-device test matrix
 
 **Status: pending — needs real-device verification.** Nothing below can be run headless (SwiftShader is a CPU rasteriser; touch/audio/context loss/contrast need hardware).
-The automatable parts of these checks run in CI instead: touch is emulated in `e2e/phone.e2e.mjs`, context loss is unit-tested (`contextLoss.test.ts`), contrast is audited by `theme/sunny.test.ts`.
+The automatable parts of these checks run in CI instead: touch is emulated in `e2e/phone.e2e.mjs`, context loss is unit-tested (`ContextLossGuard` in `packages/web-3d/src/engine/rendererFactory.test.ts`) and exercised end to end in headless Chromium (`packages/web-3d/e2e/context-loss.spec.ts`: restore, and the unrecoverable → remount → Reload-prompt path), contrast is audited by `theme/sunny.test.ts`.
 The step-by-step script is in [`packages/web-3d/e2e/README.md`](../../packages/web-3d/e2e/README.md#real-device-test-script-manual-15-minutes-per-device). Fill in a row per device (status → `pass` / `fail #issue`, date, tester, fps numbers).
 
 | Device | Browser | fps (world / district / hall) | Touch | Context loss | Contrast | Audio |
@@ -535,6 +535,7 @@ The step-by-step script is in [`packages/web-3d/e2e/README.md`](../../packages/w
 | iPad | Safari | pending | pending | pending | pending | pending |
 | Android, mid-range (2–3 years old) | Chrome | pending | pending | pending | pending | pending |
 | Android, low-end (≤ 3 GB RAM) | Chrome | pending | pending | pending | pending | pending |
+| Chromebook (4 GB) | Chrome (ChromeOS) | pending | pending | pending | pending | pending |
 | Laptop, integrated GPU | Chrome | pending | n/a | pending | pending | pending |
 | Laptop, integrated GPU | Firefox | pending | n/a | pending | pending | pending |
 | Mac | Safari | pending | n/a (trackpad) | pending | pending | pending |
