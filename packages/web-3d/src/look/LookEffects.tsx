@@ -9,8 +9,12 @@ import type { QualitySettings } from "./quality";
 /**
  * The post-processing chain (#150), mounted only when the quality tier asks for it. Order:
  *
- * 1. **N8AO** — ambient occlusion, a modest world-space radius (racks sit 0.3–1 m apart). Perspective cameras only: it is
- *    known to misbehave with orthographic projections, so it is switched off (`enabled={false}`, no re-mount) there.
+ * 1. **N8AO** — ambient occlusion, a modest world-space radius (racks sit 0.3–1 m apart). Runs under both projections: the
+ *    hall and the district are always orthographic, and n8ao 2.1 reads `camera.isOrthographicCamera` itself (an `ORTHO`
+ *    shader define and linear depth), so there is nothing to configure. (It was once switched off for orthographic
+ *    cameras as a precaution, which silently removed AO from the hall and district when #190 made them ortho-only.)
+ *    Orthographic depth is linear over near..far (16 km for the district), which the AO shaders read in `highp`: the
+ *    contact darkening is clean at the 1.6 m radius, no banding.
  * 2. One merged effect pass: **Bloom** (luminance threshold above anything a lit surface reaches, so only the unlit /
  *    HDR-boosted LEDs, windows and signs glow) → subtle **TiltShift** miniature blur → **ToneMapping** → **colour-grading
  *    LUT** (display-referred, so it must follow tone mapping; this is how the neutral tone mapper's muted look is lifted
@@ -34,20 +38,18 @@ const TILT_SHIFT = {
 } as const;
 export interface LookEffectsProps {
   settings: QualitySettings;
-  /** The camera is orthographic: N8AO is disabled. */
-  orthographic: boolean;
   children?: ReactNode;
 }
 
 /** Bloom only picks up luminance above this (linear HDR): lit palette surfaces stay below ~1.0, LEDs are boosted above. */
 export const BLOOM_THRESHOLD = 1.05;
 
-export function LookEffects({ settings, orthographic, children }: LookEffectsProps) {
+export function LookEffects({ settings, children }: LookEffectsProps) {
   return (
     <EffectComposer multisampling={0} frameBufferType={HalfFloatType} depthBuffer>
       <N8AO
         ref={patchN8aoDispose}
-        enabled={settings.ao && !orthographic}
+        enabled={settings.ao}
         aoRadius={1.6}
         distanceFalloff={1.2}
         intensity={2.1}

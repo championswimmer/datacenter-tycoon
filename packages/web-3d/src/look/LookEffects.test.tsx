@@ -26,10 +26,10 @@ vi.mock("@react-three/postprocessing", () => {
 
 const { BLOOM_THRESHOLD, LookEffects } = await import("./LookEffects");
 
-function chain(tier: "low" | "medium" | "high", orthographic = false, extra?: ReactNode): Array<{ name: string; props: Record<string, unknown> }> {
+function chain(tier: "low" | "medium" | "high", extra?: ReactNode): Array<{ name: string; props: Record<string, unknown> }> {
   mounted.length = 0;
   render(
-    <LookEffects settings={qualitySettingsFor(tier)} orthographic={orthographic}>
+    <LookEffects settings={qualitySettingsFor(tier)}>
       {extra}
     </LookEffects>,
   );
@@ -56,11 +56,10 @@ describe("LookEffects chain (#150)", () => {
     expect(c.indexOf("SMAA")).toBe(c.length - 1);
   });
 
-  it("switches N8AO off (without remounting the composer) for orthographic cameras", () => {
-    const persp = chain("high", false).find((e) => e.name === "N8AO");
-    const ortho = chain("high", true).find((e) => e.name === "N8AO");
-    expect(persp?.props.enabled).toBe(true);
-    expect(ortho?.props.enabled).toBe(false);
+  it("N8AO follows the tier flag only, never the camera (the hall and district are orthographic-only; n8ao detects ortho itself)", () => {
+    expect(chain("high").find((e) => e.name === "N8AO")?.props.enabled).toBe(true);
+    expect(chain("medium").find((e) => e.name === "N8AO")?.props.enabled).toBe(true);
+    expect(chain("low").find((e) => e.name === "N8AO")?.props.enabled).toBe(false);
   });
 
   it("only blooms what is brighter than a lit palette surface (LEDs, windows, signs)", () => {
@@ -80,7 +79,7 @@ describe("LookEffects chain (#150)", () => {
       mounted.push({ name: "Outline", props: {} });
       return null;
     };
-    const c = names(chain("high", false, <Outline />));
+    const c = names(chain("high", <Outline />));
     expect(c.indexOf("Outline")).toBeGreaterThan(c.indexOf("TiltShift"));
     expect(c.indexOf("Outline")).toBeLessThan(c.indexOf("ToneMapping"));
   });

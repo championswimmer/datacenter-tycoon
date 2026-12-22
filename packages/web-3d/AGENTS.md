@@ -289,7 +289,7 @@ When the EFFECTIVE cooling type (`RenderDatacenter.infrastructure.coolingType`) 
   `FLAT_HEIGHT`) receive only; everything else casts and receives. Override with `mesh.userData.look = { cast?, receive? }`
   (on a group it applies to the subtree; the mesh's own value wins). Meshes added later are picked up by a throttled re-walk
   after `update`. Call `applyShadowFlags(root)` directly if you add geometry outside `update`. At most one shadow map exists.
-- **Chain order:** N8AO (disabled for orthographic) → Bloom (threshold 1.05, so only `toneMapped:false` / emissive LEDs and
+- **Chain order:** N8AO (both projections; n8ao reads `camera.isOrthographicCamera` itself, so the always-orthographic hall and district get it; off on low) → Bloom (threshold 1.05, so only `toneMapped:false` / emissive LEDs and
   night windows bloom) → TiltShift (high only) → `children` slot (the interaction epic's Outline goes here) → ToneMapping
   (Khronos **Neutral**, not AgX: flat palette) → LUT (generated in code, display-referred) → SMAA. The low tier skips the
   composer entirely (renderer tone mapping + hardware MSAA). `setToneMappingOwner("postprocessing")` hands tone mapping over.
@@ -314,7 +314,7 @@ When the EFFECTIVE cooling type (`RenderDatacenter.infrastructure.coolingType`) 
   leaderboard, upgrade review, log footer, alert toast) expose `--start-*`, `--lb-*`, `--modal-*`, `--log-*`, `--alert-*` custom
   properties whose inline fallbacks are the night values (so 2D is unchanged); `sunny.css` sets them, and `theme/sunny.test.ts`
   fails if a shared module reads one that the theme does not set. `theme/sunny.test.ts` audits AA contrast.
-- **Contact shadows** (drei) were not added: N8AO covers contact darkening on medium/high.
+- **Contact shadows** (drei) were not added: N8AO covers contact darkening on medium/high, in the orthographic hall and district too. It was gated off for orthographic cameras until #190 made those scenes ortho-only and removed AO from them by accident; do not re-add a projection gate (`LookEffects` has no `orthographic` prop). A zoomed-out district barely shows it (1.6 m radius at ~0.3 px/m); the hall and a zoomed-in district do.
 
 ## Importing shared web modules
 
