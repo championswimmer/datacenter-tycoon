@@ -16,7 +16,7 @@ import { HudMenu } from "./menu/HudMenu.js";
 import { HudPanelHost } from "./HudPanelHost.js";
 import { useHashPanels, type HudPanel } from "./hudPanels.js";
 import { MoveHost } from "./move/MoveHost.js";
-import { BuildPalette } from "./build/BuildPalette.js";
+import { BuildPalette } from "./build-bar/BuildPalette.js";
 import { SceneNav } from "./SceneNav.js";
 import { SelectionList } from "./selection/SelectionList.js";
 import { TUTORIAL_3D_STEPS } from "./tutorial3d.js";

@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { interactionStore } from "../interaction/interactionStore.js";
 import { routePick } from "../interaction/routePick.js";
 import { buildDatacenter, createTestGame, dcId, placeRack } from "../testing/gameStates.js";
-import { BuildPalette } from "./build/BuildPalette.js";
+import { BuildPalette } from "./build-bar/BuildPalette.js";
 import { MoveHost } from "./move/MoveHost.js";
 import { RackInspector } from "./inspector/RackInspector.js";
 
