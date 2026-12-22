@@ -88,9 +88,15 @@ export interface DesktopControlsOptions {
   /** Right click without drag. A right drag only pans. */
   onSecondary?: () => void;
   doc?: Document;
+  /** On a Mac, Control + left click is the right click (default: read from the browser). */
+  isMac?: boolean;
 }
 
 const CLICK_SLOP_PX = 5;
+
+export function isMacPlatform(): boolean {
+  return typeof navigator !== "undefined" && /Mac/.test(navigator.platform || navigator.userAgent);
+}
 
 export class DesktopControls {
   private readonly keysDown = new Set<string>();
@@ -101,6 +107,7 @@ export class DesktopControls {
   private lastY = 0;
   private press: { id: number; x: number; y: number; moved: boolean } | null = null;
   private readonly doc: Document;
+  private readonly isMac: boolean;
   private disposed = false;
 
   constructor(
@@ -109,6 +116,7 @@ export class DesktopControls {
     private readonly options: DesktopControlsOptions = {},
   ) {
     this.doc = options.doc ?? element.ownerDocument;
+    this.isMac = options.isMac ?? isMacPlatform();
     element.addEventListener("pointerdown", this.onPointerDown);
     element.addEventListener("pointermove", this.onPointerMove);
     element.addEventListener("pointerup", this.onPointerUp);
@@ -171,10 +179,12 @@ export class DesktopControls {
 
   private readonly onPointerDown = (event: PointerEvent): void => {
     if (event.pointerType !== "mouse" || !this.enabled()) return;
-    if (event.button === 1 || event.button === 2) {
+    // macOS reports Control + click as the left button with `ctrlKey`; it means the right button, not "place a rack".
+    const right = event.button === 2 || (this.isMac && event.button === 0 && event.ctrlKey);
+    if (right || event.button === 1) {
       event.preventDefault();
       this.panPointerId = event.pointerId;
-      this.secondary = event.button === 2 ? { x: event.clientX, y: event.clientY } : null;
+      this.secondary = right ? { x: event.clientX, y: event.clientY } : null;
       this.lastX = event.clientX;
       this.lastY = event.clientY;
       this.element.setPointerCapture?.(event.pointerId);

@@ -162,6 +162,23 @@ describe("DesktopControls", () => {
     expect(onSelect).not.toHaveBeenCalled();
   });
 
+  it("treats Control + left click as a right click on a Mac, and as a plain click elsewhere", () => {
+    const ctrlClick = (isMac: boolean, to = 10) => {
+      controls.dispose();
+      const onSecondary = vi.fn();
+      const clicked = vi.fn();
+      controls = new DesktopControls(element, target.target, { isMac, onSelect: clicked, onSecondary });
+      element.dispatchEvent(pointer("pointerdown", { button: 0, ctrlKey: true, clientX: 10, clientY: 10 }));
+      element.dispatchEvent(pointer("pointermove", { ctrlKey: true, clientX: to, clientY: 10 }));
+      element.dispatchEvent(pointer("pointerup", { button: 0, ctrlKey: true, clientX: to, clientY: 10 }));
+      return { secondary: onSecondary.mock.calls.length, select: clicked.mock.calls.length };
+    };
+    expect(ctrlClick(true)).toEqual({ secondary: 1, select: 0 });
+    expect(ctrlClick(true, 60)).toEqual({ secondary: 0, select: 0 }); // a drag pans, like the right button
+    expect(target.calls.filter(([n, dx]) => n === "panByPixels" && dx !== 0)).toEqual([["panByPixels", 50, 0]]);
+    expect(ctrlClick(false)).toEqual({ secondary: 0, select: 1 });
+  });
+
   it("prevents the context menu so right-drag can pan", () => {
     const event = new MouseEvent("contextmenu", { bubbles: true, cancelable: true });
     element.dispatchEvent(event);
