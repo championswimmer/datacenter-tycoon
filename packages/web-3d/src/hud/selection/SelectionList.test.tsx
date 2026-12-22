@@ -1,5 +1,6 @@
 import { createGameStore } from "@datacenter-tycoon/web/store/gameStore";
 import { StoreProvider } from "@datacenter-tycoon/web/store/storeContext";
+import { RACK_CATALOG } from "@datacenter-tycoon/game-logic";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -85,6 +86,22 @@ describe("selection list — keyboard-only build loop in the hall (#160)", () =>
     expect(interactionStore.get().selection).toBeNull();
     expect(screen.getByTestId("rack-palette").textContent).toContain("Slot is already occupied");
     expect(store.getState().datacenters[0]!.placements).toHaveLength(3);
+  });
+
+  it("still announces the rack that used up the cash and so stopped building", async () => {
+    const user = userEvent.setup();
+    const { store } = hall();
+    const list = await openList(user);
+    act(() => {
+      // Exactly one more C0 is affordable.
+      store.getState().player.cash = RACK_CATALOG.C0!.capexCost;
+      interactionStore.arm("dc-a", "C0" as never);
+    });
+    await user.keyboard("{ArrowRight}{Enter}");
+    expect(store.getState().datacenters[0]!.placements).toHaveLength(2);
+    expect(interactionStore.get().build).toBeNull();
+    expect(listStatus()).toBe("Placed C0 at Row A, slot 2.");
+    expect(document.activeElement).toBe(list);
   });
 
   it("a held Enter acts once: its key repeats neither place nor toggle the inspector", async () => {

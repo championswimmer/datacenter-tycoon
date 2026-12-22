@@ -124,7 +124,8 @@ export function createInteractionStore(): InteractionStore {
       set({ build: { datacenterId, specId }, selection: null, notice: null, placed: null });
     },
     disarm() {
-      if (state.build) set({ build: null, notice: null, placed: null });
+      // `placed` stays: the rack that filled the hall (or used the last of the cash) still gets announced.
+      if (state.build) set({ build: null, notice: null });
     },
     askToPickRack() {
       set({ selection: null, notice: PICK_FIRST_MESSAGE, placed: null, attention: state.attention + 1 });
