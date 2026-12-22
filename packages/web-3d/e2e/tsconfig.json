@@ -4,5 +4,5 @@
     "types": ["node"],
     "allowImportingTsExtensions": false
   },
-  "include": ["./**/*.ts", "../scripts/perf-budgets.ts", "../playwright.config.ts"]
+  "include": ["./**/*.ts", "../scripts/perf-budgets.ts", "../playwright.config.ts", "../playwright.perf.config.ts"]
 }

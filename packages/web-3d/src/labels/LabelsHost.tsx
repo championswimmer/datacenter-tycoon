@@ -96,7 +96,8 @@ export function LabelsHost({ model }: { model: RenderModel | undefined }) {
         }
         const layout = module.id === "district" ? (module as unknown as DistrictSceneModule).getLayout() : null;
         const hallDc = module.id === "hall" ? (module as unknown as HallSceneModule).getDatacenter() : null;
-        const worldUi = module.id === "world" ? getWorldUi() : null;
+        // `?bench=1` swaps in the 5k-box performance scene under the id "world"; it has no regions to label.
+        const worldUi = module.id === "world" && typeof (module as Partial<WorldSceneModule>).getRegionAnchor === "function" ? getWorldUi() : null;
         const hover = interactionStore.get().hover;
         const hoveredLotId = layout && hover?.kind === "infrastructure" ? hover.lotId : null;
         const data = [model, breachedRef.current, sceneRouteKey(route), layout, hallDc, worldUi, showBarsRef.current, hoveredLotId];

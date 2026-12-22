@@ -12,6 +12,8 @@ const PORT_2D = Number(process.env.WEB3D_PREVIEW_PORT_2D ?? 4175);
 export default defineConfig({
   testDir: "./e2e",
   testMatch: "**/*.spec.ts",
+  // The nightly throttled-phone trace has its own config (`playwright.perf.config.ts`, `npm run test:perf:phone`).
+  testIgnore: "**/perf/**",
   snapshotPathTemplate: "{testDir}/visual/__screenshots__/{arg}{ext}",
   fullyParallel: false,
   workers: 1,

@@ -22,6 +22,7 @@
     "bundle:budgets": "node scripts/bundle-budgets.mjs",
     "test:visual": "playwright test",
     "test:visual:update": "playwright test --update-snapshots",
+    "test:perf:phone": "playwright test -c playwright.perf.config.ts",
     "test:visual:docker": "bash scripts/visual-docker.sh"
   },
   "dependencies": {

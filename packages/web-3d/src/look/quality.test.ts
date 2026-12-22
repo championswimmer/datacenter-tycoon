@@ -3,6 +3,7 @@ import {
   FrameContinuity,
   QUALITY_TIERS,
   STEP_DOWN_FACTOR,
+  STEP_UP_COOLDOWN_MS,
   STEP_UP_FACTOR,
   STEP_UP_PROBATION_MS,
   applyEffectOverrides,
@@ -127,6 +128,43 @@ describe("governTier (PerformanceMonitor → tier ladder)", () => {
     const up = governTier(createGovernorState("medium", "high"), 1, 0).state;
     const down = governTier(up, 0, STEP_UP_PROBATION_MS + 1).state;
     expect(down.ceiling).toBe("high");
+  });
+});
+
+describe("governTier hysteresis and ladder awareness", () => {
+  /** The factor sequence drei's monitor really produces (float steps of 0.1 from 0.5). */
+  const decline = (steps: number): number => {
+    let factor = 0.5;
+    for (let i = 0; i < steps; i++) factor = Math.max(0, factor - 0.1);
+    return factor;
+  };
+  const incline = (steps: number): number => {
+    let factor = 0.5;
+    for (let i = 0; i < steps; i++) factor = Math.min(1, factor + 0.1);
+    return factor;
+  };
+
+  it("is not fooled by float drift in the monitor's factor (0.2 arrives as 0.20000000000000004, 0.9 as 0.8999999999999999)", () => {
+    expect(decline(3)).toBeGreaterThan(STEP_DOWN_FACTOR);
+    expect(governTier(createGovernorState("high", "high"), decline(3), 0).state.tier).toBe("medium");
+    expect(incline(4)).toBeLessThan(STEP_UP_FACTOR);
+    expect(governTier(createGovernorState("low", "high"), incline(4), 0).state.tier).toBe("medium");
+  });
+
+  it("waits until the pixel ratio has really hit its floor before lowering the tier, and its cap before raising it", () => {
+    const high = createGovernorState("high", "high");
+    expect(governTier(high, 0, 0, { atFloor: false, atCap: false }).state).toBe(high);
+    expect(governTier(high, 0, 0, { atFloor: true, atCap: false }).state.tier).toBe("medium");
+    const low = createGovernorState("low", "high");
+    expect(governTier(low, 1, 0, { atFloor: false, atCap: false }).state).toBe(low);
+    expect(governTier(low, 1, 0, { atFloor: false, atCap: true }).state.tier).toBe("medium");
+  });
+
+  it("does not step back up into the tier it just left until the cooldown has passed", () => {
+    const down = governTier(createGovernorState("high", "high"), 0, 5000).state;
+    expect(down.tier).toBe("medium");
+    expect(governTier(down, 1, 5000 + STEP_UP_COOLDOWN_MS - 1).state).toBe(down);
+    expect(governTier(down, 1, 5000 + STEP_UP_COOLDOWN_MS).state.tier).toBe("high");
   });
 });
 
