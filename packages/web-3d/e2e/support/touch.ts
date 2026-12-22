@@ -178,6 +178,14 @@ export interface SwipeResult {
   maxScroll: number;
 }
 
+/**
+ * How many swipes may be needed for a scroller: each moves it by about the drag distance, so a long list in a short box
+ * needs many. Only a bound on the loop: a scroller that stops moving ends it at once.
+ */
+function swipeBudget(scroller: ScrollerInfo): number {
+  return Math.max(40, Math.ceil((1.5 * scroller.maxScroll) / Math.max(1, scroller.yLow - scroller.yHigh)));
+}
+
 /** Swipes one scroller to its last pixel with touch gestures, then back to the top. */
 export async function swipeToEnd(
   page: Page,
@@ -188,7 +196,7 @@ export async function swipeToEnd(
   const result: SwipeResult = { label: scroller.label, moved: false, reachedEnd: false, swipes: 0, maxScroll: scroller.maxScroll };
   if (scroller.x < 0) return result;
   let last = scroller.scrollTop;
-  for (let i = 0; i < 40; i += 1) {
+  for (let i = 0; i < swipeBudget(scroller); i += 1) {
     result.swipes += 1;
     await drag(page, scroller.x, scroller.yLow, scroller.yHigh);
     await page.waitForTimeout(60);
@@ -206,7 +214,7 @@ export async function swipeToEnd(
 }
 
 export async function swipeToTop(page: Page, rootSelector: string | null, scroller: ScrollerInfo): Promise<void> {
-  for (let i = 0; i < 40; i += 1) {
+  for (let i = 0; i < swipeBudget(scroller); i += 1) {
     await drag(page, scroller.x, scroller.yHigh, scroller.yLow);
     await page.waitForTimeout(40);
     if ((await scrollTopOf(page, rootSelector, scroller.index)).top <= 1) return;
