@@ -349,6 +349,10 @@ export interface RegionGrid {
 	lots: RegionLot[];
 }
 
+export type RegionUpgradeTrackId = "gridCapacity" | "powerTariff" | "carrierPeering";
+/** Which regional utility sells a track: the power station / substations, or the network exchange. */
+export type RegionUpgradeCategory = "power" | "network";
+
 export interface Region {
 	id: RegionId;
 	name: string;
@@ -363,6 +367,8 @@ export interface Region {
 	powerUsed: number;
 	staffUsed: number;
 	fabric?: RegionFabric;
+	/** Purchased level per region upgrade track. Omitted until the first purchase. */
+	upgrades?: Partial<Record<RegionUpgradeTrackId, number>>;
 	/** Lot layout of the region, generated from the game seed. Persisted in state. */
 	grid: RegionGrid;
 }

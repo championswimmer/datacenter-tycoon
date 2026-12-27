@@ -10,6 +10,7 @@ import {
 	resolveDatacenterOperationalProfile,
 	type DatacenterUpgradeEconomics,
 } from "../entities/datacenter.js";
+import { regionBandwidthPriceMultiplier } from "../entities/region-upgrades.js";
 import type {
 	Capacity,
 	Contract,
@@ -163,7 +164,9 @@ export function tickOpexFromInputs(
 	const rawPowerCost = inputs.billedPowerKw * HOURS_PER_MONTH * region.powerCostPerKwh;
 	const power = roundMoney(rawPowerCost);
 	const cooling = roundMoney(rawPowerCost * COOLING_OVERHEAD_RATIO);
-	const bandwidth = roundMoney(inputs.infrastructure.bandwidthGbps * BANDWIDTH_USD_PER_GBPS_MONTH);
+	const bandwidth = roundMoney(
+		inputs.infrastructure.bandwidthGbps * BANDWIDTH_USD_PER_GBPS_MONTH * regionBandwidthPriceMultiplier(region),
+	);
 	// Extra maintenance staffing is the only wage bucket targeted by the easier
 	// balance pass. Baseline facility staffing remains tied to `region.staffWage`.
 	const maintenanceStaffWage = maintenanceStaffWagePerHead(region.staffWage);

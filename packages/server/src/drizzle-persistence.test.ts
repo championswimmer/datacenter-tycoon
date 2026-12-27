@@ -52,7 +52,7 @@ test("request-level flows work with Drizzle repositories backed by PGlite", asyn
         genesis: {
           seed: 42,
           difficulty: "easy",
-          rulesetId: "leaderboard-ruleset-v1",
+          rulesetId: "leaderboard-ruleset-v2",
         },
         parentHeadHash: null,
         actions: [],

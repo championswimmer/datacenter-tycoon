@@ -6,7 +6,7 @@ import { DATACENTER_CATALOG } from "../catalog/datacenters.js";
 import { REGION_CATALOG } from "../catalog/regions.js";
 import { RACK_CATALOG } from "../catalog/racks.js";
 import type { Contract, ContractId, DatacenterId, PersistedGameState, RackPlacementId } from "../types.js";
-import { serialize, deserialize, migrate, SAVE_VERSION, type SaveEnvelope } from "./serialize.js";
+import { serialize, deserialize, migrate, OutdatedSaveError, SAVE_VERSION, type SaveEnvelope } from "./serialize.js";
 import { newGame } from "../state/newGame.js";
 import { reduce } from "../state/reduce.js";
 import { advanceSubtick } from "../sim/subtick.js";
@@ -303,182 +303,6 @@ test("migrate rehydrates derived contract views for current-version compact enve
 	});
 });
 
-test("migrate upgrades v13 saves by backfilling financial history from the ledger", () => {
-	const current = reduce(newGame(7, { startingCash: 1_000_000 }), { type: "Tick" });
-	const { financialHistory: _financialHistory, ...legacyState } = current;
-
-	const migrated = migrate({
-		saveVersion: 13,
-		state: legacyState as PersistedGameState,
-	});
-
-	assert.equal(migrated.saveVersion, SAVE_VERSION);
-	assert.ok(migrated.state.financialHistory.length > 0);
-	assert.equal(migrated.state.financialHistory[0]?.tick, 0);
-	assert.equal(migrated.state.financialHistory.at(-1)?.tick, current.tick);
-	assert.equal(migrated.state.financialHistory.at(-1)?.cash, current.player.cash);
-	assert.equal(migrated.state.financialHistory.at(-1)?.cumulativeRevenue, 0);
-	assert.deepEqual(migrated.state.contractMarket, current.contractMarket);
-	assert.deepEqual(migrated.state.activeContracts, current.activeContracts);
-});
-
-test("migrate upgrades v11 saves by canonicalizing legacy contract compatibility overrides", () => {
-	const legacyOffer: Contract = {
-		id: contractId("legacy-offer-v11"),
-		name: "Legacy Offer",
-		requirements: { vCpu: 8, ramGb: 16, storageTb: 2, gpuFlops: 0 },
-		monthlyPayment: 500,
-		penaltyPerMonth: 100,
-		termMonths: 1,
-		slaTargetPercent: 90,
-		currentSlaWindow: { sampledDays: 0, servedDays: 0, failedDays: 0 },
-		lifecycleState: "market_open",
-		status: "offered",
-		urgency: "standard",
-		tier: 1,
-		offeredAtTick: 0,
-		expiresAtTick: 1,
-	};
-	const legacyAccepted: Contract = {
-		...legacyOffer,
-		lifecycleState: "serving",
-		status: "active",
-		acceptedAtTick: 0,
-		startedAtTick: 0,
-		assignedDcId: datacenterId("legacy-dc"),
-	};
-
-	const migrated = migrate({
-		saveVersion: 11,
-		state: {
-			...newGame(7),
-			contracts: [legacyOffer],
-			contractMarket: [],
-			activeContracts: [legacyAccepted],
-		},
-	});
-
-	assert.equal(migrated.saveVersion, SAVE_VERSION);
-	assert.deepEqual(migrated.state.contracts, [legacyAccepted]);
-	assert.deepEqual(migrated.state.activeContracts, [legacyAccepted]);
-	assert.deepEqual(migrated.state.contractMarket, []);
-});
-
-test("migrate upgrades v10 saves by attaching default contract SLA state", () => {
-	const state = newGame(7);
-	const legacyState = {
-		...state,
-		contracts: [
-			{
-				id: contractId("legacy-offer"),
-				name: "Legacy Offer",
-				requirements: { vCpu: 8, ramGb: 16, storageTb: 2, gpuFlops: 0 },
-				monthlyPayment: 500,
-				penaltyPerMonth: 100,
-				termMonths: 1,
-				lifecycleState: "market_open" as const,
-				status: "offered" as const,
-				urgency: "standard" as const,
-				tier: 1 as const,
-				offeredAtTick: 0,
-				expiresAtTick: 1,
-			},
-		],
-		contractMarket: [],
-		activeContracts: [],
-	};
-
-	const migrated = migrate({ saveVersion: 10, state: legacyState as typeof legacyState & { contracts: Contract[] } });
-
-	assert.equal(migrated.saveVersion, SAVE_VERSION);
-	assert.equal(migrated.state.subtick, 0);
-	assert.equal(migrated.state.contracts[0]?.slaTargetPercent, 90);
-	assert.deepEqual(migrated.state.contracts[0]?.currentSlaWindow, { sampledDays: 0, servedDays: 0, failedDays: 0 });
-});
-
-test("migrate upgrades v9 saves by attaching an initial subtick", () => {
-	const { subtick: _subtick, ...legacyState } = newGame(7);
-
-	const migrated = migrate({ saveVersion: 9, state: legacyState as typeof legacyState & { subtick?: number } });
-
-	assert.equal(migrated.saveVersion, SAVE_VERSION);
-	assert.equal(migrated.state.subtick, 0);
-});
-
-test("migrate upgrades v8 saves without rewriting unrestricted contracts", () => {
-	const { subtick: _subtick, ...baseState } = newGame(7);
-	const state = {
-		...baseState,
-		contracts: [
-			{
-				id: contractId("legacy-offer"),
-				name: "Legacy Offer",
-				requirements: { vCpu: 8, ramGb: 16, storageTb: 2, gpuFlops: 0 },
-				monthlyPayment: 500,
-				penaltyPerMonth: 100,
-				termMonths: 1,
-				lifecycleState: "market_open",
-				status: "offered",
-				urgency: "standard",
-				tier: 1,
-				offeredAtTick: 0,
-				expiresAtTick: 1,
-			},
-		],
-	};
-
-	const migrated = migrate({ saveVersion: 8, state });
-
-	assert.equal(migrated.saveVersion, SAVE_VERSION);
-	assert.equal(migrated.state.contracts[0]?.regionAffinity, undefined);
-});
-
-test("migrate upgrades v7 saves by attaching empty regional fabric state", () => {
-	const state = newGame(7);
-	const { subtick: _subtick, ...baseState } = state;
-	const legacyState = {
-		...baseState,
-		map: {
-			...state.map,
-			regions: state.map.regions.map(({ fabric: _fabric, ...region }) => region),
-		},
-	};
-
-	const migrated = migrate({ saveVersion: 7, state: legacyState });
-
-	assert.equal(migrated.saveVersion, SAVE_VERSION);
-	assert.equal(migrated.state.subtick, 0);
-	assert.ok(migrated.state.map.regions.every((region) => region.fabric?.memberDcIds.length === 0));
-	assert.deepEqual(
-		migrated.state.map.regions.map((region) => region.id),
-		state.map.regions.map((region) => region.id),
-	);
-});
-
-test("migrate rejects v6 saves after the regional fabric persistence refactor", () => {
-	const state = newGame(7);
-
-	assert.throws(() => migrate({ saveVersion: 6, state }), {
-		message: /Outdated save version/,
-	});
-});
-
-test("migrate rejects outdated saves that require destructive recreation", () => {
-	const state = newGame(7);
-
-	assert.throws(() => migrate({ saveVersion: 3, state }), {
-		message: /Outdated save version/,
-	});
-});
-
-test("migrate throws on unknown save versions", () => {
-	const state = newGame(7);
-
-	assert.throws(() => migrate({ saveVersion: 999, state }), {
-		message: /Outdated save version/,
-	});
-});
-
 test("deserialize rejects invalid envelopes", () => {
 	assert.throws(() => deserialize(JSON.stringify({ nope: true })), {
 		message: /Invalid save envelope/,
@@ -573,92 +397,24 @@ function toLegacyV14(state: ReturnType<typeof newGame>): SaveEnvelope<never> {
 	return legacy as unknown as SaveEnvelope<never>;
 }
 
-test("SAVE_VERSION is 15 and serialize persists region grids and datacenter lotIds", () => {
-	assert.equal(SAVE_VERSION, 15);
-	let state = newGame(42, { startingCash: 3_000_000 });
-	state = reduce(state, {
-		type: "BuildDatacenter",
-		specId: DATACENTER_CATALOG.garage.id,
-		dcId: datacenterId("dc-lot"),
+test("older and newer save versions are rejected with OutdatedSaveError", () => {
+	const { state } = JSON.parse(serialize(newGame(42))) as SaveEnvelope<PersistedGameState>;
+
+	for (const saveVersion of [3, 14, SAVE_VERSION - 1, SAVE_VERSION + 1]) {
+		assert.throws(
+			() => deserialize(JSON.stringify({ saveVersion, state })),
+			(error: unknown) => error instanceof OutdatedSaveError && error.saveVersion === saveVersion,
+		);
+	}
+});
+
+test("serialize round-trips region upgrades", () => {
+	const state = reduce(newGame(42), {
+		type: "UpgradeRegion",
 		regionId: REGION_CATALOG.us_east.id,
+		trackId: "gridCapacity",
+		targetLevel: 1,
 	});
-	const restored = deserialize(serialize(state));
-	assert.deepEqual(restored.map, state.map);
-	assert.equal(restored.datacenters[0]!.lotId, state.datacenters[0]!.lotId);
-	assert.deepEqual(restored.datacenters, state.datacenters);
-});
 
-test("migrate upgrades v14 saves by generating region grids from the seed and assigning lots in (builtAtTick, id) order", () => {
-	let state = newGame(42, { startingCash: 20_000_000 });
-	const regionId = REGION_CATALOG.us_east.id;
-	const build = (id: string, tick: number) => {
-		state = reduce({ ...state, tick }, {
-			type: "BuildDatacenter",
-			specId: DATACENTER_CATALOG.garage.id,
-			dcId: datacenterId(id),
-			regionId,
-		});
-	};
-	// Built out of id order on purpose: (builtAtTick, id) decides who gets the better lot.
-	build("dc-b", 0);
-	build("dc-a", 0);
-	build("dc-early-id-late-tick", 3);
-	const expectedOrder = regionLotAutoPickOrder(generateRegionGrid(42, regionId));
-	const legacy = toLegacyV14(state);
-
-	const migrated = migrate(legacy);
-	assert.equal(migrated.saveVersion, SAVE_VERSION);
-	for (const region of migrated.state.map.regions) {
-		assert.deepEqual(region.grid, generateRegionGrid(42, region.id));
-	}
-	const lotOf = (id: string) => migrated.state.datacenters.find((dc) => dc.id === id)!.lotId;
-	assert.equal(lotOf("dc-a"), expectedOrder[0]!.id);
-	assert.equal(lotOf("dc-b"), expectedOrder[1]!.id);
-	assert.equal(lotOf("dc-early-id-late-tick"), expectedOrder[2]!.id);
-
-	// Migrating twice (e.g. v15 passthrough of the result) is idempotent.
-	const again = migrate({ saveVersion: SAVE_VERSION, state: migrated.state });
-	assert.deepEqual(again.state.map, migrated.state.map);
-	assert.deepEqual(again.state.datacenters, migrated.state.datacenters);
-});
-
-test("migrate extends the grid with buildable rows when a region holds more datacenters than lots", () => {
-	let state = newGame(7, { startingCash: 100_000_000 });
-	const regionId = REGION_CATALOG.us_east.id;
-	const baseGrid = generateRegionGrid(7, regionId);
-	const buildable = baseGrid.lots.filter((lot) => lot.kind === "buildable").length;
-	// Build more datacenters than the grid has lots by shrinking the grid first, then dropping it from the save.
-	const small = { cols: 2, rows: 1, lots: [
-		{ id: `${regionId}:0:0`, col: 0, row: 0, kind: "buildable" as const },
-		{ id: `${regionId}:1:0`, col: 1, row: 0, kind: "buildable" as const },
-	] };
-	state = { ...state, map: { ...state.map, regions: state.map.regions.map((r) => (r.id === regionId ? { ...r, grid: small } : r)) } };
-	state = reduce(state, { type: "BuildDatacenter", specId: DATACENTER_CATALOG.garage.id, dcId: datacenterId("dc-1"), regionId });
-	state = reduce(state, { type: "BuildDatacenter", specId: DATACENTER_CATALOG.garage.id, dcId: datacenterId("dc-2"), regionId });
-	const legacy = toLegacyV14(state);
-	// Pile on extra datacenters (no lots) beyond what the generated grid can hold.
-	const extra = buildable + 3;
-	const template = legacy.state.datacenters[0]!;
-	for (let index = 0; index < extra; index += 1) {
-		legacy.state.datacenters.push({ ...template, id: datacenterId(`dc-extra-${String(index).padStart(3, "0")}`) } as never);
-	}
-
-	const migrated = migrate(legacy);
-	const region = migrated.state.map.regions.find((r) => r.id === regionId)!;
-	const lotIds = migrated.state.datacenters.map((dc) => dc.lotId);
-	assert.equal(new Set(lotIds).size, lotIds.length, "every datacenter has its own lot");
-	assert.ok(region.grid.rows > baseGrid.rows, "grid grew");
-	assert.equal(region.grid.lots.length, region.grid.cols * region.grid.rows);
-	assert.deepEqual(region.grid.lots.slice(0, baseGrid.lots.length), baseGrid.lots);
-	for (const id of lotIds) {
-		assert.equal(region.grid.lots.find((lot) => lot.id === id)?.kind, "buildable");
-	}
-});
-
-test("migrate keeps v13 saves loadable and gives them lots too", () => {
-	const legacy = toLegacyV14(newGame(11));
-	legacy.saveVersion = 13;
-	const migrated = migrate(legacy);
-	assert.equal(migrated.saveVersion, SAVE_VERSION);
-	assert.ok(migrated.state.map.regions.every((region) => region.grid.lots.length > 0));
+	assert.deepEqual(deserialize(serialize(state)).map, state.map);
 });

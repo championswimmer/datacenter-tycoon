@@ -67,6 +67,10 @@ func SubmitVerifiedCheckpoint(
 		return nil, err
 	}
 	telemetry.Annotate(ctx, attribute.Bool("dctycoon.run.is_new", existing == nil))
+	// A run stays on the ruleset it started on: one from an earlier ruleset can no longer be continued.
+	if existing != nil && existing.RulesetID != cfg.RulesetID {
+		return nil, NewRulesetUnsupportedError(fmt.Sprintf("Unsupported verified-run ruleset: %s.", existing.RulesetID))
+	}
 	requestHash, err := engineCall(ctx, "hash_request", func() (string, error) {
 		return engine.SHA256Canonical(map[string]any{
 			"parentHeadHash": submission.ParentHeadHash,

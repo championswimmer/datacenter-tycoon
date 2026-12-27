@@ -21,7 +21,7 @@ type QueryResult struct {
 }
 
 // QueryLeaderboardEntries mirrors queryLeaderboardEntries.
-func QueryLeaderboardEntries(ctx context.Context, pr players.PlayersRepository, lr LeaderboardRepository, params url.Values) (*QueryResult, error) {
+func QueryLeaderboardEntries(ctx context.Context, pr players.PlayersRepository, lr LeaderboardRepository, rulesetID string, params url.Values) (*QueryResult, error) {
 	_, parseSpan := telemetry.StartSpan(ctx, "leaderboard.query.parse")
 	query, err := ParseLeaderboardQuery(params)
 	parseSpan.SetAttributes(
@@ -36,6 +36,7 @@ func QueryLeaderboardEntries(ctx context.Context, pr players.PlayersRepository, 
 		attribute.String("dctycoon.leaderboard.metric", query.Metric),
 		attribute.String("dctycoon.leaderboard.visibility", query.Visibility),
 		attribute.Int("dctycoon.leaderboard.limit", query.Limit))
+	query.RulesetID = rulesetID
 	entries, err := QueryLeaderboard(ctx, pr, lr, query)
 	if err != nil {
 		return nil, NormalizeLeaderboardError(err)

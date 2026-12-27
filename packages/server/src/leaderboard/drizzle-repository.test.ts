@@ -39,7 +39,7 @@ test("DrizzleLeaderboardRepository commits verified heads and lists only verifie
       playerId: alpha.playerId,
       clientRunId: "run-alpha",
       protocolVersion: "verified-run-v1",
-      rulesetId: "leaderboard-ruleset-v1",
+      rulesetId: "leaderboard-ruleset-v2",
       genesisDescriptor: {
         seed: 42,
         difficulty: "easy",
@@ -103,7 +103,7 @@ test("DrizzleLeaderboardRepository commits verified heads and lists only verifie
       playerId: gamma.playerId,
       clientRunId: "run-gamma",
       protocolVersion: "verified-run-v1",
-      rulesetId: "leaderboard-ruleset-v1",
+      rulesetId: "leaderboard-ruleset-v2",
       genesisDescriptor: {
         seed: 84,
         difficulty: "easy",

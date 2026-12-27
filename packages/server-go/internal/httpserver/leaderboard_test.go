@@ -56,7 +56,7 @@ func registerPlayer(t testing.TB, h http.Handler, username string) string {
 }
 
 func genesisPayload(playerID, clientRunID string) string {
-	return fmt.Sprintf(`{"playerId":%q,"clientRunId":%q,"genesis":{"seed":42,"difficulty":"easy","rulesetId":"leaderboard-ruleset-v1"},"parentHeadHash":null,"actions":[]}`,
+	return fmt.Sprintf(`{"playerId":%q,"clientRunId":%q,"genesis":{"seed":42,"difficulty":"easy","rulesetId":"leaderboard-ruleset-v2"},"parentHeadHash":null,"actions":[]}`,
 		playerID, clientRunID)
 }
 
@@ -96,7 +96,7 @@ func seed(t testing.TB, repo leaderboard.LeaderboardRepository, in seedRun) {
 		}),
 		Head: leaderboard.VerifiedLeaderboardRunHeadRecord{
 			PlayerID: in.playerID, ClientRunID: in.clientRunID,
-			ProtocolVersion: "verified-run-v1", RulesetID: "leaderboard-ruleset-v1",
+			ProtocolVersion: "verified-run-v1", RulesetID: "leaderboard-ruleset-v2",
 			GenesisDescriptor:  json.RawMessage(fmt.Sprintf(`{"seed":42,"difficulty":"easy","gameId":%q,"playerName":"Seeded"}`, in.clientRunID)),
 			RootHash:           pad(in.clientRunID+"-root", "0"),
 			HeadHash:           pad(in.clientRunID+"-head", "1"),

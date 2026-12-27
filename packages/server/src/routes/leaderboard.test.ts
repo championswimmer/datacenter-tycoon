@@ -59,7 +59,7 @@ function buildGenesisPayload(playerId: string, clientRunId: string, seed = 42) {
     genesis: {
       seed,
       difficulty: "easy",
-      rulesetId: "leaderboard-ruleset-v1",
+      rulesetId: "leaderboard-ruleset-v2",
     },
     parentHeadHash: null,
     actions: [],
@@ -116,7 +116,7 @@ async function seedVerifiedRun(
       playerId: input.playerId,
       clientRunId: input.clientRunId,
       protocolVersion: "verified-run-v1",
-      rulesetId: "leaderboard-ruleset-v1",
+      rulesetId: "leaderboard-ruleset-v2",
       genesisDescriptor: {
         seed: 42,
         difficulty: "easy",
@@ -523,7 +523,7 @@ inProcessTest("GET /leaderboard can return all or only verified runs", async () 
       playerId: beta.playerId,
       clientRunId: "run-beta",
       protocolVersion: "verified-run-v1",
-      rulesetId: "leaderboard-ruleset-v1",
+      rulesetId: "leaderboard-ruleset-v2",
       genesisDescriptor: {
         seed: 42,
         difficulty: "easy",

@@ -9,6 +9,7 @@ import { calculateMoveCost } from "../economy/move.js";
 import { applyDatacenterUpgrade, canMoveRack, canPlaceRack, validateDatacenterUpgradeRequest } from "../entities/datacenter.js";
 import { applyValidatedFabricLink, validateFabricLinkRequest } from "../entities/fabric.js";
 import { regionDefaultLot, regionHasPowerAndStaffFor, regionOccupiedLotIds } from "../entities/region.js";
+import { applyRegionUpgrade, validateRegionUpgrade } from "../entities/region-upgrades.js";
 import { advanceSubtick } from "../sim/subtick.js";
 import { tick } from "../sim/tick.js";
 import { ensureRegionLots } from "./region-lots.js";
@@ -27,6 +28,7 @@ import type {
 	Region,
 	RegionId,
 	RegionLot,
+	RegionUpgradeTrackId,
 } from "../types.js";
 
 export type Action =
@@ -62,6 +64,7 @@ export type Action =
 	| { type: "CancelContract"; contractId: ContractId }
 	| { type: "FabricLink"; sourceDcId: DatacenterId; targetDcId: DatacenterId }
 	| { type: "UpgradeDatacenter"; dcId: DatacenterId; trackId: import("../types.js").DatacenterUpgradeTrackId; targetNodeId: string }
+	| { type: "UpgradeRegion"; regionId: RegionId; trackId: RegionUpgradeTrackId; targetLevel: number }
 	| { type: "SetMaintenanceStaff"; dcId: DatacenterId; maintenanceStaff: number }
 	| { type: "SetAudioEnabled"; enabled: boolean }
 	| { type: "UpdateAudioSettings"; settings: Partial<import("../types.js").AudioSettings> }
@@ -405,6 +408,27 @@ function linkRegionalFabric(state: GameState, sourceDcId: DatacenterId, targetDc
 	};
 }
 
+function upgradeRegion(
+	state: GameState,
+	regionId: RegionId,
+	trackId: RegionUpgradeTrackId,
+	targetLevel: number,
+): GameState {
+	const region = getRegion(createEntityIndexView(state).regionById, regionId);
+	const level = validateRegionUpgrade(region, trackId, targetLevel);
+	const debitedState = applyCapex(state, level.capexCost, `Upgrade region: ${region.name} → ${level.label}`);
+
+	return {
+		...debitedState,
+		map: {
+			...debitedState.map,
+			regions: debitedState.map.regions.map((candidate) =>
+				candidate.id === regionId ? applyRegionUpgrade(candidate, trackId, targetLevel) : candidate,
+			),
+		},
+	};
+}
+
 function clampMaintenanceStaff(maintenanceStaff: number): number {
 	return Math.max(0, Math.min(MAX_MAINTENANCE_STAFF, maintenanceStaff));
 }
@@ -475,6 +499,8 @@ export function reduce(state: GameState, action: Action): GameState {
 			return linkRegionalFabric(state, action.sourceDcId, action.targetDcId);
 		case "UpgradeDatacenter":
 			return upgradeDatacenter(state, action.dcId, action.trackId, action.targetNodeId);
+		case "UpgradeRegion":
+			return upgradeRegion(state, action.regionId, action.trackId, action.targetLevel);
 		case "SetMaintenanceStaff":
 			return setMaintenanceStaff(state, action.dcId, action.maintenanceStaff);
 		case "SetAudioEnabled":

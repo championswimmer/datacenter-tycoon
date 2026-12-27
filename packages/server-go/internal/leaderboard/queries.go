@@ -21,6 +21,8 @@ type LeaderboardQuery struct {
 	Period     string
 	Limit      int
 	Visibility string
+	// RulesetID limits the "verified" board to runs of that ruleset (empty: no limit). Set by the server, never by the client.
+	RulesetID string
 }
 
 // LeaderboardEntry is one ranked row. MarshalJSON matches serializeLeaderboardEntry.

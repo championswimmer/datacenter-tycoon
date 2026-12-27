@@ -205,8 +205,10 @@ erDiagram
   the `generateMap` stream. Roads are implicit (every grid line, `regionGridRoads`). **`Datacenter.lotId` is the single source
   of truth for occupancy**; the grid never stores occupants, so `regionLotViews` / `regionLotCounts` / `availableRegionLots`
   derive them. `BuildDatacenter` takes an optional `lotId`, otherwise it auto-picks (`regionLotAutoPickOrder`: nearest the
-  power station, then row, then col). Save v15 migrates older saves via `attachRegionLots` (also applied lazily by
-  `BuildDatacenter` to pre-v15 stored states).
+  power station, then row, then col). `BuildDatacenter` also attaches
+  grids to states that lack them (`attachRegionLots`).
+- **Region utility upgrades** live in `Region.upgrades`. Grid expansion and power tariffs write `totalPowerAvailable` and
+  `powerCostPerKwh` on the region itself; carrier peering is applied by opex from the stored level.
 - **Rack failure history is day-precise.**
   - `lastFailureAtTick` + `lastFailureAtSubtick` give canonical failure timing.
 

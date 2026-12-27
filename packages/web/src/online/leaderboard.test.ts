@@ -23,7 +23,7 @@ describe("online leaderboard", () => {
       genesis: {
         seed: state.seed,
         difficulty: state.difficulty,
-        rulesetId: "leaderboard-ruleset-v1",
+        rulesetId: "leaderboard-ruleset-v2",
       },
       parentHeadHash: null,
       actions: [{ type: "Tick" }],
@@ -147,7 +147,7 @@ describe("online leaderboard", () => {
       genesis: {
         seed: 42,
         difficulty: "easy" as const,
-        rulesetId: "leaderboard-ruleset-v1",
+        rulesetId: "leaderboard-ruleset-v2",
       },
       parentHeadHash: null,
       actions: [{ type: "Tick" as const }],
@@ -185,7 +185,7 @@ describe("online leaderboard", () => {
       genesis: {
         seed: 42,
         difficulty: "easy",
-        rulesetId: "leaderboard-ruleset-v1",
+        rulesetId: "leaderboard-ruleset-v2",
       },
       parentHeadHash: null,
       actions: [{ type: "Tick" }],

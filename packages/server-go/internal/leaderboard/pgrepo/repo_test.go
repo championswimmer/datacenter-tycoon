@@ -35,7 +35,7 @@ func input(playerID, clientRunID, name, headHash string, parent *string, money, 
 		}),
 		Head: leaderboard.VerifiedLeaderboardRunHeadRecord{
 			PlayerID: playerID, ClientRunID: clientRunID, ProtocolVersion: "verified-run-v1",
-			RulesetID:         "leaderboard-ruleset-v1",
+			RulesetID:         "leaderboard-ruleset-v2",
 			GenesisDescriptor: json.RawMessage(fmt.Sprintf(`{"seed":42,"difficulty":"easy","gameId":%q,"playerName":%q}`, clientRunID, name)),
 			RootHash:          strings.Repeat("a", 64), HeadHash: headHash, StateHash: strings.Repeat("c", 64),
 			PreviousHeadHash: parent, LastRequestHash: strings.Repeat("d", 64),
@@ -250,5 +250,31 @@ func TestListRunsAllMetricsIncludingTotalCapacity(t *testing.T) {
 	runs, _ := repo.ListRuns(ctx, leaderboard.LeaderboardQuery{Metric: "totalCapacity", Period: "all-time", Limit: 3, Visibility: "all"})
 	if runs[0].Metrics.TotalCapacity() != 600 {
 		t.Fatalf("%+v", runs[0])
+	}
+}
+
+func TestListRunsRanksOnlyTheGivenRulesetOnTheVerifiedBoard(t *testing.T) {
+	ctx := context.Background()
+	_, repo, pr := setup(t)
+	current, earlier := mkPlayer(t, pr, "Current Cloud"), mkPlayer(t, pr, "Earlier Cloud")
+
+	if _, err := repo.CommitVerifiedRun(ctx, input(current, "run-v2", "Current Cloud", h("1"), nil, 10, 20)); err != nil {
+		t.Fatal(err)
+	}
+	old := input(earlier, "run-v1", "Earlier Cloud", h("2"), nil, 99, 20)
+	old.Head.RulesetID = "leaderboard-ruleset-v1"
+	if _, err := repo.CommitVerifiedRun(ctx, old); err != nil {
+		t.Fatal(err)
+	}
+
+	for visibility, want := range map[string]int{"verified": 1, "all": 2} {
+		runs, err := repo.ListRuns(ctx, leaderboard.LeaderboardQuery{Metric: "money", Period: "all-time", Limit: 5,
+			Visibility: visibility, RulesetID: "leaderboard-ruleset-v2"})
+		if err != nil || len(runs) != want {
+			t.Fatalf("%s board: %+v %v, want %d runs", visibility, runs, err, want)
+		}
+		if visibility == "verified" && runs[0].ClientRunID != "run-v2" {
+			t.Fatalf("ranked %q", runs[0].ClientRunID)
+		}
 	}
 }

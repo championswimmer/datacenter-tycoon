@@ -101,7 +101,7 @@ test("loadServerConfig defaults global, leaderboard submission, and verification
   assert.equal(config.rateLimits.leaderboardSubmission.maxRequests, 1);
   assert.deepEqual(config.leaderboardVerification, {
     protocolVersion: "verified-run-v1",
-    rulesetId: "leaderboard-ruleset-v1",
+    rulesetId: "leaderboard-ruleset-v2",
     maxTickDelta: 15,
     maxActionCount: 1_024,
     maxRequestBodyBytes: 262_144,

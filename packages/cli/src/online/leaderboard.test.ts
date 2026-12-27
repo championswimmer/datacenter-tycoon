@@ -18,7 +18,7 @@ test("buildVerifiedCheckpointSubmission emits action-only payloads", () => {
     genesis: {
       seed: state.seed,
       difficulty: state.difficulty,
-      rulesetId: "leaderboard-ruleset-v1",
+      rulesetId: "leaderboard-ruleset-v2",
     },
     parentHeadHash: null,
     actions: [{ type: "Tick" }],
@@ -35,7 +35,7 @@ test("submitLeaderboardRun posts the verified checkpoint payload to the backend"
     genesis: {
       seed: 42,
       difficulty: "easy" as const,
-      rulesetId: "leaderboard-ruleset-v1",
+      rulesetId: "leaderboard-ruleset-v2",
     },
     parentHeadHash: null,
     actions: [{ type: "Tick" as const }],
@@ -89,7 +89,7 @@ test("submitLeaderboardRun surfaces structured API and offline errors", async ()
           genesis: {
             seed: 42,
             difficulty: "easy",
-            rulesetId: "leaderboard-ruleset-v1",
+            rulesetId: "leaderboard-ruleset-v2",
           },
           parentHeadHash: null,
           actions: [{ type: "Tick" }],
@@ -123,7 +123,7 @@ test("submitLeaderboardRun surfaces structured API and offline errors", async ()
         genesis: {
           seed: 42,
           difficulty: "easy",
-          rulesetId: "leaderboard-ruleset-v1",
+          rulesetId: "leaderboard-ruleset-v2",
         },
         parentHeadHash: null,
         actions: [{ type: "Tick" }],
