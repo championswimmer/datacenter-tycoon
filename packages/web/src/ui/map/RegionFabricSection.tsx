@@ -1,5 +1,4 @@
 import { useCallback, useMemo, useState } from "react";
-import { FabricLinkError } from "@datacenter-tycoon/game-logic";
 import type { Datacenter, RegionId } from "@datacenter-tycoon/game-logic";
 import { useGameDispatch, useSelector } from "../../store/storeContext.js";
 import { selectAllDatacenters, selectCash, selectRegionFabricSummary } from "../../store/selectors.js";
@@ -45,17 +44,7 @@ export function RegionFabricSection({ regionId }: { regionId: RegionId }) {
         targetDcId,
       });
     } catch (error) {
-      if (error instanceof FabricLinkError) {
-        setFabricActionError(error.message);
-        return;
-      }
-
-      if (error instanceof Error) {
-        setFabricActionError(error.message);
-        return;
-      }
-
-      setFabricActionError("Could not update the regional fabric right now.");
+      setFabricActionError(error instanceof Error ? error.message : "Could not update the regional fabric right now.");
     }
   }, [cash, dispatch, fabricSummary]);
 

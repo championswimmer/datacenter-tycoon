@@ -101,6 +101,20 @@ test("regionUpgradeSummaries filters by category and reports the next level and 
 	assert.match(tariff.currentEffect, /^8% off power/);
 });
 
+test("regionUpgradeSummaries quotes the tariff from the list price, ends a maxed track and ignores unknown regions", () => {
+	let state = game();
+	assert.deepEqual(regionUpgradeSummaries(state, "nowhere" as Region["id"]), []);
+
+	const tariff = () => regionUpgradeSummaries(state, REGION_ID, "power").find((summary) => summary.trackId === "powerTariff")!;
+	const listPrice = region(state).powerCostPerKwh;
+	for (const [index, level] of REGION_UPGRADE_BALANCE.powerTariff.levels.entries()) {
+		state = upgrade(state, "powerTariff", index + 1);
+		const price = `$${(listPrice * (1 - level.value)).toFixed(3)}/kWh`;
+		assert.ok(tariff().currentEffect.endsWith(price), `${tariff().currentEffect} should end with ${price}`);
+	}
+	assert.equal(tariff().next, null);
+});
+
 test("power station and substation sell power upgrades, the exchange network ones, the cooling plant none", () => {
 	assert.equal(regionUpgradeCategoryForLotKind("power_station"), "power");
 	assert.equal(regionUpgradeCategoryForLotKind("substation"), "power");
