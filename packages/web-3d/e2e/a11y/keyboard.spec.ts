@@ -72,9 +72,25 @@ test("full build loop with the keyboard only", async ({ page, baseURL }) => {
   await page.waitForFunction(() => window.__web3d?.engine.controller.activeId === "district", null, { timeout: 30_000 });
   await expect(page.getByRole("heading", { name: "Datacenters" })).toBeVisible();
 
-  // District: the only item is the build lot → the shared build dialog, driven by keys.
+  // District with no datacenters yet: the build lot, then the utility buildings.
   await expect(list).toBeFocused();
-  expect(await listItems(page)).toEqual(["Build a datacenter here"]);
+  const district = await listItems(page);
+  expect(district[0]).toBe("Build a datacenter here");
+  expect(district.slice(1).join(" ")).toMatch(/power upgrades[^]*network upgrades|network upgrades[^]*power upgrades/);
+
+  // The last entry is a utility: Enter opens its upgrades, Escape closes only the dialog (not the district) and focus returns.
+  await page.keyboard.press("End");
+  await page.keyboard.press("Enter");
+  const upgrades = page.getByRole("dialog", { name: /upgrades/i });
+  await expect(upgrades).toBeVisible();
+  await expect(upgrades.locator(":focus")).toHaveCount(1);
+  await page.keyboard.press("Escape");
+  await expect(upgrades).toBeHidden();
+  await expect(list).toBeFocused();
+  expect(await page.evaluate(() => window.__web3d?.engine.controller.activeId)).toBe("district");
+
+  // Back to the build lot → the shared build dialog, driven by keys.
+  await page.keyboard.press("Home");
   await page.keyboard.press("Enter");
   const buildDialog = page.getByRole("dialog");
   await expect(buildDialog).toBeVisible();

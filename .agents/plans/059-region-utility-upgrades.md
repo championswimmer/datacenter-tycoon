@@ -1,7 +1,7 @@
 ---
 name: Region utility upgrades
 description: Region-wide power and network upgrades, opened by clicking the exchanges and power buildings in the region view. Breaks old saves and starts leaderboard ruleset v2.
-status: started
+status: completed
 created: 2026-12-27
 updated: 2026-12-27
 owner: game-logic
@@ -16,10 +16,10 @@ owner: game-logic
   - [x] 2.1 `leaderboard-ruleset-v2`, `UpgradeRegion` verification, drop v1 replay shim
   - [x] 2.2 Server rejects appends to v1 runs; verified board lists only the current ruleset
   - [x] 2.3 Rebuild `jsbridge/bundle.js` and goldens
-- [ ] **Phase 3 — Clients**
-  - [ ] 3.1 Shared region utility dialog (web), 2D site-plan tiles
-  - [ ] 3.2 3D district: exchange / station / substation clicks, keyboard list
-  - [ ] 3.3 Old-save notice on the start screen and in the CLI
+- [x] **Phase 3 — Clients**
+  - [x] 3.1 Shared region utility dialog (web), 2D site-plan tiles
+  - [x] 3.2 3D district: exchange / station / substation clicks, keyboard list
+  - [x] 3.3 Old-save notice on the start screen and in the CLI
 
 ## Overview
 
@@ -31,7 +31,7 @@ longer load and verified runs start a new ruleset.
 
 ```mermaid
 flowchart LR
-    Click[station / substation / exchange] --> Dialog[RegionUtilityDialog]
+    Click[station / substation / exchange] --> Dialog[RegionUtilityModal]
     Dialog --> Query[regionUpgradeSummaries]
     Dialog --> Action[UpgradeRegion]
     Action --> Region[(Region.upgrades)]
@@ -59,3 +59,4 @@ set to `leaderboard-ruleset-v2`.
 ## Changelog
 
 - 2026-12-27 — created.
+- 2026-12-27 — completed; phone touch coverage in `packages/web-3d/e2e/touch/region-utilities.spec.ts`.

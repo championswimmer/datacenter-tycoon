@@ -202,7 +202,9 @@ for (const phone of PHONES) {
       const lots = await lotsOnScreen(page);
       const infra = lots.find((l) => l.kind === "infra" && l.at.y > 130 && l.at.y < phone.height * 0.6 && l.at.x > 20 && l.at.x < phone.width - 20)!;
       await page.touchscreen.tap(infra.at.x, infra.at.y);
-      await expect.poll(async () => (await visibleLabels(page)).some((l) => /power station|network switch|substation|cooling plant/i.test(l.text))).toBe(true);
+      // Every infrastructure lot answers the tap: the utility buildings open their upgrades, the cooling plant is only named.
+      const named = async (): Promise<boolean> => (await visibleLabels(page)).some((l) => /power station|network switch|substation|cooling plant/i.test(l.text));
+      await expect.poll(async () => (await named()) || (await page.getByRole("dialog", { name: /upgrades/i }).count()) > 0).toBe(true);
     });
   });
 }
