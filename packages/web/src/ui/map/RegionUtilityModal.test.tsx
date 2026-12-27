@@ -44,6 +44,26 @@ describe("RegionUtilityModal", () => {
     expect(screen.getByText("REGIONAL FABRIC")).toBeTruthy();
   });
 
+  it("says why a purchase was refused", () => {
+    const { store } = open("network");
+    vi.spyOn(store, "dispatch").mockImplementation(() => {
+      throw new Error("Not today.");
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /^Buy Carrier hotel/ }));
+
+    expect(screen.getByRole("alert").textContent).toBe("Not today.");
+  });
+
+  it("shows a fully bought track as such and closes on a backdrop click", () => {
+    const { onClose } = open("network", 10_000_000);
+    for (let level = 0; level < 3; level += 1) fireEvent.click(screen.getByRole("button", { name: /^Buy / }));
+
+    expect(screen.getByText("Fully upgraded")).toBeTruthy();
+    fireEvent.click(screen.getByRole("presentation"));
+    expect(onClose).toHaveBeenCalled();
+  });
+
   it("disables what the player cannot afford and closes on Escape", () => {
     const { onClose } = open("network", 1_000);
 

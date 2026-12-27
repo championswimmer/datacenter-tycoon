@@ -150,6 +150,19 @@ describe("isSaveOutdated", () => {
     db.close();
 
     expect(await isSaveOutdated(state.gameId)).toBe(true);
+
+    // An unreadable save is not "outdated": loading it reports its own failure.
+    const reopened = await new Promise<IDBDatabase>((resolve) => {
+      const request = indexedDB.open("datacenter-tycoon", 1);
+      request.onsuccess = () => resolve(request.result);
+    });
+    await new Promise<void>((resolve) => {
+      const tx = reopened.transaction("kv", "readwrite");
+      tx.objectStore("kv").put("not-json{", getSaveKey(state.gameId));
+      tx.oncomplete = () => resolve();
+    });
+    reopened.close();
+    expect(await isSaveOutdated(state.gameId)).toBe(false);
   });
 });
 

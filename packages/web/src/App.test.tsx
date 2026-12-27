@@ -253,6 +253,20 @@ describe("App start flow", () => {
     expect(persistMocks.createLoadedSession).not.toHaveBeenCalled();
   });
 
+  it("does not start a fresh game over an old save when Load Game is clicked before the check lands", async () => {
+    persistMocks.latestSave = savedGameInfo;
+    persistMocks.isSaveOutdated.mockResolvedValueOnce(false).mockResolvedValue(true);
+
+    render(<App />);
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Load Game" }));
+    });
+
+    expect(screen.getByText(/can no longer be loaded/)).toBeTruthy();
+    expect(persistMocks.createLoadedSession).not.toHaveBeenCalled();
+    expect(persistMocks.createFreshSession).not.toHaveBeenCalled();
+  });
+
   it("shows a loading state until the save store has opened, then the latest save (#50)", async () => {
     let finishInit!: () => void;
     persistMocks.isPersistenceReady.mockReturnValue(false);
