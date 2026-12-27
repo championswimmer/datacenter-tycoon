@@ -23,6 +23,7 @@ import {
   hasAnySaves,
   inspectSaveStorage,
   isPersistenceReady,
+  isSaveOutdated,
   resetPersistenceForTests,
   SAVE_INDEX_KEY,
 } from "./persist.js";
@@ -125,6 +126,30 @@ describe("loadSave", () => {
 
     expect(await loadSave(state.gameId)).toBeNull();
     expect(warnSpy).toHaveBeenCalled();
+  });
+});
+
+describe("isSaveOutdated", () => {
+  it("is true only for a stored save of another version", async () => {
+    const state = newGame(3);
+    writeSave(state);
+    await flushSaves();
+    expect(await isSaveOutdated(state.gameId)).toBe(false);
+    expect(await isSaveOutdated("never-saved")).toBe(false);
+
+    // What an earlier build left behind.
+    const db = await new Promise<IDBDatabase>((resolve) => {
+      const request = indexedDB.open("datacenter-tycoon", 1);
+      request.onsuccess = () => resolve(request.result);
+    });
+    await new Promise<void>((resolve) => {
+      const tx = db.transaction("kv", "readwrite");
+      tx.objectStore("kv").put(JSON.stringify({ appSaveVersion: 1, save: { saveVersion: 15, state: {} } }), getSaveKey(state.gameId));
+      tx.oncomplete = () => resolve();
+    });
+    db.close();
+
+    expect(await isSaveOutdated(state.gameId)).toBe(true);
   });
 });
 

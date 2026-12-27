@@ -265,6 +265,11 @@
   box-shadow: none;
 }
 
+/* Load Game is only ever disabled because the save is from another version: nothing to wait for. */
+.primaryAction:disabled {
+  cursor: not-allowed;
+}
+
 @media (max-width: 1023px) {
   .panel {
     width: min(100%, 560px);

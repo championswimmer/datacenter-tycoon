@@ -103,4 +103,24 @@ describe("RegionLotMap", () => {
     fireEvent.click(lot);
     expect(onBuildLot).not.toHaveBeenCalled();
   });
+
+  it("makes the power station, substations and network exchange open their upgrades, but not the cooling plant", () => {
+    const state = newGame(42);
+    const region = state.map.regions[0]!;
+    const onOpenUtility = vi.fn();
+    const { container } = render(<RegionLotMap region={region} datacenters={[]} onOpenUtility={onOpenUtility} />);
+
+    for (const lot of region.grid.lots.filter((candidate) => candidate.kind !== "buildable")) {
+      const tile = container.querySelector(`[data-lot-id="${lot.id}"]`)!;
+      onOpenUtility.mockClear();
+      fireEvent.click(tile);
+      if (lot.kind === "cooling_plant") {
+        expect(tile.getAttribute("role")).toBe("img");
+        expect(onOpenUtility).not.toHaveBeenCalled();
+      } else {
+        expect(tile.getAttribute("role")).toBe("button");
+        expect(onOpenUtility).toHaveBeenCalledWith(lot.kind === "network_switch" ? "network" : "power");
+      }
+    }
+  });
 });

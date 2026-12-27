@@ -30,6 +30,7 @@ export default function App() {
           isLoadingSaves={app.isLoadingSaves}
           hasSavedGame={app.hasSavedGame}
           latestSave={app.latestSave}
+          latestSaveOutdated={app.latestSaveOutdated}
           playerIdentity={app.playerIdentity}
           usernameDraft={app.usernameDraft}
           statusMessage={app.statusMessage}

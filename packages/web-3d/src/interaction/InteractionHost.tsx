@@ -3,7 +3,7 @@ import { useEffect, useRef } from "react";
 import type { GameStore } from "@datacenter-tycoon/web/store/gameStore";
 import type { RenderModel } from "../model/types";
 import { navigateToScene } from "../engine/routes";
-import { requestBuildDatacenter } from "../scenes/district/districtEvents";
+import { requestBuildDatacenter, requestRegionUtility } from "../scenes/district/districtEvents";
 import { pickRegionLabel } from "../labels/labelHit";
 import { setWorldUi } from "../scenes/world/worldUiStore";
 import { subscribeActiveEngine } from "./engineRegistry";
@@ -41,6 +41,7 @@ export function InteractionHost({ model, gameStore }: { model: RenderModel | und
         actions: {
           navigate: (route) => navigateToScene(route),
           requestBuild: requestBuildDatacenter,
+          openUtility: requestRegionUtility,
           selectRegion: (regionId) => setWorldUi({ selectedRegionId: regionId }),
         },
         invalidate,

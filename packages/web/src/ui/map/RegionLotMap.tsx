@@ -1,12 +1,13 @@
 import { useId, useMemo } from "react";
 import type { KeyboardEvent, ReactElement } from "react";
-import { regionGridRoads, regionLotCounts, regionLotViews } from "@datacenter-tycoon/game-logic";
+import { regionGridRoads, regionLotCounts, regionLotViews, regionUpgradeCategoryForLotKind } from "@datacenter-tycoon/game-logic";
 import type {
   Datacenter,
   DatacenterId,
   InfrastructureKind,
   Region,
   RegionLotView,
+  RegionUpgradeCategory,
 } from "@datacenter-tycoon/game-logic";
 import styles from "./RegionLotMap.module.css";
 import { INFRASTRUCTURE_LEGEND, LOT_KIND_LABEL, lotLabel } from "./lotLabels.js";
@@ -24,11 +25,13 @@ interface RegionLotMapProps {
   onBuildLot?: (lotId: string) => void;
   /** Tap on an occupied lot. */
   onOpenDatacenter?: (dcId: DatacenterId) => void;
+  /** Tap on a power station, substation or network exchange. When omitted they are not interactive. */
+  onOpenUtility?: (category: RegionUpgradeCategory) => void;
   /** Free lots cannot be built on right now (power/staff exhausted): shown but disabled. */
   buildDisabled?: boolean;
 }
 
-export function RegionLotMap({ region, datacenters, onBuildLot, onOpenDatacenter, buildDisabled = false }: RegionLotMapProps) {
+export function RegionLotMap({ region, datacenters, onBuildLot, onOpenDatacenter, onOpenUtility, buildDisabled = false }: RegionLotMapProps) {
   const descId = useId();
   const titleId = useId();
   const queryState = useMemo(
@@ -91,6 +94,7 @@ export function RegionLotMap({ region, datacenters, onBuildLot, onOpenDatacenter
               datacenter={lot.occupantDatacenterId ? dcById.get(lot.occupantDatacenterId) : undefined}
               onBuildLot={onBuildLot}
               onOpenDatacenter={onOpenDatacenter}
+              onOpenUtility={onOpenUtility}
               buildDisabled={buildDisabled}
             />
           ))}
@@ -124,10 +128,11 @@ interface LotCellProps {
   datacenter: Datacenter | undefined;
   onBuildLot: RegionLotMapProps["onBuildLot"];
   onOpenDatacenter: RegionLotMapProps["onOpenDatacenter"];
+  onOpenUtility: RegionLotMapProps["onOpenUtility"];
   buildDisabled: boolean;
 }
 
-function LotCell({ lot, cols, rows, datacenter, onBuildLot, onOpenDatacenter, buildDisabled }: LotCellProps) {
+function LotCell({ lot, cols, rows, datacenter, onBuildLot, onOpenDatacenter, onOpenUtility, buildDisabled }: LotCellProps) {
   const left = (lot.col === 0 ? PERIMETER_ROAD_WIDTH : ROAD_WIDTH) / 2;
   const right = (lot.col === cols - 1 ? PERIMETER_ROAD_WIDTH : ROAD_WIDTH) / 2;
   const top = (lot.row === 0 ? PERIMETER_ROAD_WIDTH : ROAD_WIDTH) / 2;
@@ -141,9 +146,22 @@ function LotCell({ lot, cols, rows, datacenter, onBuildLot, onOpenDatacenter, bu
   const name = lotLabel(lot);
 
   if (lot.kind !== "buildable") {
-    const label = `${LOT_KIND_LABEL[lot.kind]}, lot ${name}`;
+    const category = regionUpgradeCategoryForLotKind(lot.kind);
+    const interactive = !!onOpenUtility && category !== null;
+    const open = () => {
+      if (category) onOpenUtility?.(category);
+    };
+    const label = `${LOT_KIND_LABEL[lot.kind]}, lot ${name}${interactive ? `. Open ${category} upgrades` : ""}`;
     return (
-      <g role="img" aria-label={label} className={`${styles.lot} ${styles.lotInfra} ${styles[`lot_${lot.kind}`]}`}>
+      <g
+        role={interactive ? "button" : "img"}
+        tabIndex={interactive ? 0 : undefined}
+        aria-label={label}
+        className={`${styles.lot} ${styles.lotInfra} ${styles[`lot_${lot.kind}`]} ${interactive ? styles.lotInteractive : ""}`}
+        data-lot-id={lot.id}
+        onClick={interactive ? open : undefined}
+        onKeyDown={interactive ? (event) => activateOnKey(event, open) : undefined}
+      >
         <title>{label}</title>
         <rect className={styles.lotRect} x={x} y={y} width={w} height={h} rx={3} />
         <g transform={`translate(${cx - 11} ${cy - 11}) scale(${22 / 24})`}>

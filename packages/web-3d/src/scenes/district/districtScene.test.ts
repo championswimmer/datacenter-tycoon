@@ -132,7 +132,7 @@ describe("district scene", () => {
     const requests: [string, string | undefined][] = [];
     const off = onBuildDatacenterRequest((id, lotId) => requests.push([id, lotId]));
     const store = createInteractionStore();
-    const actions = { navigate: vi.fn(), requestBuild: requestBuildDatacenter };
+    const actions = { navigate: vi.fn(), requestBuild: requestBuildDatacenter, openUtility: vi.fn() };
     const clickAt = (x: number, z: number): void => {
       lookDownAt(camera, x, z);
       routePick(scene.pick(0, 0, camera), "district", store.get(), store, actions);

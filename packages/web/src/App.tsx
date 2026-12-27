@@ -23,6 +23,7 @@ export default function App() {
     isLoadingSaves,
     hasSavedGame,
     latestSave,
+    latestSaveOutdated,
     playerIdentity,
     usernameDraft,
     statusMessage,
@@ -70,6 +71,7 @@ export default function App() {
         isLoadingSaves={isLoadingSaves}
         hasSavedGame={hasSavedGame}
         latestSave={latestSave}
+        latestSaveOutdated={latestSaveOutdated}
         playerIdentity={playerIdentity}
         usernameDraft={usernameDraft}
         statusMessage={statusMessage}

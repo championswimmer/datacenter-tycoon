@@ -26,6 +26,7 @@ describe("build racks in 3D (#142)", () => {
       routePick({ kind: "slot", datacenterId: "dc-a", row, position }, "hall", interactionStore.get(), interactionStore, {
         navigate: () => undefined,
         requestBuild: () => undefined,
+        openUtility: () => undefined,
       }),
     );
   const icon = (specId: string) => screen.getByTestId("rack-palette").querySelector<HTMLButtonElement>(`[data-spec-id="${specId}"]`)!;

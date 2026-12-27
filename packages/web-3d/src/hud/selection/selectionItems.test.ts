@@ -20,10 +20,11 @@ describe("selection items", () => {
     expect(list.items[0]!.detail).toBe("1 datacenter");
   });
 
-  it("lists a district's datacenters and ends with the build lot", () => {
+  it("lists a district's datacenters, the build lot and one entry per utility building", () => {
     const { regionId, source: src } = source();
     const list = buildSelectionList({ scene: "district", regionId }, src);
-    expect(list.items.map((entry) => entry.pick.kind)).toEqual(["datacenter", "buildLot"]);
+    expect(list.items.map((entry) => entry.pick.kind)).toEqual(["datacenter", "buildLot", "infrastructure", "infrastructure", "infrastructure"]);
+    expect(list.items.slice(2).map((entry) => entry.label).sort()).toEqual(["Network exchange", "Power station", "Substation"]);
     // The build item targets the lot game logic would pick, so activating it builds exactly there.
     const region = src.regions.find((r) => String(r.id) === regionId)!;
     const free = defaultLotForNewDatacenter({ map: { regions: src.regions }, datacenters: src.datacenters } as Parameters<typeof defaultLotForNewDatacenter>[0], region.id)!;

@@ -5,7 +5,7 @@ import { NO_SLOT_NOTICE, routePick, type PickActions } from "./routePick";
 
 function setup() {
   const store = createInteractionStore();
-  const actions: PickActions = { navigate: vi.fn(), requestBuild: vi.fn() };
+  const actions: PickActions = { navigate: vi.fn(), requestBuild: vi.fn(), openUtility: vi.fn() };
   const route = (pick: Parameters<typeof routePick>[0], scene: Parameters<typeof routePick>[1]) => routePick(pick, scene, store.get(), store, actions);
   return { store, actions, route };
 }
@@ -84,6 +84,17 @@ describe("routePick (#141): one place for click / tap routing", () => {
     expect(actions.requestBuild).not.toHaveBeenCalled();
     expect(actions.navigate).not.toHaveBeenCalled();
     expect(store.get().selection).toBeNull();
+  });
+
+  it("district: a power station, substation or network exchange opens its upgrades; a cooling plant does not", () => {
+    const { actions, route } = setup();
+    for (const [infrastructureKind, category] of [["power_station", "power"], ["substation", "power"], ["network_switch", "network"]] as const) {
+      route({ kind: "infrastructure", regionId: "r-1", lotId: "r-1:0:0", infrastructureKind }, "district");
+      expect(actions.openUtility).toHaveBeenLastCalledWith("r-1", category);
+    }
+    vi.mocked(actions.openUtility).mockClear();
+    route({ kind: "infrastructure", regionId: "r-1", lotId: "r-1:0:0", infrastructureKind: "cooling_plant" }, "district");
+    expect(actions.openUtility).not.toHaveBeenCalled();
   });
 
   it("district while moving a rack: only legal destinations can be chosen; others explain why not", () => {

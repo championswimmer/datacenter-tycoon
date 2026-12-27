@@ -22,6 +22,8 @@ interface StartScreenProps {
   isLoadingSaves?: boolean;
   hasSavedGame: boolean;
   latestSave: SaveInfo | null;
+  /** The latest save is from another version of the game: show why and disable loading it. */
+  latestSaveOutdated?: boolean;
   playerIdentity: StoredPlayerIdentity | null;
   usernameDraft: string;
   statusMessage: string | null;
@@ -63,6 +65,7 @@ export function StartScreen({
   isLoadingSaves = false,
   hasSavedGame,
   latestSave,
+  latestSaveOutdated = false,
   playerIdentity,
   usernameDraft,
   statusMessage,
@@ -222,8 +225,14 @@ export function StartScreen({
               </div>
             )}
 
+            {latestSaveOutdated && (
+              <div className={styles.errorMessage} role="status">
+                The game has a new version, and this save can no longer be loaded. Start a new game.
+              </div>
+            )}
+
             <div className={styles.actions}>
-              <button type="button" className={styles.primaryAction} onClick={onLoadGame}>
+              <button type="button" className={styles.primaryAction} onClick={onLoadGame} disabled={latestSaveOutdated}>
                 Load Game
               </button>
               <button

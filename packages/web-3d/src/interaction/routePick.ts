@@ -3,6 +3,7 @@
  * each scene module, so there is exactly one place that decides "click on a rack selects it, click on an empty slot places
  * the armed rack, click on a campus enters its hall".
  */
+import { regionUpgradeCategoryForLotKind, type RegionUpgradeCategory } from "@datacenter-tycoon/game-logic";
 import { FAILURE_MESSAGES } from "@datacenter-tycoon/web/ui/floor/placeRack";
 import type { ScenePick } from "../engine/scenePick";
 import type { SceneId, SceneRoute } from "../engine/types";
@@ -12,6 +13,8 @@ export interface PickActions {
   navigate(route: SceneRoute): void;
   /** Open the "build a datacenter here" dialog for a district, with the picked lot (`Region.grid` lot id) selected. */
   requestBuild(regionId: string, lotId?: string): void;
+  /** Open the region upgrades a district's power station, substation or network exchange sells. */
+  openUtility(regionId: string, category: RegionUpgradeCategory): void;
   /** World map: select (or clear, `null`) a region, which opens its `RegionPanel`. Without it a region pick enters the district. */
   selectRegion?(regionId: string | null): void;
 }
@@ -57,7 +60,11 @@ export function routePick(
     }
     if (pick.kind === "datacenter") return actions.navigate({ scene: "hall", datacenterId: pick.datacenterId });
     if (pick.kind === "buildLot") return actions.requestBuild(pick.regionId, pick.lotId);
-    // Infrastructure lots only show their label (hover, and on touch the tap keeps it up: see `InteractionController`).
+    // An infrastructure lot shows its label (see `InteractionController`) and, if it sells upgrades, opens them.
+    if (pick.kind === "infrastructure") {
+      const category = regionUpgradeCategoryForLotKind(pick.infrastructureKind);
+      if (category) actions.openUtility(pick.regionId, category);
+    }
     return;
   }
 

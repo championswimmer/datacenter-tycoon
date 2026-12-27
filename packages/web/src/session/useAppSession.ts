@@ -33,6 +33,7 @@ import {
   getLatestSaveInfo,
   initPersistence,
   isPersistenceReady,
+  isSaveOutdated,
   subscribeSaveIndex,
   type StoreSession,
   writeSaveData,
@@ -68,6 +69,8 @@ export interface AppSessionController {
   isLoadingSaves: boolean;
   hasSavedGame: boolean;
   latestSave: SaveInfo | null;
+  /** The latest save is from another version of the game: it cannot be loaded. */
+  latestSaveOutdated: boolean;
   playerIdentity: StoredPlayerIdentity | null;
   usernameDraft: string;
   statusMessage: string | null;
@@ -150,6 +153,19 @@ export function useAppSession(): AppSessionController {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const latestGameId = latestSave?.gameId;
+  const [outdatedGameId, setOutdatedGameId] = useState<string | null>(null);
+  useEffect(() => {
+    if (!latestGameId) return undefined;
+    let cancelled = false;
+    void isSaveOutdated(latestGameId).then((outdated) => {
+      if (!cancelled && outdated) setOutdatedGameId(latestGameId);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [latestGameId]);
+
   useEffect(() => {
     return () => {
       sessionRef.current?.stopAutosave();
@@ -177,6 +193,11 @@ export function useAppSession(): AppSessionController {
     const onlineEligible = Boolean(playerIdentity);
 
     try {
+      // Never fall through to a fresh game over a save that is merely too old: say so instead.
+      if (latestGameId && await isSaveOutdated(latestGameId)) {
+        setOutdatedGameId(latestGameId);
+        return;
+      }
       const loaded = await createLoadedSession(latestSave?.gameId ?? undefined, { onlineEligible });
       adoptSession(loaded ?? createFreshSession({
         difficulty: selectedDifficulty,
@@ -186,7 +207,7 @@ export function useAppSession(): AppSessionController {
     } finally {
       loadInFlightRef.current = false;
     }
-  }, [adoptSession, latestSave?.gameId, playerIdentity, selectedDifficulty, usernameDraft]);
+  }, [adoptSession, latestGameId, latestSave?.gameId, playerIdentity, selectedDifficulty, usernameDraft]);
 
   const startNewGame = useCallback(async () => {
     setStartError(null);
@@ -445,6 +466,7 @@ export function useAppSession(): AppSessionController {
     isLoadingSaves,
     hasSavedGame: latestSave !== null,
     latestSave,
+    latestSaveOutdated: latestGameId !== undefined && outdatedGameId === latestGameId,
     playerIdentity,
     usernameDraft,
     // A storage problem (can't save, quota, another tab) outranks the leaderboard notices: it is about losing progress.

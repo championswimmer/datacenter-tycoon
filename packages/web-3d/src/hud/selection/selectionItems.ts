@@ -3,10 +3,11 @@
  * Pure data (no React, no three.js). Each item carries the `ScenePick` the canvas would produce for a click on it, so
  * activating an item goes through `routePick` and behaves exactly like clicking — one code path for build, place, select.
  */
-import { RACK_CATALOG, defaultLotForNewDatacenter, type Datacenter, type Region, type RegionId } from "@datacenter-tycoon/game-logic";
+import { RACK_CATALOG, defaultLotForNewDatacenter, regionUpgradeCategoryForLotKind, type Datacenter, type Region, type RegionId } from "@datacenter-tycoon/game-logic";
 import type { ScenePick } from "../../engine/scenePick.js";
 import { scenePickKey } from "../../engine/scenePick.js";
 import type { SceneRoute } from "../../engine/types.js";
+import { INFRASTRUCTURE_LOT_LABELS } from "../../render/infrastructureLabels.js";
 
 export interface SelectionItem {
   /** `scenePickKey(pick)`: also the identity used to sync with hover / selection in the interaction store. */
@@ -53,7 +54,16 @@ export function buildSelectionList(route: SceneRoute, source: SelectionSource): 
     // Keyboard: build on the lot game logic would pick (the dialog lets the player change it). A full region has none.
     const lot = defaultLotForNewDatacenter({ map: { regions: source.regions }, datacenters: source.datacenters } as Parameters<typeof defaultLotForNewDatacenter>[0], route.regionId as RegionId);
     if (lot) items.push(item({ kind: "buildLot", regionId: route.regionId, lotId: lot.id }, "Build a datacenter here"));
-    return { heading: "Datacenters", items, columns: 1 };
+    // One entry per kind of utility building that sells region upgrades.
+    const listed = new Set<string>();
+    for (const site of source.regions.find((region) => region.id === route.regionId)?.grid.lots ?? []) {
+      if (site.kind === "buildable" || listed.has(site.kind)) continue;
+      const category = regionUpgradeCategoryForLotKind(site.kind);
+      if (!category) continue;
+      listed.add(site.kind);
+      items.push(item({ kind: "infrastructure", regionId: route.regionId, lotId: site.id, infrastructureKind: site.kind }, INFRASTRUCTURE_LOT_LABELS[site.kind], `${category} upgrades`));
+    }
+    return { heading: "Datacenters and utilities", items, columns: 1 };
   }
 
   const dc = source.datacenters.find((candidate) => String(candidate.id) === route.datacenterId);

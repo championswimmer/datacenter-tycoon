@@ -26,6 +26,7 @@ const persistMocks = vi.hoisted(() => ({
   writeSaveData: vi.fn(),
   isPersistenceReady: vi.fn<() => boolean>(),
   initPersistence: vi.fn<() => Promise<void>>(),
+  isSaveOutdated: vi.fn<() => Promise<boolean>>(),
 }));
 
 vi.mock("./store/persist.js", () => ({
@@ -35,6 +36,7 @@ vi.mock("./store/persist.js", () => ({
   writeSaveData: persistMocks.writeSaveData,
   isPersistenceReady: persistMocks.isPersistenceReady,
   initPersistence: persistMocks.initPersistence,
+  isSaveOutdated: persistMocks.isSaveOutdated,
   subscribeSaveIndex: () => () => undefined,
 }));
 
@@ -183,6 +185,7 @@ beforeEach(() => {
   persistMocks.initPersistence.mockReset().mockResolvedValue(undefined);
   persistMocks.createFreshSession.mockImplementation(() => makeSession("fresh"));
   persistMocks.createLoadedSession.mockImplementation(() => makeSession("loaded"));
+  persistMocks.isSaveOutdated.mockReset().mockResolvedValue(false);
 });
 
 afterEach(() => {
@@ -236,6 +239,18 @@ describe("App start flow", () => {
     });
     expect(persistMocks.getLatestSaveInfo.mock.calls.length).toBe(initialReadCount);
     expect(screen.getByTestId("shell").getAttribute("data-auto-open")).toBe("false");
+  });
+
+  it("says why a save from another version cannot be loaded, and only offers a new game", async () => {
+    persistMocks.latestSave = savedGameInfo;
+    persistMocks.isSaveOutdated.mockResolvedValue(true);
+
+    render(<App />);
+
+    expect(await screen.findByText(/can no longer be loaded/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Load Game" })).toHaveProperty("disabled", true);
+    expect(screen.getByRole("button", { name: "New Game" })).toHaveProperty("disabled", false);
+    expect(persistMocks.createLoadedSession).not.toHaveBeenCalled();
   });
 
   it("shows a loading state until the save store has opened, then the latest save (#50)", async () => {
