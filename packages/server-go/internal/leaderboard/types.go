@@ -1,4 +1,4 @@
-// Package leaderboard ports packages/server/src/leaderboard.
+// Package leaderboard validates, replays, stores and ranks verified runs.
 package leaderboard
 
 import (
@@ -93,7 +93,7 @@ type LeaderboardRunRecord struct {
 	UpdatedAt          time.Time          `json:"updatedAt"`
 }
 
-// CreateLeaderboardRunInput mirrors TS; zero SubmittedAt/UpdatedAt default as in TS.
+// CreateLeaderboardRunInput describes a run record; zero SubmittedAt/UpdatedAt get defaults.
 type CreateLeaderboardRunInput struct {
 	RunID              string
 	PlayerID           string
@@ -125,7 +125,7 @@ type VerifiedLeaderboardRunHeadRecord struct {
 	UpdatedAt          time.Time       `json:"updatedAt"`
 }
 
-// CommitVerifiedRunInput mirrors TS. Head.Revision/CreatedAt/UpdatedAt are ignored
+// CommitVerifiedRunInput is a run plus its new verified head. Head.Revision/CreatedAt/UpdatedAt are ignored
 // by repositories (set by them).
 type CommitVerifiedRunInput struct {
 	ExpectedParentHeadHash *string
@@ -140,7 +140,7 @@ type VerifiedRunCommitResult struct {
 	Head    VerifiedLeaderboardRunHeadRecord
 }
 
-// LeaderboardRepository mirrors the TS interface. FindRunHead returns (nil, nil)
+// LeaderboardRepository stores runs and verified heads. FindRunHead returns (nil, nil)
 // when absent. CommitVerifiedRun returns *StaleRunHeadError on parent mismatch.
 type LeaderboardRepository interface {
 	FindRunHead(ctx context.Context, playerID, clientRunID string) (*VerifiedLeaderboardRunHeadRecord, error)
@@ -148,7 +148,7 @@ type LeaderboardRepository interface {
 	ListRuns(ctx context.Context, query LeaderboardQuery) ([]LeaderboardRunRecord, error)
 }
 
-// Error codes (equal to the TS `code` values).
+// Error codes (the API `code` values).
 const (
 	CodeInvalidVerifiedRun      = "INVALID_VERIFIED_RUN"
 	CodePlayerNotFound          = "PLAYER_NOT_FOUND"
@@ -226,7 +226,7 @@ func GenerateLeaderboardRunID() string {
 	return "run_" + hex.EncodeToString(b[:])
 }
 
-// CreateLeaderboardRunRecord mirrors createLeaderboardRunRecord.
+// CreateLeaderboardRunRecord builds a run record from its input.
 func CreateLeaderboardRunRecord(in CreateLeaderboardRunInput) LeaderboardRunRecord {
 	submittedAt := in.SubmittedAt
 	if submittedAt.IsZero() {

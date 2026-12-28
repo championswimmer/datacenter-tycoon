@@ -1,5 +1,5 @@
-// Package migrations embeds the SQL migrations shared with packages/server
-// (kept byte-identical; see migrations_test.go) and the Drizzle journal.
+// Package migrations embeds the SQL migrations and the Drizzle journal. Applied
+// migrations are tracked by file name: never edit one, add a new NNN_*.sql.
 package migrations
 
 import "embed"

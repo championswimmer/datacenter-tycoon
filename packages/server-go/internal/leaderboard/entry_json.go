@@ -10,7 +10,7 @@ func FormatJSTime(t time.Time) string {
 	return t.UTC().Format("2006-01-02T15:04:05.000Z")
 }
 
-// MarshalJSON matches the TS serializeLeaderboardEntry key order and date format.
+// MarshalJSON fixes the API key order and date format of a leaderboard entry.
 func (e LeaderboardEntry) MarshalJSON() ([]byte, error) {
 	return json.Marshal(struct {
 		Rank        int                `json:"rank"`

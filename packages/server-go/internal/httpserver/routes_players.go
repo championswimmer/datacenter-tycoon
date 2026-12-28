@@ -54,7 +54,7 @@ func (a *app) registerPlayer(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return invalidJSON()
 	}
-	// Mirrors the TS checks: anything that is not an object with a string `username` is rejected
+	// Anything that is not an object with a string `username` is rejected
 	// with the same INVALID_USERNAME message (null, arrays, numbers, missing/non-string username).
 	object, _ := payload.(map[string]any)
 	username, ok := object["username"].(string)

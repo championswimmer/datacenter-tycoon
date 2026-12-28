@@ -6,7 +6,7 @@ export default defineRailway(() => {
   const Postgres = postgres("Postgres", { region: "us-west2" });
   Postgres.networking = { privateNetworkEndpoint: "postgres", tcpProxies: { "5432": {} } };
   const postgresVolume = volume("postgres-volume", { alerts: { usage: { "100": {}, "80": {}, "95": {} } }, allowOnlineResize: true, region: "us-west2", sizeMB: 5000 });
-  // Default API — Go server (packages/server-go). The legacy TS server (packages/server, former `dctycoon-api`) is no longer deployed.
+  // The API — Go server (packages/server-go).
   const dctycoonApiV2 = service("dctycoon-api-v2", {
     source: datacenterTycoon,
     build: {

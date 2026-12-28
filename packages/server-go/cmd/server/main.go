@@ -1,4 +1,4 @@
-// Command server runs the Datacenter Tycoon HTTP backend (Go port of packages/server).
+// Command server runs the Datacenter Tycoon HTTP backend.
 package main
 
 import (

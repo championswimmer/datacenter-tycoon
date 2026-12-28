@@ -18,8 +18,7 @@ datacenter-tycoon/
 │   ├── web-3d/       # Isometric 3D web client (three.js + React Three Fiber), deployed at `/3d/` on the same origin; render layer only, reuses web's store/dialogs
 │   ├── cli/          # Local daemon + one-shot commands + interactive terminal UI
 │   ├── desktop/      # Electron app (planned, not yet implemented)
-│   ├── server/       # DEPRECATED v1 API (TS, Bun + Elysia) — no longer deployed or used
-│   └── server-go/    # Default API (Go, net/http): scoring, leaderboard; runs game-logic via an embedded goja bundle
+│   └── server-go/    # API (Go, net/http): scoring, leaderboard; runs game-logic via an embedded goja bundle
 ├── .agents/
 │   ├── plans/        # Numbered implementation plans
 │   └── skills/       # Project-local agent skills (SKILL.md format)
@@ -54,15 +53,13 @@ npm run dev:cli            # run the CLI package in watch/dev mode
 
 ## Architectural Rules
 
-1. **`game-logic` is the source of truth** for all game rules, entities, simulation tick, economy, contracts, and scoring. Frontends (`web`, `desktop`) and `server` consume it; they never reimplement game rules.
+1. **`game-logic` is the source of truth** for all game rules, entities, simulation tick, economy, contracts, and scoring. Frontends (`web`, `desktop`) and `server-go` (through its bundle) consume it; they never reimplement game rules.
 2. **Deterministic simulation**: Game logic should be deterministic given a seed, to support replays, multiplayer, and testing.
 3. **Serializable state**: All game state must be JSON-serializable for save/load and network sync.
-4. **No circular deps** between packages. Dependency direction: `web`/`desktop`/`server` → `game-logic`; `web-3d` → `web` + `game-logic`.
+4. **No circular deps** between packages. Dependency direction: `web`/`desktop`/`server-go` → `game-logic`; `web-3d` → `web` + `game-logic`.
 5. **Shared gameplay queries stay in `game-logic`**. If multiple interfaces need the same derived domain answer — e.g. contract market/live/history buckets, contract-fit checks, datacenter available capacity, maintenance staffing affordances, legal rack-move targets, or effective datacenter upgrade/infrastructure views — add/export a read-only helper in `game-logic` and have consumers call it. Do not duplicate those reducers/filters in `web` or `cli`.
 
-**Default API:** `packages/server-go` is the default and only deployed backend. `packages/server` (TS v1) is deprecated; do not add features to it or deploy it.
-
-**Go server decision:** `packages/server-go` does not reimplement game rules. `game-logic` stays TypeScript and is bundled into `packages/server-go/jsbridge/bundle.js` (built by `scripts/build-bundle.sh`, committed, and checked for drift in CI), then executed in Go via goja. Rule 1 still applies to the Go port.
+**Go server decision:** `packages/server-go` is the only backend. It does not reimplement game rules. `game-logic` stays TypeScript and is bundled into `packages/server-go/jsbridge/bundle.js` (built by `scripts/build-bundle.sh`, committed, and checked for drift in CI), then executed in Go via goja. Rule 1 applies to it too.
 
 ## Domain Vocabulary
 

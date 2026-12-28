@@ -1,4 +1,4 @@
-// Package ratelimit ports packages/server/src/rate-limit/fixed-window.ts.
+// Package ratelimit is an in-memory fixed-window rate limiter.
 package ratelimit
 
 import (
@@ -51,7 +51,7 @@ func NewInMemoryFixedWindowWithClock(now func() time.Time) *InMemoryFixedWindow 
 
 const sweepThreshold = 10_000
 
-// Consume mirrors InMemoryFixedWindowRateLimiter.consume.
+// Consume counts a request against the rule's window.
 func (l *InMemoryFixedWindow) Consume(scope, key string, rule Rule) Decision {
 	l.mu.Lock()
 	defer l.mu.Unlock()
@@ -101,7 +101,7 @@ func (l *InMemoryFixedWindow) sweepLocked(nowMs, _ int64) {
 	}
 }
 
-// ClientKey mirrors getClientRateLimitKey: x-forwarded-for (first hop), cf-connecting-ip,
+// ClientKey identifies the client: x-forwarded-for (first hop), cf-connecting-ip,
 // x-real-ip, then the socket address, else "anonymous".
 func ClientKey(r *http.Request) string {
 	if forwardedFor := r.Header.Get("X-Forwarded-For"); forwardedFor != "" {

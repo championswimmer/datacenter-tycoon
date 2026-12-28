@@ -20,7 +20,7 @@ type QueryResult struct {
 	Entries []LeaderboardEntry
 }
 
-// QueryLeaderboardEntries mirrors queryLeaderboardEntries.
+// QueryLeaderboardEntries returns the ranked entries for a query.
 func QueryLeaderboardEntries(ctx context.Context, pr players.PlayersRepository, lr LeaderboardRepository, rulesetID string, params url.Values) (*QueryResult, error) {
 	_, parseSpan := telemetry.StartSpan(ctx, "leaderboard.query.parse")
 	query, err := ParseLeaderboardQuery(params)
@@ -45,7 +45,7 @@ func QueryLeaderboardEntries(ctx context.Context, pr players.PlayersRepository, 
 	return &QueryResult{Query: query, Entries: entries}, nil
 }
 
-// SubmitLeaderboardRun mirrors submitLeaderboardRun. payload is a DecodeJSON result.
+// SubmitLeaderboardRun validates, verifies and commits a checkpoint. payload is a DecodeJSON result.
 // Returned errors that are domain errors are *StatusError; anything else is an internal error (500).
 func SubmitLeaderboardRun(
 	ctx context.Context, engine Engine, pr players.PlayersRepository, lr LeaderboardRepository,

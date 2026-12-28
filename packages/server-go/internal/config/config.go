@@ -1,4 +1,4 @@
-// Package config ports packages/server/src/config.ts (environment parsing).
+// Package config parses the server environment.
 package config
 
 import (
@@ -19,8 +19,8 @@ const (
 	EnvProduction  Environment = "production"
 )
 
-// DatabaseMode / DatabaseProvider are the values reported by /healthz. The TS server reports
-// pglite variants for non-Postgres runs; Go has no PGlite so it reports in-memory storage.
+// DatabaseMode / DatabaseProvider are the values reported by /healthz: "memory" when
+// DATABASE_URL is unset, else Postgres through pgx.
 type DatabaseMode string
 type DatabaseProvider string
 
@@ -176,7 +176,7 @@ func Load(env map[string]string) (Config, error) {
 	return cfg, nil
 }
 
-// RuntimeInfo mirrors getServerDatabaseRuntimeInfo.
+// RuntimeInfo reports the database metadata shown by /healthz.
 func RuntimeInfo(c Config) DatabaseRuntimeInfo {
 	if c.Database.Mode == DatabaseModePostgres {
 		return DatabaseRuntimeInfo{Mode: DatabaseModePostgres, Provider: DatabaseProviderPgx, Configured: c.Database.ConnectionString != ""}
