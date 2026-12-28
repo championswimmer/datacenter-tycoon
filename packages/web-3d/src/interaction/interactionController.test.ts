@@ -20,7 +20,7 @@ function setup(options: { blocked?: boolean } = {}) {
   const engine = { select, cancel, controller: { get activeModule() { return module; }, get route() { return route; } }, rig: { camera } } as unknown as InteractionEngine;
   const dom = document.createElement("div");
   const store = createInteractionStore();
-  const actions = { navigate: vi.fn(), requestBuild: vi.fn() };
+  const actions = { navigate: vi.fn(), requestBuild: vi.fn(), openUtility: vi.fn() };
   const frames: (() => void)[] = [];
   const controller = new InteractionController({
     engine,
@@ -235,7 +235,7 @@ describe("InteractionController", () => {
         scene: new Scene(),
         store: createInteractionStore(),
         // The same wiring as `InteractionHost`: navigation is the real hash navigation the region panel uses.
-        actions: { navigate: (r) => navigateToScene(r), requestBuild: vi.fn(), selectRegion: (id) => selected.push(id) },
+        actions: { navigate: (r) => navigateToScene(r), requestBuild: vi.fn(), openUtility: vi.fn(), selectRegion: (id) => selected.push(id) },
         slotStatus: () => "ok",
         invalidate: vi.fn(),
         isInputBlocked: () => false,

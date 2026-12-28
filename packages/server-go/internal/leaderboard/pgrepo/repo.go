@@ -306,8 +306,13 @@ func (r *Repository) ListRuns(ctx context.Context, query leaderboard.Leaderboard
 		sql += ` INNER JOIN verified_leaderboard_run_heads h ON h.player_id = r.player_id AND h.client_run_id = r.client_run_id`
 	}
 	sql += ` WHERE r.cumulative_revenue > 0`
+	args := []any{query.Limit}
 	if query.Visibility != "all" {
 		sql += ` AND r.verification_status = 'verified'`
+		if query.RulesetID != "" {
+			sql += ` AND h.ruleset_id = $2`
+			args = append(args, query.RulesetID)
+		}
 	}
 	sql += ` ORDER BY ` + col + ` DESC, r.submitted_at ASC, r.client_run_id ASC, r.id ASC LIMIT $1`
 
@@ -324,7 +329,7 @@ func (r *Repository) ListRuns(ctx context.Context, query leaderboard.Leaderboard
 		attribute.Bool("dctycoon.leaderboard.join_heads", query.Visibility != "all"),
 		attribute.Int("dctycoon.leaderboard.limit", query.Limit))
 	out, err := func() ([]leaderboard.LeaderboardRunRecord, error) {
-		rows, err := conn.Query(ctx, sql, query.Limit)
+		rows, err := conn.Query(ctx, sql, args...)
 		if err != nil {
 			return nil, err
 		}

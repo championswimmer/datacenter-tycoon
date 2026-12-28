@@ -4,9 +4,9 @@ import type {
   GameState,
   LeaderboardVerificationAction,
 } from "@datacenter-tycoon/game-logic";
-import { LEADERBOARD_VERIFICATION_ACTION_TYPES } from "@datacenter-tycoon/game-logic";
+import { LEADERBOARD_RULESET_ID, LEADERBOARD_VERIFICATION_ACTION_TYPES } from "@datacenter-tycoon/game-logic";
 
-export const DEFAULT_VERIFIED_RUN_RULESET_ID = "leaderboard-ruleset-v1";
+export const DEFAULT_VERIFIED_RUN_RULESET_ID = LEADERBOARD_RULESET_ID;
 /**
  * How many completed game months a run may drift from its acknowledged
  * checkpoint before it stops being eligible for verified submission. Mirrors

@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 
-import { deserialize, newGame, serialize, type GameState } from "@datacenter-tycoon/game-logic";
+import { deserialize, newGame, serialize, type GameState, OutdatedSaveError } from "@datacenter-tycoon/game-logic";
 import {
   appendVerificationAction,
   createInitialVerifiedRunState,
@@ -108,6 +108,23 @@ export function loadGameSession(savePath: string, seed: number): PersistedGameSe
 		state: session.state,
 		verification: session.verification ?? createLegacyLocalOnlyVerifiedRunState(session.state),
 	};
+}
+
+/**
+ * Throws, with what to do about it, when the save is from another version of the game. The daemon would die on it at
+ * startup with nothing on screen, so this is checked before spawning one.
+ */
+export function assertSaveNotOutdated(savePath: string): void {
+	try {
+		if (fs.existsSync(savePath)) {
+			deserializeSession(fs.readFileSync(savePath, "utf8"));
+		}
+	} catch (error) {
+		// Anything else is left for the daemon to report, as before.
+		if (error instanceof OutdatedSaveError) {
+			throw new Error(`${error.message} Run 'dct new --yes' (this replaces ${savePath}).`);
+		}
+	}
 }
 
 export function loadOrInit(savePath: string, seed: number): GameState {

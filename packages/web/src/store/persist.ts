@@ -2,6 +2,7 @@ import {
   deserialize,
   newGame,
   reduce,
+  SAVE_VERSION,
   serialize,
 } from "@datacenter-tycoon/game-logic";
 import type { Difficulty, GameState } from "@datacenter-tycoon/game-logic";
@@ -515,6 +516,23 @@ export async function loadSaveData(keyOrGameId: string): Promise<SaveData | null
   } catch (err) {
     console.warn("[persist] Failed to load save — starting fresh:", err);
     return null;
+  }
+}
+
+/**
+ * Whether the stored save was written by another version of the game, which can no longer be loaded. Cheap: it reads the
+ * envelope's version without deserializing. A missing or unreadable save is not "outdated".
+ */
+export async function isSaveOutdated(gameId: string): Promise<boolean> {
+  try {
+    await initPersistence();
+    const raw = await backend!.get(getSaveKey(gameId));
+    if (!raw) return false;
+    const parsed = JSON.parse(raw) as { save?: { saveVersion?: unknown }; saveVersion?: unknown };
+    const saveVersion = (isAppSaveEnvelope(parsed) ? parsed.save as { saveVersion?: unknown } : parsed).saveVersion;
+    return typeof saveVersion === "number" && saveVersion !== SAVE_VERSION;
+  } catch {
+    return false;
   }
 }
 

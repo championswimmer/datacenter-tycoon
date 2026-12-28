@@ -3,6 +3,7 @@ import path from "node:path";
 import { spawn, type ChildProcess, type SpawnOptions } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
+import { assertSaveNotOutdated } from "../daemon/persist.js";
 import { resolvePaths } from "../paths.js";
 
 export interface AutoSpawnOptions {
@@ -81,6 +82,8 @@ export async function autoSpawnDaemon(options: AutoSpawnOptions): Promise<ChildP
 	if (options.noDaemon) {
 		throw new Error(`No daemon running at socket ${options.socketPath}`);
 	}
+
+	assertSaveNotOutdated(resolvePaths({ socketOverride: options.socketPath, saveOverride: options.savePath }).savePath);
 
 	process.stderr.write(
 		"⚡ Daemon not running — starting it now.\n" +

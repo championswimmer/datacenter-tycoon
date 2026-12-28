@@ -12,7 +12,7 @@ test("parseVerifiedRunCheckpointSubmission parses a valid genesis checkpoint", (
     genesis: {
       seed: 42,
       difficulty: "easy",
-      rulesetId: "leaderboard-ruleset-v1",
+      rulesetId: "leaderboard-ruleset-v2",
     },
     parentHeadHash: null,
     actions: [

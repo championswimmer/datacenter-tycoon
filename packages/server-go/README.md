@@ -94,7 +94,7 @@ Names and defaults match `packages/server/src/config.ts` and `packages/server/.e
 | `PLAYER_REGISTRATION_RATE_LIMIT_WINDOW_MS` / `_MAX_REQUESTS` | `60000` / `10` | `POST /players` |
 | `LEADERBOARD_SUBMISSION_RATE_LIMIT_WINDOW_MS` / `_MAX_REQUESTS` | `1000` / `1` | `POST /leaderboard/runs` |
 | `LEADERBOARD_VERIFICATION_PROTOCOL_VERSION` | `verified-run-v1` | |
-| `LEADERBOARD_VERIFICATION_RULESET_ID` | `leaderboard-ruleset-v1` | |
+| `LEADERBOARD_VERIFICATION_RULESET_ID` | `leaderboard-ruleset-v2` | Accepted ruleset; the `verified` board ranks only runs of it. |
 | `LEADERBOARD_VERIFICATION_MAX_TICK_DELTA` | `15` | |
 | `LEADERBOARD_VERIFICATION_MAX_ACTION_COUNT` | `1024` | |
 | `LEADERBOARD_VERIFICATION_MAX_REQUEST_BODY_BYTES` | `262144` | |

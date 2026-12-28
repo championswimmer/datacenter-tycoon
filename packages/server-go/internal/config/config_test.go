@@ -86,7 +86,7 @@ func TestDefaults(t *testing.T) {
 		c.RateLimits.LeaderboardSubmission != (ratelimit.Rule{WindowMs: 1000, MaxRequests: 1}) {
 		t.Fatalf("%+v", c.RateLimits)
 	}
-	want := LeaderboardVerification{"verified-run-v1", "leaderboard-ruleset-v1", 15, 1024, 262144}
+	want := LeaderboardVerification{"verified-run-v1", "leaderboard-ruleset-v2", 15, 1024, 262144}
 	if c.LeaderboardVerification != want {
 		t.Fatalf("%+v", c.LeaderboardVerification)
 	}

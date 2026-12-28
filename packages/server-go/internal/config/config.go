@@ -138,7 +138,7 @@ func Load(env map[string]string) (Config, error) {
 	if v.ProtocolVersion, err = parseRequiredConfigString(env["LEADERBOARD_VERIFICATION_PROTOCOL_VERSION"], "verified-run-v1", "LEADERBOARD_VERIFICATION_PROTOCOL_VERSION"); err != nil {
 		return Config{}, err
 	}
-	if v.RulesetID, err = parseRequiredConfigString(env["LEADERBOARD_VERIFICATION_RULESET_ID"], "leaderboard-ruleset-v1", "LEADERBOARD_VERIFICATION_RULESET_ID"); err != nil {
+	if v.RulesetID, err = parseRequiredConfigString(env["LEADERBOARD_VERIFICATION_RULESET_ID"], "leaderboard-ruleset-v2", "LEADERBOARD_VERIFICATION_RULESET_ID"); err != nil {
 		return Config{}, err
 	}
 	if v.MaxTickDelta, err = parsePositiveInteger(env["LEADERBOARD_VERIFICATION_MAX_TICK_DELTA"], 15, "LEADERBOARD_VERIFICATION_MAX_TICK_DELTA"); err != nil {

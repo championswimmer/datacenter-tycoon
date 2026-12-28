@@ -214,7 +214,7 @@ interface GameState {
 
 New games begin with a tick-0 baseline snapshot. Each month-end settlement appends one closing snapshot after ledger entries and cash are finalized. Consumers should prefer the exported finance query helpers over rebuilding cumulative revenue or monthly summaries from raw UI state.
 
-The current save policy is **destructive on incompatible format changes**. Version `14` is the current save format and includes persisted `financialHistory`, `subtick`, contract SLA defaults, and other modern compatibility fields. Version `13` saves migrate by backfilling finance history from the ledger, version `10` saves migrate by attaching default SLA fields, versions `9` and `8` migrate by attaching `subtick: 0` plus other modern defaults, and version `7` still migrates forward by attaching empty regional fabric state before the newer defaults are applied. Older save versions are intentionally rejected and should be recreated.
+Saves do not migrate across versions: the current format is `saveVersion: 16`, and `deserialize()` throws `OutdatedSaveError` for any other version so clients can tell the player to start a new game.
 
 ## Contract region affinity
 
@@ -336,6 +336,7 @@ export type Action =
   | { type: "RemoveRack"; dcId: DatacenterId; placementId: RackPlacementId }
   | { type: "SetMaintenanceStaff"; dcId: DatacenterId; maintenanceStaff: number }
   | { type: "UpgradeDatacenter"; dcId: DatacenterId; trackId: DatacenterUpgradeTrackId; targetNodeId: string }
+  | { type: "UpgradeRegion"; regionId: RegionId; trackId: RegionUpgradeTrackId; targetLevel: number }
   | { type: "AcceptContract"; contractId: ContractId; dcId: DatacenterId }
   | { type: "CancelContract"; contractId: ContractId }
   | { type: "Subtick" }
@@ -544,8 +545,8 @@ interface RegionGrid { cols: number; rows: number; lots: RegionLot[] /* row-majo
 - **Occupancy is derived** from `Datacenter.lotId`, never stored on the grid: use `regionLotViews` (lot + `occupantDatacenterId?` +
   `available`), `regionLotCounts` (`{ total, buildable, occupied, free }`) and `datacenterLot`.
 - **Tunables** (size bounds, infrastructure counts, spread jitter, minimum buildable lots) live in `src/balance/region-grid.ts`.
-- **Saves**: `SAVE_VERSION` 15. Older saves get grids from `state.seed` and lots assigned in `(builtAtTick, id)` order with the
-  same auto-pick rule; a region with more datacenters than lots gets extra rows of buildable lots.
+- **Upgrades**: the power station, substations and network exchange sell region-wide upgrades (`UpgradeRegion`, levels
+  bought one at a time). Render `regionUpgradeSummaries`; tunables live in `src/balance/region-upgrades.ts`.
 
 ## Determinism contract
 
@@ -561,7 +562,7 @@ interface RegionGrid { cols: number; rows: number; lots: RegionLot[] /* row-majo
 
 ```json
 {
-  "saveVersion": 7,
+  "saveVersion": 16,
   "state": {
     "tick": 0,
     "seed": 42,
@@ -587,4 +588,4 @@ interface RegionGrid { cols: number; rows: number; lots: RegionLot[] /* row-majo
 }
 ```
 
-Use `deserialize(json)` to restore a saved game (the current `saveVersion` is 15: region lot grids and `Datacenter.lotId`; saves from v7 onward are migrated). Saves from earlier versions are intentionally rejected and must be recreated after incompatible updates; the current incompatible boundary is `saveVersion: 7`, which introduced persisted datacenter upgrade progress.
+Use `deserialize(json)` to restore a saved game. Only the current `saveVersion` (16) loads; anything else throws `OutdatedSaveError`.

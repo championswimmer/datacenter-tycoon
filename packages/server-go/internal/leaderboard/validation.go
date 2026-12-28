@@ -19,7 +19,7 @@ var (
 // A test asserts it equals the bundled runtime's list.
 var VerificationActionTypes = []string{
 	"BuildDatacenter", "PlaceRack", "RemoveRack", "MoveRack", "AcceptContract",
-	"CancelContract", "FabricLink", "UpgradeDatacenter", "SetMaintenanceStaff", "Subtick", "Tick",
+	"CancelContract", "FabricLink", "UpgradeDatacenter", "UpgradeRegion", "SetMaintenanceStaff", "Subtick", "Tick",
 }
 
 type fieldKind int
@@ -52,6 +52,7 @@ var actionSchemas = map[string][]actionField{
 	"CancelContract":      {req("contractId", fString)},
 	"FabricLink":          {req("sourceDcId", fString), req("targetDcId", fString)},
 	"UpgradeDatacenter":   {req("dcId", fString), req("trackId", fString), req("targetNodeId", fString)},
+	"UpgradeRegion":       {req("regionId", fString), req("trackId", fString), req("targetLevel", fInt)},
 	"SetMaintenanceStaff": {req("dcId", fString), req("maintenanceStaff", fInt)},
 	"Subtick":             nil,
 	"Tick":                nil,

@@ -198,7 +198,8 @@ describe("selection list — district and world", () => {
     );
     await user.keyboard("l");
     const options = await screen.findAllByRole("option");
-    expect(options.map((option) => option.textContent)).toEqual([expect.stringContaining("0/8 slots used"), "Build a datacenter here"]);
+    expect(options.map((option) => option.textContent).slice(0, 2)).toEqual([expect.stringContaining("0/8 slots used"), "Build a datacenter here"]);
+    expect(options.slice(2).map((option) => option.textContent)).toEqual(expect.arrayContaining(["Network exchangenetwork upgrades", "Power stationpower upgrades"]));
     await vi.waitFor(() => expect(document.activeElement).toBe(screen.getByRole("listbox")));
     await user.keyboard("{Enter}");
     expect(window.location.hash).toBe("#/dc/dc-a");

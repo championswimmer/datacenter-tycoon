@@ -56,6 +56,9 @@ management dialogs from `@datacenter-tycoon/web` through that package's `exports
   which lot each datacenter occupies are game logic (`Region.grid`, `Datacenter.lotId`, `regionLotViews`, `regionGridRoads`,
   plan 057): render them, never regenerate them. Only **cosmetic dressing** (trees, parks, houses, water, traffic, steam)
   derives from `hash(seed, …)` in the client and never enters `GameState`.
+- The power station, substations and network exchange open the region's upgrades (plan 059): web's `RegionUtilityModal`,
+  requested over `scenes/district/districtEvents.ts`. HUD code in the entry chunk takes their names from
+  `render/infrastructureLabels.ts`, not from `infrastructureLots.ts` (which imports three).
 - **Thousands of racks must never become React nodes.** Scenes are imperative three.js in plain TypeScript
   (`SceneController` / `SceneSync`, `InstancedMesh`); React/R3F is a thin mount + HUD layer.
 - Render on demand (`<Canvas frameloop="demand">`); call `invalidate()` on state change, camera move or active animation.

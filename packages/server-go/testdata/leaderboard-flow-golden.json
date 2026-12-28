@@ -53,8 +53,8 @@
  ],
  "first": {
   "created": true,
-  "rootHash": "30c0ac904581ed44f1c7b5c6bf231f2d76c33835032df51460499657931be1d8",
-  "headHash": "ae3b475bd22340cf2d795f491b00373eba88cf2f48e1888ebba9a5a78fe8330e",
+  "rootHash": "aec8c15e23b52d8f880e2ac56f3d17e2067ffb3bb4af14d540eba0aa4cadd74b",
+  "headHash": "914a3f54ce6f5d1f6830b519a9788420bcb5b7e0dec14d5d4b7a323749281305",
   "gameMonth": 0,
   "metrics": {
    "money": 8000000,
@@ -68,8 +68,8 @@
  },
  "second": {
   "created": false,
-  "rootHash": "30c0ac904581ed44f1c7b5c6bf231f2d76c33835032df51460499657931be1d8",
-  "headHash": "b21ec9add39c6f863950789ec38f1d968724ba383f9d99da67b7a6936e18a093",
+  "rootHash": "aec8c15e23b52d8f880e2ac56f3d17e2067ffb3bb4af14d540eba0aa4cadd74b",
+  "headHash": "7c9d2aaa48584072cae4554dca2b971fd6cc562645c59d813a1be2ddba3d1ba1",
   "gameMonth": 2,
   "metrics": {
    "money": 6080358,

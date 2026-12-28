@@ -18,6 +18,8 @@ import { box, cylinder, cone, gableRoof, mergeParts, part } from "./geo";
 import type { SwatchName } from "./palette";
 import { hash01 } from "./random";
 
+export { INFRASTRUCTURE_LOT_LABELS } from "./infrastructureLabels";
+
 export interface InfrastructureLotOptions {
   /** Footprint in world metres the prop must fit inside, centred on the origin, ground at y = 0. */
   width: number;
@@ -47,13 +49,6 @@ export interface InfrastructureLotProp {
 }
 
 export const INFRASTRUCTURE_LOT_KINDS: readonly InfrastructureKind[] = ["power_station", "network_switch", "substation", "cooling_plant"];
-
-export const INFRASTRUCTURE_LOT_LABELS: Record<InfrastructureKind, string> = {
-  power_station: "Power station",
-  network_switch: "Network exchange",
-  substation: "Substation",
-  cooling_plant: "Cooling plant",
-};
 
 const REF = 24;
 const LED_SWATCHES: readonly SwatchName[] = ["ledCompute", "ledStorage", "ledMemory", "ledGpu", "ledStorage", "ledCompute"];

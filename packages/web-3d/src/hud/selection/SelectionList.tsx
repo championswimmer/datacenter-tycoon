@@ -8,7 +8,7 @@ import { sceneRouteKey, type SceneRoute } from "../../engine/types.js";
 import { interactionStore } from "../../interaction/interactionStore.js";
 import { routePick } from "../../interaction/routePick.js";
 import { useInteraction } from "../../interaction/useInteraction.js";
-import { requestBuildDatacenter } from "../../scenes/district/districtEvents.js";
+import { requestBuildDatacenter, requestRegionUtility } from "../../scenes/district/districtEvents.js";
 import { activeKeyFor, buildSelectionList, nextIndex, slotLabel, type SelectionItem } from "./selectionItems.js";
 import styles from "./SelectionList.module.css";
 
@@ -106,7 +106,7 @@ export function SelectionList({ route }: SelectionListProps) {
     (entry: SelectionItem) => {
       cursorIndex.current = Math.max(0, items.indexOf(entry));
       setActiveKey(entry.key);
-      routePick(entry.pick, route.scene, interactionStore.get(), interactionStore, { navigate: (next) => navigateToScene(next), requestBuild: requestBuildDatacenter });
+      routePick(entry.pick, route.scene, interactionStore.get(), interactionStore, { navigate: (next) => navigateToScene(next), requestBuild: requestBuildDatacenter, openUtility: requestRegionUtility });
     },
     [route.scene, items],
   );

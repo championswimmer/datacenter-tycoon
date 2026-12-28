@@ -10,3 +10,4 @@ export * from "./reliability.js";
 export * from "./scenario-validation.js";
 export * from "./unit-economics.js";
 export * from "./region-grid.js";
+export * from "./region-upgrades.js";

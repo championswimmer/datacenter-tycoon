@@ -41,6 +41,7 @@ test("leaderboard verification action types exclude presentation-only reducer ac
 		"CancelContract",
 		"FabricLink",
 		"UpgradeDatacenter",
+		"UpgradeRegion",
 		"SetMaintenanceStaff",
 		"Subtick",
 		"Tick",

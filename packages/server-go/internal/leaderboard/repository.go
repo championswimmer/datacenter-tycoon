@@ -90,7 +90,8 @@ func (r *InMemoryLeaderboardRepository) ListRuns(_ context.Context, query Leader
 			if run.VerificationStatus != VerificationVerified {
 				continue
 			}
-			if _, ok := r.heads[buildRunKey(run.PlayerID, run.ClientRunID)]; !ok {
+			head, ok := r.heads[buildRunKey(run.PlayerID, run.ClientRunID)]
+			if !ok || (query.RulesetID != "" && head.RulesetID != query.RulesetID) {
 				continue
 			}
 		}

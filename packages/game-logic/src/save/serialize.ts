@@ -1,11 +1,24 @@
 import { contractsFromState, stripDerivedContractViews, withDerivedContractViews } from "../contracts/lifecycle.js";
 import { withContractSlaDefaults } from "../contracts/sla.js";
-import { createEmptyRegionFabric } from "../entities/fabric.js";
 import { backfillFinancialHistoryFromLedger } from "../state/financial-history.js";
 import { attachRegionLots, type LegacyDatacenter, type LegacyRegion } from "../state/region-lots.js";
 import type { GameState, PersistedGameState, Subtick } from "../types.js";
 
-export const SAVE_VERSION = 15;
+export const SAVE_VERSION = 16;
+
+/** The save was written by another version of the game. There is no migration: the player starts a new game. */
+export class OutdatedSaveError extends Error {
+	readonly saveVersion: number;
+
+	constructor(saveVersion: number) {
+		super(
+			`This save was made with a different version of Datacenter Tycoon (save version ${saveVersion}, ` +
+				`this game reads ${SAVE_VERSION}) and can no longer be loaded. Start a new game.`,
+		);
+		this.name = "OutdatedSaveError";
+		this.saveVersion = saveVersion;
+	}
+}
 
 export interface SaveEnvelope<TState = PersistedGameState> {
 	saveVersion: number;
@@ -25,19 +38,6 @@ function isSaveEnvelope(value: unknown): value is SaveEnvelope<LegacyPersistedGa
 	}
 
 	return "saveVersion" in value && "state" in value;
-}
-
-function attachEmptyRegionalFabrics(state: LegacyPersistedGameState): LegacyPersistedGameState {
-	return {
-		...state,
-		map: {
-			...state.map,
-			regions: state.map.regions.map((region) => ({
-				...region,
-				fabric: region.fabric ?? createEmptyRegionFabric(),
-			})),
-		},
-	};
 }
 
 function attachInitialSubtick(state: LegacyPersistedGameState): LegacyPersistedGameState {
@@ -86,63 +86,14 @@ function attachModernDefaults(state: LegacyPersistedGameState): GameState {
 }
 
 export function migrate(envelope: SaveEnvelope<LegacyPersistedGameState>): SaveEnvelope<GameState> {
-	if (envelope.saveVersion === SAVE_VERSION) {
-		return {
-			...envelope,
-			state: attachModernDefaults(envelope.state),
-		};
+	if (envelope.saveVersion !== SAVE_VERSION) {
+		throw new OutdatedSaveError(envelope.saveVersion);
 	}
 
-	if (envelope.saveVersion === 14) {
-		return {
-			saveVersion: SAVE_VERSION,
-			state: attachModernDefaults(envelope.state),
-		};
-	}
-
-	if (envelope.saveVersion === 13) {
-		return {
-			saveVersion: SAVE_VERSION,
-			state: attachModernDefaults(envelope.state),
-		};
-	}
-
-	if (envelope.saveVersion === 11) {
-		return {
-			saveVersion: SAVE_VERSION,
-			state: attachModernDefaults(envelope.state),
-		};
-	}
-
-	if (envelope.saveVersion === 10) {
-		return {
-			saveVersion: SAVE_VERSION,
-			state: attachModernDefaults(envelope.state),
-		};
-	}
-
-	if (envelope.saveVersion === 9) {
-		return {
-			saveVersion: SAVE_VERSION,
-			state: attachModernDefaults(envelope.state),
-		};
-	}
-
-	if (envelope.saveVersion === 8) {
-		return {
-			saveVersion: SAVE_VERSION,
-			state: attachModernDefaults(envelope.state),
-		};
-	}
-
-	if (envelope.saveVersion === 7) {
-		return {
-			saveVersion: SAVE_VERSION,
-			state: attachModernDefaults(attachEmptyRegionalFabrics(envelope.state)),
-		};
-	}
-
-	throw new Error(`Outdated save version: ${envelope.saveVersion}. Start a new game with save version ${SAVE_VERSION}.`);
+	return {
+		...envelope,
+		state: attachModernDefaults(envelope.state),
+	};
 }
 
 export function serialize(state: GameState): string {

@@ -2614,6 +2614,88 @@
   var REGION_GRID_MIN_BUILDABLE_LOTS = 16;
   var REGION_GRID_INFRASTRUCTURE_SPREAD_JITTER = 1.5;
 
+  // packages/game-logic/src/balance/region-upgrades.ts
+  var REGION_UPGRADE_BALANCE = {
+    gridCapacity: {
+      category: "power",
+      label: "Grid expansion",
+      levels: [
+        { label: "Substation tie-in", capexCost: 6e5, value: 1e3 },
+        { label: "Second feeder", capexCost: 12e5, value: 2500 },
+        { label: "Transmission line", capexCost: 24e5, value: 5e3 }
+      ]
+    },
+    powerTariff: {
+      category: "power",
+      label: "Power tariff",
+      levels: [
+        { label: "Industrial tariff", capexCost: 3e5, value: 0.08 },
+        { label: "Power purchase agreement", capexCost: 7e5, value: 0.15 },
+        { label: "Direct grid contract", capexCost: 15e5, value: 0.2 }
+      ]
+    },
+    carrierPeering: {
+      category: "network",
+      label: "Carrier peering",
+      levels: [
+        { label: "Carrier hotel", capexCost: 4e5, value: 0.1 },
+        { label: "Internet exchange peering", capexCost: 9e5, value: 0.18 },
+        { label: "Private backbone", capexCost: 18e5, value: 0.25 }
+      ]
+    }
+  };
+
+  // packages/game-logic/src/entities/region-upgrades.ts
+  function regionUpgradeLevel(region, trackId) {
+    var _a, _b;
+    return (_b = (_a = region.upgrades) == null ? void 0 : _a[trackId]) != null ? _b : 0;
+  }
+  function regionUpgradeValue(trackId, level) {
+    var _a, _b;
+    return level > 0 ? (_b = (_a = REGION_UPGRADE_BALANCE[trackId].levels[level - 1]) == null ? void 0 : _a.value) != null ? _b : 0 : 0;
+  }
+  function regionBandwidthPriceMultiplier(region) {
+    return 1 - regionUpgradeValue("carrierPeering", regionUpgradeLevel(region, "carrierPeering"));
+  }
+  var RegionUpgradeError = class extends Error {
+    constructor(message, data) {
+      super(message);
+      __publicField(this, "data");
+      this.name = "RegionUpgradeError";
+      this.data = data;
+    }
+  };
+  function validateRegionUpgrade(region, trackId, targetLevel) {
+    const fail = (code, message) => {
+      throw new RegionUpgradeError(message, { code, regionId: region.id, trackId });
+    };
+    if (!Object.hasOwn(REGION_UPGRADE_BALANCE, trackId)) {
+      fail("unknown_track", `Unknown region upgrade: ${trackId}`);
+    }
+    const track = REGION_UPGRADE_BALANCE[trackId];
+    const level = regionUpgradeLevel(region, trackId);
+    if (level >= track.levels.length) {
+      fail("max_level", `${track.label} is already at its highest level in ${region.name}`);
+    }
+    if (targetLevel !== level + 1) {
+      fail("invalid_level", `${track.label} in ${region.name} is at level ${level}; level ${targetLevel} cannot be bought`);
+    }
+    return track.levels[level];
+  }
+  function applyRegionUpgrade(region, trackId, targetLevel) {
+    const previous = regionUpgradeValue(trackId, regionUpgradeLevel(region, trackId));
+    const next = regionUpgradeValue(trackId, targetLevel);
+    const upgraded = __spreadProps(__spreadValues({}, region), { upgrades: __spreadProps(__spreadValues({}, region.upgrades), { [trackId]: targetLevel }) });
+    if (trackId === "gridCapacity") {
+      upgraded.totalPowerAvailable = region.totalPowerAvailable + (next - previous);
+    }
+    if (trackId === "powerTariff") {
+      const listPrice = region.powerCostPerKwh / (1 - previous);
+      upgraded.powerCostPerKwh = Math.round(listPrice * (1 - next) * 1e6) / 1e6;
+    }
+    return upgraded;
+  }
+
   // packages/game-logic/src/economy/capex.ts
   var ledgerEntryId = (value) => value;
   function createLedgerEntry(state, amount, reason) {
@@ -2749,7 +2831,9 @@
     const rawPowerCost = inputs.billedPowerKw * HOURS_PER_MONTH * region.powerCostPerKwh;
     const power = roundMoney4(rawPowerCost);
     const cooling = roundMoney4(rawPowerCost * COOLING_OVERHEAD_RATIO);
-    const bandwidth = roundMoney4(inputs.infrastructure.bandwidthGbps * BANDWIDTH_USD_PER_GBPS_MONTH);
+    const bandwidth = roundMoney4(
+      inputs.infrastructure.bandwidthGbps * BANDWIDTH_USD_PER_GBPS_MONTH * regionBandwidthPriceMultiplier(region)
+    );
     const maintenanceStaffWage = maintenanceStaffWagePerHead(region.staffWage);
     const staff = roundMoney4(
       datacenter.spec.staffCount * region.staffWage + datacenter.maintenanceStaff * maintenanceStaffWage
@@ -3854,6 +3938,18 @@
       })
     });
   }
+  function upgradeRegion(state, regionId2, trackId, targetLevel) {
+    const region = getRegion(createEntityIndexView(state).regionById, regionId2);
+    const level = validateRegionUpgrade(region, trackId, targetLevel);
+    const debitedState = applyCapex(state, level.capexCost, `Upgrade region: ${region.name} \u2192 ${level.label}`);
+    return __spreadProps(__spreadValues({}, debitedState), {
+      map: __spreadProps(__spreadValues({}, debitedState.map), {
+        regions: debitedState.map.regions.map(
+          (candidate) => candidate.id === regionId2 ? applyRegionUpgrade(candidate, trackId, targetLevel) : candidate
+        )
+      })
+    });
+  }
   function clampMaintenanceStaff(maintenanceStaff) {
     return Math.max(0, Math.min(MAX_MAINTENANCE_STAFF, maintenanceStaff));
   }
@@ -3909,6 +4005,8 @@
         return linkRegionalFabric(state, action.sourceDcId, action.targetDcId);
       case "UpgradeDatacenter":
         return upgradeDatacenter(state, action.dcId, action.trackId, action.targetNodeId);
+      case "UpgradeRegion":
+        return upgradeRegion(state, action.regionId, action.trackId, action.targetLevel);
       case "SetMaintenanceStaff":
         return setMaintenanceStaff(state, action.dcId, action.maintenanceStaff);
       case "SetAudioEnabled":
@@ -3948,32 +4046,14 @@
     "CancelContract",
     "FabricLink",
     "UpgradeDatacenter",
+    "UpgradeRegion",
     "SetMaintenanceStaff",
     "Subtick",
     "Tick"
   ];
-  function withLotForLegacyAutoBuild(state, action) {
-    if (action.type !== "BuildDatacenter" || action.lotId !== void 0) {
-      return state;
-    }
-    const prepared = ensureRegionLots(state);
-    const region = prepared.map.regions.find((candidate) => candidate.id === action.regionId);
-    if (!region || regionDefaultLot(region, prepared.datacenters)) {
-      return state;
-    }
-    let grid = region.grid;
-    while (!regionDefaultLot(__spreadProps(__spreadValues({}, region), { grid }), prepared.datacenters)) {
-      grid = extendRegionGridWithBuildableRows(region.id, grid, 1);
-    }
-    return __spreadProps(__spreadValues({}, prepared), {
-      map: __spreadProps(__spreadValues({}, prepared.map), {
-        regions: prepared.map.regions.map((candidate) => candidate.id === region.id ? __spreadProps(__spreadValues({}, candidate), { grid }) : candidate)
-      })
-    });
-  }
   function replayLeaderboardVerificationActions(initialState, actions) {
     const state = actions.reduce(
-      (currentState, action) => reduce(withLotForLegacyAutoBuild(currentState, action), action),
+      (currentState, action) => reduce(currentState, action),
       initialState
     );
     return {

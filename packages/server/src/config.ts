@@ -112,7 +112,7 @@ export function loadServerConfig(
     ),
     rulesetId: parseRequiredConfigString(
       env.LEADERBOARD_VERIFICATION_RULESET_ID,
-      "leaderboard-ruleset-v1",
+      "leaderboard-ruleset-v2",
       "LEADERBOARD_VERIFICATION_RULESET_ID",
     ),
     maxTickDelta: parsePositiveInteger(

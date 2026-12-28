@@ -40,7 +40,7 @@ func validationMsg(t *testing.T, body string) string {
 
 func TestParseValidGenesis(t *testing.T) {
 	s, err := ParseVerifiedRunCheckpointSubmission(decode(t, `{"playerId":" player_123 ","clientRunId":"run-1",
-	"genesis":{"seed":42,"difficulty":"easy","rulesetId":"leaderboard-ruleset-v1"},"parentHeadHash":null,
+	"genesis":{"seed":42,"difficulty":"easy","rulesetId":"leaderboard-ruleset-v2"},"parentHeadHash":null,
 	"actions":[{"type":"BuildDatacenter","specId":"garage","dcId":"dc-1","regionId":"region-1"},{"type":"Tick"}]}`))
 	if err != nil {
 		t.Fatal(err)
@@ -145,7 +145,7 @@ func TestDecodeJSONErrors(t *testing.T) {
 
 func TestParseLeaderboardQuery(t *testing.T) {
 	q, err := ParseLeaderboardQuery(url.Values{})
-	if err != nil || q != (LeaderboardQuery{"money", "all-time", 10, "verified"}) {
+	if err != nil || q != (LeaderboardQuery{Metric: "money", Period: "all-time", Limit: 10, Visibility: "verified"}) {
 		t.Fatalf("%+v %v", q, err)
 	}
 	q, err = ParseLeaderboardQuery(url.Values{"metric": {"totalCapacity"}, "limit": {" 0x10 "}, "visibility": {"all"}})
@@ -192,7 +192,7 @@ type flowGolden struct {
 	Rejected string
 }
 
-var testCfg = VerificationConfig{ProtocolVersion: "verified-run-v1", RulesetID: "leaderboard-ruleset-v1", MaxActionCount: 2000, MaxTickDelta: 15}
+var testCfg = VerificationConfig{ProtocolVersion: "verified-run-v1", RulesetID: "leaderboard-ruleset-v2", MaxActionCount: 2000, MaxTickDelta: 15}
 
 func loadFlow(t *testing.T) flowGolden {
 	t.Helper()
@@ -232,7 +232,7 @@ func TestVerifiedFlowMatchesBunGolden(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	genesis := map[string]any{"seed": 42, "difficulty": "easy", "rulesetId": "leaderboard-ruleset-v1"}
+	genesis := map[string]any{"seed": 42, "difficulty": "easy", "rulesetId": "leaderboard-ruleset-v2"}
 
 	first, err := submit(t, rt, pr, lr, map[string]any{"playerId": reg.PlayerID, "clientRunId": "run-001", "genesis": genesis, "parentHeadHash": nil, "actions": []any{}})
 	if err != nil {
@@ -243,7 +243,7 @@ func TestVerifiedFlowMatchesBunGolden(t *testing.T) {
 	}
 
 	// genesis-only run earns nothing: excluded from the board
-	res, err := QueryLeaderboardEntries(ctx, pr, lr, url.Values{})
+	res, err := QueryLeaderboardEntries(ctx, pr, lr, testCfg.RulesetID, url.Values{})
 	if err != nil || len(res.Entries) != 0 {
 		t.Fatalf("%+v %v", res, err)
 	}
@@ -270,7 +270,7 @@ func TestVerifiedFlowMatchesBunGolden(t *testing.T) {
 		t.Fatalf("%+v %v", dup, err)
 	}
 
-	board, err := QueryLeaderboardEntries(ctx, pr, lr, url.Values{"metric": {"totalCapacity"}})
+	board, err := QueryLeaderboardEntries(ctx, pr, lr, testCfg.RulesetID, url.Values{"metric": {"totalCapacity"}})
 	if err != nil || len(board.Entries) != 1 || board.Entries[0].Value != g.BoardVal[0] || board.Entries[0].Username != g.Username || board.Entries[0].Rank != 1 {
 		t.Fatalf("%+v %v", board, err)
 	}
@@ -304,7 +304,7 @@ func TestSubmissionErrors(t *testing.T) {
 	pr := players.NewInMemoryPlayersRepository()
 	lr := NewInMemoryLeaderboardRepository(nil)
 	reg, _ := players.RegisterPlayerUsername(ctx, pr, "Tester")
-	genesis := map[string]any{"seed": 1, "difficulty": "easy", "rulesetId": "leaderboard-ruleset-v1"}
+	genesis := map[string]any{"seed": 1, "difficulty": "easy", "rulesetId": "leaderboard-ruleset-v2"}
 	hash := strings.Repeat("b", 64)
 
 	_, err := submit(t, rt, pr, lr, map[string]any{"playerId": "ghost", "clientRunId": "r", "parentHeadHash": nil, "actions": []any{}})
@@ -337,7 +337,7 @@ func TestSubmissionErrors(t *testing.T) {
 	// action cap
 	small := testCfg
 	small.MaxActionCount = 1
-	raw := decode(t, `{"playerId":"`+reg.PlayerID+`","clientRunId":"r","genesis":{"seed":1,"difficulty":"easy","rulesetId":"leaderboard-ruleset-v1"},"parentHeadHash":null,"actions":[{"type":"Tick"},{"type":"Tick"}]}`)
+	raw := decode(t, `{"playerId":"`+reg.PlayerID+`","clientRunId":"r","genesis":{"seed":1,"difficulty":"easy","rulesetId":"leaderboard-ruleset-v2"},"parentHeadHash":null,"actions":[{"type":"Tick"},{"type":"Tick"}]}`)
 	_, err = SubmitLeaderboardRun(ctx, rt, pr, lr, raw, small)
 	if se := status(t, err); se.Status != 400 || se.Message != "actions may contain at most 1 entries." {
 		t.Fatalf("%+v", se)
@@ -398,7 +398,7 @@ func TestConcurrentSubmissionsSameRun(t *testing.T) {
 	pr := players.NewInMemoryPlayersRepository()
 	lr := NewInMemoryLeaderboardRepository(nil)
 	reg, _ := players.RegisterPlayerUsername(ctx, pr, "Racer")
-	genesis := map[string]any{"seed": 7, "difficulty": "easy", "rulesetId": "leaderboard-ruleset-v1"}
+	genesis := map[string]any{"seed": 7, "difficulty": "easy", "rulesetId": "leaderboard-ruleset-v2"}
 	var wg sync.WaitGroup
 	results := make([]*VerifiedCheckpointResponse, 6)
 	errs := make([]error, 6)

@@ -5,13 +5,13 @@ import path from "node:path";
 import test from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
 
-import { DATACENTER_CATALOG, RACK_CATALOG, reduce, type DatacenterId, type RackPlacementId } from "@datacenter-tycoon/game-logic";
+import { DATACENTER_CATALOG, RACK_CATALOG, newGame, reduce, SAVE_VERSION, serialize, type DatacenterId, type RackPlacementId } from "@datacenter-tycoon/game-logic";
 
 import {
 	createInitialVerifiedRunState,
 	DEFAULT_VERIFIED_RUN_MAX_TICK_DELTA,
 } from "../online/verified-run.js";
-import { GamePersistence, loadGameSession, loadOrInit } from "./persist.js";
+import { assertSaveNotOutdated, GamePersistence, loadGameSession, loadOrInit } from "./persist.js";
 
 const datacenterId = (value: string): DatacenterId => value as DatacenterId;
 const rackPlacementId = (value: string): RackPlacementId => value as RackPlacementId;
@@ -106,4 +106,18 @@ test("loadGameSession lifts a save's stale tick allowance to the current limit",
 
 	const reloaded = loadGameSession(savePath, 999);
 	assert.equal(reloaded.verification?.maxTickDelta, DEFAULT_VERIFIED_RUN_MAX_TICK_DELTA);
+});
+
+test("assertSaveNotOutdated names the fix for a save from another version and passes a current or missing one", () => {
+	const directory = fs.mkdtempSync(path.join(os.tmpdir(), "dct-outdated-"));
+	const savePath = path.join(directory, "save.json");
+	try {
+		assert.doesNotThrow(() => assertSaveNotOutdated(savePath));
+		fs.writeFileSync(savePath, serialize(newGame(1)), "utf8");
+		assert.doesNotThrow(() => assertSaveNotOutdated(savePath));
+		fs.writeFileSync(savePath, JSON.stringify({ saveVersion: SAVE_VERSION - 1, state: {} }), "utf8");
+		assert.throws(() => assertSaveNotOutdated(savePath), /can no longer be loaded[^]*dct new --yes/);
+	} finally {
+		fs.rmSync(directory, { recursive: true, force: true });
+	}
 });

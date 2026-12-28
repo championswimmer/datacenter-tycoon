@@ -75,7 +75,7 @@ docs/
 - **Upgradeable datacenter resources have a blueprint-vs-effective split.** `DatacenterSpec` is the immutable build-time blueprint; live power/cooling/network/generator answers must flow through the infrastructure/upgrade resolvers and query views.
 - **Reducer remains the main gameplay entry point.** New gameplay interactions should usually become actions in `state/reduce.ts` and delegate to small domain helpers.
 - **Simulation lives in `sim/subtick.ts` and `sim/tick.ts`.** Daily operational progression belongs in `advanceSubtick()`; monthly settlement belongs in `settleMonthlyTick()`/`tick()`, not in UI/server code.
-- **Save/load format is versioned.** Preserve `SAVE_VERSION` semantics and route format changes through `migrate()`.
+- **Save/load format is versioned.** `migrate()` accepts only the current `SAVE_VERSION`; bump it when old saves must not load.
 
 ## Existing Gameplay Surface
 
@@ -91,7 +91,8 @@ These are already implemented and should usually be extended rather than replace
 - rack placement validation via datacenter constraints
 - rack move cost calculation and cross-datacenter relocation (`calculateMoveCost`, `canMoveRack`, `MoveRack` action)
 - region lot grid: deterministic lots/roads/infrastructure per region, `lotId` on datacenters, `BuildDatacenter` `lotId?` (plan 057; `sim/region-grid.ts`, `entities/region-grid.ts`, `query/region-lots.ts`, `state/region-lots.ts`, `balance/region-grid.ts`)
-- leaderboard replay compat: `replayLeaderboardVerificationActions` must keep replaying chains recorded under `leaderboard-ruleset-v1` (fixture `src/verification/fixtures/pre-190-chains.json`, recorded before the lot grid; mirrored in `packages/server-go/testdata/`). A rule change that rejects or re-scores them needs a replay shim or a new ruleset id.
+- region utility upgrades: `UpgradeRegion`, `balance/region-upgrades.ts`, `entities/region-upgrades.ts`, `query/region-upgrades.ts` (plan 059)
+- versioning: there are no save migrations across versions (`deserialize` throws `OutdatedSaveError`), and verified runs carry `LEADERBOARD_RULESET_ID`. A rule change that rejects or re-scores recorded action chains needs a new ruleset id, here and in `packages/server-go/internal/config`.
 
 ## Performance Guardrails
 
@@ -108,7 +109,7 @@ These are already implemented and should usually be extended rather than replace
   - `packages/game-logic/README.md`
 - When changing **save shape**, update:
   - `src/save/serialize.ts`
-  - migration behavior
+  - `SAVE_VERSION`, if old saves can no longer be read
   - round-trip tests
 - When changing **time progression behavior**, verify:
   - determinism still holds across both subticks and monthly ticks

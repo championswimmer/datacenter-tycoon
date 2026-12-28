@@ -30,7 +30,8 @@ func (a *app) leaderboardList(w http.ResponseWriter, r *http.Request) error {
 	err := telemetry.RecordOperation(r.Context(), "leaderboard.query", func(ctx context.Context) error {
 		var queryErr error
 		result, queryErr = leaderboard.QueryLeaderboardEntries(
-			ctx, a.deps.Players, a.deps.Leaderboard, parseSearchParams(r.URL.RawQuery))
+			ctx, a.deps.Players, a.deps.Leaderboard, a.cfg.LeaderboardVerification.RulesetID,
+			parseSearchParams(r.URL.RawQuery))
 		return queryErr
 	})
 	if err != nil {
