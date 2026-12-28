@@ -83,7 +83,7 @@ func TestConcurrentCreateYieldsSingleWinner(t *testing.T) {
 	}
 }
 
-// Port of pglite-persistence.test.ts: data survives closing and reopening the
+// Data survives closing and reopening the
 // database connection after a migrate run.
 func TestPlayerDataPersistsAcrossReopen(t *testing.T) {
 	ctx := context.Background()

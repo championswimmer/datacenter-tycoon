@@ -1,5 +1,5 @@
-// Package httpserver is the net/http transport for the Datacenter Tycoon server. It replicates the
-// observable behavior of the Elysia app in packages/server (error envelopes, CORS quirks, routing).
+// Package httpserver is the net/http transport for the Datacenter Tycoon server. Its observable
+// behavior (error envelopes, CORS headers, routing) is the public API contract clients rely on.
 package httpserver
 
 import (
@@ -9,7 +9,7 @@ import (
 	"github.com/championswimmer/datacenter-tycoon/server-go/internal/players"
 )
 
-// HTTPError mirrors the TS HttpError (status, code, message).
+// HTTPError is an error with a known response (status, code, message).
 type HTTPError struct {
 	Status  int
 	Code    string
@@ -37,7 +37,7 @@ type ErrorDetail struct {
 	Message string `json:"message"`
 }
 
-// CreateErrorBody mirrors createErrorBody.
+// CreateErrorBody builds the JSON error envelope.
 func CreateErrorBody(code, message string) ErrorBody {
 	return ErrorBody{Error: ErrorDetail{Code: code, Message: message}}
 }
@@ -48,8 +48,8 @@ type statusCoder interface {
 	ErrorCode() string
 }
 
-// resolveError maps any error to (status, code, message) like the Elysia onError hook:
-// HttpError-style errors keep their mapping, everything else becomes 500 INTERNAL_SERVER_ERROR
+// resolveError maps any error to (status, code, message):
+// HTTPError-style errors keep their mapping, everything else becomes 500 INTERNAL_SERVER_ERROR
 // carrying the error message.
 func resolveError(err error) (int, string, string) {
 	var httpErr *HTTPError

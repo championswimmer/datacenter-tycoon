@@ -20,6 +20,7 @@ See [`../skills/planning/SKILL.md`](../skills/planning/SKILL.md) for the full fo
 - [057 — Region Lot Grid](./057-region-lot-grid.md) — status: started
 - [058 — Rack Build Palette](./058-rack-build-palette.md) — status: completed
 - [060 — CLI Region Upgrades](./060-cli-region-upgrades.md) — status: completed
+- [061 — Remove the TypeScript Server](./061-remove-typescript-server.md) — status: completed
 
 ## Archive
 

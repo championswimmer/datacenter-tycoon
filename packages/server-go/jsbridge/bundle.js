@@ -4086,8 +4086,8 @@
     actionTypes: LEADERBOARD_VERIFICATION_ACTION_TYPES,
     canonicalJson: (json) => canonicalJson(JSON.parse(json)),
     genesis: (descJson) => JSON.stringify(createVerifiedGenesisState(JSON.parse(descJson))),
-    // Returns {ok:true,state,summary} or {ok:false,message}; message mirrors the TS server's
-    // `error instanceof Error ? error.message : "Verified run replay failed."`.
+    // Returns {ok:true,state,summary} or {ok:false,message}; message is the thrown Error's message,
+    // else "Verified run replay failed.".
     replay: (stateJson, actionsJson) => {
       try {
         const r = replayLeaderboardVerificationActions(JSON.parse(stateJson), JSON.parse(actionsJson));

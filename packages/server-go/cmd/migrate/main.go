@@ -1,5 +1,5 @@
 // Command migrate applies baseline SQL migrations to DATABASE_URL (Railway
-// pre-deploy step). Mirrors packages/server/src/db/migrate.ts.
+// pre-deploy step).
 package main
 
 import (
@@ -21,7 +21,7 @@ func main() {
 func run() error {
 	url, ok := db.DatabaseURL(os.Getenv)
 	if !ok {
-		return fmt.Errorf("DATABASE_URL is required: the Go server has no PGlite fallback, so there is nothing to migrate without it")
+		return fmt.Errorf("DATABASE_URL is required: there is nothing to migrate without it")
 	}
 	res, err := db.MigrateDatabase(context.Background(), url)
 	if err != nil {

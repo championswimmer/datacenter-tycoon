@@ -11,9 +11,8 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-// MigrationsTable is the baseline tracking table shared with the TS server
-// (columns: name TEXT PRIMARY KEY, applied_at TIMESTAMPTZ). The TS migrator
-// stores no checksum; neither does this one.
+// MigrationsTable is the baseline tracking table (columns: name TEXT PRIMARY
+// KEY, applied_at TIMESTAMPTZ). No checksum is stored.
 const MigrationsTable = "schema_migrations"
 
 // Migration is a loaded SQL migration file.
@@ -22,7 +21,7 @@ type Migration struct {
 	SQL  string
 }
 
-// MigrationRunResult mirrors the TS MigrationRunResult.
+// MigrationRunResult lists what a migration run applied and left pending.
 type MigrationRunResult struct {
 	AppliedMigrations []string
 	PendingMigrations []string
@@ -53,8 +52,7 @@ func LoadMigrations(fsys fs.FS) ([]Migration, error) {
 }
 
 // RunMigrations applies pending baseline migrations: each file runs together
-// with its tracking-row insert in one transaction, exactly like
-// runDatabaseMigrations in migrator.ts.
+// with its tracking-row insert in one transaction.
 func RunMigrations(ctx context.Context, pool *pgxpool.Pool, fsys fs.FS) (MigrationRunResult, error) {
 	result := MigrationRunResult{AppliedMigrations: []string{}, PendingMigrations: []string{}}
 	migrations, err := LoadMigrations(fsys)

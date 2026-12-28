@@ -21,7 +21,7 @@ import (
 )
 
 // Dependencies are the already-resolved services the transport needs. Nil repositories make the
-// related routes answer 503; a nil RateLimiter disables all throttling (as in the TS server).
+// related routes answer 503; a nil RateLimiter disables all throttling.
 type Dependencies struct {
 	Players     players.PlayersRepository
 	Leaderboard leaderboard.LeaderboardRepository

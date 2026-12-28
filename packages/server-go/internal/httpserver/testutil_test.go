@@ -34,7 +34,7 @@ func testConfig(t testing.TB, mutate ...func(*config.Config)) config.Config {
 	return cfg
 }
 
-// generousLimits mirrors the createContractTestApp rate limits used by the TS tests.
+// generousLimits raises the rate limits so tests are not throttled.
 func generousLimits(c *config.Config) {
 	c.RateLimits = config.RateLimits{
 		BackendGlobal:         ratelimit.Rule{WindowMs: 1_000, MaxRequests: 100},
@@ -100,7 +100,7 @@ func (r apiResult) assertJSONContentType(t testing.TB) {
 	}
 }
 
-// assertCurrentCORS mirrors assertCurrentCorsBehavior from the TS contract tests.
+// assertCurrentCORS checks the CORS headers of a request without an Origin header.
 func (r apiResult) assertCurrentCORS(t testing.TB) {
 	t.Helper()
 	if v := r.Resp.Header.Get("Access-Control-Allow-Origin"); v != "" {

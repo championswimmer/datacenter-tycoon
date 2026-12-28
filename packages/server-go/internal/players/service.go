@@ -8,7 +8,7 @@ import (
 	"go.opentelemetry.io/otel/attribute"
 )
 
-// StatusError mirrors the TS HttpError (status, code, message) produced by the
+// StatusError is an error with a known response (status, code, message) produced by the
 // service layers. The HTTP layer should map it to {error:{code,message}} responses.
 type StatusError struct {
 	Status  int
@@ -47,7 +47,7 @@ func parseUsernameTraced(ctx context.Context, raw string) (UsernameRegistration,
 	return parsed, err
 }
 
-// CheckUsernameAvailability mirrors checkUsernameAvailability.
+// CheckUsernameAvailability reports whether a normalized username is free.
 func CheckUsernameAvailability(ctx context.Context, repo PlayersRepository, rawUsername string) (*AvailabilityResult, error) {
 	parsed, err := parseUsernameTraced(ctx, rawUsername)
 	if err != nil {
@@ -61,7 +61,7 @@ func CheckUsernameAvailability(ctx context.Context, repo PlayersRepository, rawU
 	return &AvailabilityResult{Username: parsed.Username, Available: existing == nil}, nil
 }
 
-// RegisterPlayerUsername mirrors registerPlayerUsername.
+// RegisterPlayerUsername claims a username and returns the new player.
 func RegisterPlayerUsername(ctx context.Context, repo PlayersRepository, rawUsername string) (*RegisteredResult, error) {
 	parsed, err := parseUsernameTraced(ctx, rawUsername)
 	if err != nil {

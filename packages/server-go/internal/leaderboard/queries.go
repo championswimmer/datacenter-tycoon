@@ -12,10 +12,10 @@ import (
 	"go.opentelemetry.io/otel/attribute"
 )
 
-// LeaderboardQueryMetrics mirrors LEADERBOARD_QUERY_METRICS.
+// LeaderboardQueryMetrics lists the metrics GET /leaderboard can rank by.
 var LeaderboardQueryMetrics = append(append([]string{}, LeaderboardMetricKeys...), "totalCapacity")
 
-// LeaderboardQuery mirrors the TS interface. Visibility is "verified" or "all"; Period is "all-time".
+// LeaderboardQuery is a parsed GET /leaderboard query. Visibility is "verified" or "all"; Period is "all-time".
 type LeaderboardQuery struct {
 	Metric     string
 	Period     string
@@ -46,7 +46,7 @@ func isQueryMetric(m string) bool {
 	return false
 }
 
-// ParseLeaderboardQuery mirrors parseLeaderboardQuery. searchParams.get returns
+// ParseLeaderboardQuery validates the query string. searchParams.get returns
 // the first value; absent -> default (an empty value present stays empty).
 func ParseLeaderboardQuery(q url.Values) (LeaderboardQuery, error) {
 	get := func(name, def string) string {
@@ -124,7 +124,7 @@ func jsNumberInteger(s string) (int64, bool) {
 	return int64(f), true
 }
 
-// GetMetricValue mirrors getMetricValue.
+// GetMetricValue returns the value of the metric a run is ranked by.
 func GetMetricValue(m LeaderboardMetrics, metric string) int64 {
 	if metric == "totalCapacity" {
 		return m.TotalCapacity()
@@ -133,7 +133,7 @@ func GetMetricValue(m LeaderboardMetrics, metric string) int64 {
 	return v
 }
 
-// QueryLeaderboard mirrors queryLeaderboard.
+// QueryLeaderboard ranks runs for a query.
 func QueryLeaderboard(ctx context.Context, pr players.PlayersRepository, lr LeaderboardRepository, query LeaderboardQuery) ([]LeaderboardEntry, error) {
 	listCtx, listSpan := telemetry.StartSpan(ctx, "leaderboard.list_runs",
 		attribute.String("dctycoon.leaderboard.metric", query.Metric),

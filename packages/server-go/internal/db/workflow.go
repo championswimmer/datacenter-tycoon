@@ -12,7 +12,7 @@ import (
 	"github.com/championswimmer/datacenter-tycoon/server-go/migrations"
 )
 
-// WorkflowResult mirrors MigrationWorkflowResult (Postgres only).
+// WorkflowResult describes a MigrateDatabase run (Postgres only).
 type WorkflowResult struct {
 	Mode                      string // always "postgres"
 	Provider                  string // always "pgx"
@@ -21,11 +21,11 @@ type WorkflowResult struct {
 }
 
 // MigrateDatabase runs the baseline SQL migrations and then initialises the
-// Drizzle ledger (schema "drizzle", table "__drizzle_migrations") exactly as
-// drizzle-orm's migrator does, so a database migrated by Go is
-// indistinguishable from one migrated by the TS server. The Drizzle journal is
-// currently empty; a non-empty journal is rejected because Go cannot apply
-// Drizzle-generated migrations.
+// Drizzle ledger (schema "drizzle", table "__drizzle_migrations"), which
+// existing databases already carry from the original Drizzle-based schema. The
+// Drizzle journal is empty; a non-empty journal is rejected because this
+// migrator cannot apply Drizzle-generated migrations. New migrations are plain
+// NNN_description.sql files.
 func MigrateDatabase(ctx context.Context, connectionString string) (WorkflowResult, error) {
 	res := WorkflowResult{Mode: "postgres", Provider: "pgx"}
 	pool, err := Connect(ctx, connectionString)
@@ -93,7 +93,7 @@ func readJournal(fsys fs.FS) (*drizzleJournal, error) {
 
 var migrationNamePattern = regexp.MustCompile(`^\d{3}_.+\.sql$`)
 
-// ValidateMigrations mirrors check-migrations.ts. It returns the number of
+// ValidateMigrations checks migration names, contents and the journal. It returns the number of
 // validated baseline migrations.
 func ValidateMigrations(fsys fs.FS) (int, error) {
 	ms, err := LoadMigrations(fsys)
@@ -101,7 +101,7 @@ func ValidateMigrations(fsys fs.FS) (int, error) {
 		return 0, err
 	}
 	if len(ms) == 0 {
-		return 0, errors.New("No SQL migrations were found under packages/server/migrations.")
+		return 0, errors.New("No SQL migrations were found under packages/server-go/migrations.")
 	}
 	for _, m := range ms {
 		if !migrationNamePattern.MatchString(m.Name) {

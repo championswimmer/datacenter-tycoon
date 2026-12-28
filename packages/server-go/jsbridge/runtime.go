@@ -34,7 +34,7 @@ func compiled() (*goja.Program, error) {
 }
 
 // ReplayRejectedError carries the JS exception message thrown during replay,
-// exactly as `error.message` would be seen by the TS server.
+// exactly as its `error.message`.
 type ReplayRejectedError struct{ Message string }
 
 func (e *ReplayRejectedError) Error() string { return e.Message }

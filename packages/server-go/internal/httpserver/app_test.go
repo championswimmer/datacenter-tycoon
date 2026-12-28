@@ -33,7 +33,7 @@ func TestCORSEchoesConfiguredOrigin(t *testing.T) {
 
 func TestCORSIncludesFirstPartyProductionOrigin(t *testing.T) {
 	cfg, err := config.Load(map[string]string{
-		"NODE_ENV": "production", "CORS_ALLOWED_ORIGINS": "https://dctycoon-api-production.up.railway.app",
+		"NODE_ENV": "production", "CORS_ALLOWED_ORIGINS": "https://dctycoon-api-v2-production.up.railway.app",
 		"DATABASE_URL": "postgres://127.0.0.1:5432/dt",
 	})
 	if err != nil {
@@ -93,7 +93,7 @@ func TestNotFoundEnvelope(t *testing.T) {
 	}
 	res.assertCurrentCORS(t)
 
-	// Elysia answers unknown methods on known paths with the same NOT_FOUND envelope (no 405).
+	// Unknown methods on known paths get the same NOT_FOUND envelope (no 405).
 	res = do(t, h, http.MethodPost, "/healthz", "")
 	if e := res.assertError(t, 404, "NOT_FOUND"); e["message"] != "No route matches POST /healthz" {
 		t.Fatalf("%v", e)
@@ -270,7 +270,7 @@ func TestRegisterPlayerBodyErrors(t *testing.T) {
 			t.Fatalf("%s: %v", body, e)
 		}
 	}
-	// Content-Type is not consulted (Elysia route has no body schema).
+	// Content-Type is not consulted (there is no body schema).
 	do(t, h, http.MethodPost, "/players", `{"username":"abcd"}`).assertStatus(t, 201)
 	do(t, h, http.MethodPost, "/players", "\xEF\xBB\xBF"+`{"username":"abcde"}`, withHeader("Content-Type", "text/plain")).assertStatus(t, 201)
 }

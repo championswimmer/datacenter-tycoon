@@ -1,6 +1,5 @@
 // Package pgrepo is the Postgres (pgx) implementation of
-// leaderboard.LeaderboardRepository. It mirrors DrizzleLeaderboardRepository in
-// packages/server/src/leaderboard/repository.ts.
+// leaderboard.LeaderboardRepository.
 package pgrepo
 
 import (
@@ -81,7 +80,7 @@ func scanRun(row pgx.Row) (*leaderboard.LeaderboardRunRecord, error) {
 	return &r, nil
 }
 
-// genesisDescriptor is serialised in the same key order as the TS mapper.
+// genesisDescriptor fixes the key order used when serialising the descriptor.
 type genesisDescriptor struct {
 	Seed       json.Number `json:"seed"`
 	Difficulty string      `json:"difficulty"`

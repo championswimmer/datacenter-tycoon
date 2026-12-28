@@ -181,7 +181,7 @@ func TestParseLeaderboardQuery(t *testing.T) {
 	}
 }
 
-// ---- end-to-end against Bun-generated golden ----
+// ---- end-to-end against the committed golden ----
 
 type flowGolden struct {
 	Username string
@@ -290,7 +290,7 @@ func TestVerifiedFlowMatchesBunGolden(t *testing.T) {
 	if se := status(t, err); se.Status != 400 || se.Message != "genesis must be omitted after the server has accepted a verified run head." {
 		t.Fatalf("%+v", se)
 	}
-	// replay rejection message equals JS error message (as Bun)
+	// replay rejection message equals JS error message
 	_, err = submit(t, rt, pr, lr, map[string]any{"playerId": reg.PlayerID, "clientRunId": "run-001", "parentHeadHash": second.HeadHash,
 		"actions": []any{map[string]any{"type": "PlaceRack", "dcId": "nope", "specId": "x", "row": 0, "position": 0, "placementId": "p"}}})
 	if se := status(t, err); se.Status != 409 || se.Code+"|"+se.Message == "" || se.Code+": "+se.Message != "RUN_REPLAY_REJECTED: Unknown datacenter: nope" {

@@ -156,10 +156,10 @@ The server stores enough digest information to recognize an exact retry of the l
 3. The second request still names `parentHeadHash: "H1"`.
 4. Server rejects it with `STALE_RUN_HEAD`.
 
-### Example 4 — six-tick gap rejection
+### Example 4 — tick gap rejection
 
-1. A client stays offline too long and accumulates six completed monthly ticks beyond the acknowledged checkpoint.
-2. Replay succeeds mechanically, but `resultTick - previousTick > 5`.
+1. A client stays offline too long and accumulates 16 completed monthly ticks beyond the acknowledged checkpoint.
+2. Replay succeeds mechanically, but `resultTick - previousTick > 15`.
 3. Server rejects the request with `RUN_TICK_GAP_EXCEEDED`.
 4. The client must keep the run local-only/unverified from that point onward.
 

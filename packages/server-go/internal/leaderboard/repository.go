@@ -12,7 +12,7 @@ import (
 func buildRunKey(playerID, clientRunID string) string { return playerID + ":" + clientRunID }
 
 // InMemoryLeaderboardRepository is a goroutine-safe in-memory LeaderboardRepository.
-// Tie-breaking on clientRunId/runId uses byte order (TS uses localeCompare); this only
+// Tie-breaking on clientRunId/runId uses byte order, not locale collation; this only
 // matters for runs with identical metric and submittedAt millisecond.
 type InMemoryLeaderboardRepository struct {
 	mu    sync.Mutex

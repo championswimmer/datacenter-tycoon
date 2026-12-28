@@ -1,5 +1,4 @@
 // Package pgrepo is the Postgres (pgx) implementation of players.PlayersRepository.
-// Mirrors packages/server/src/players/drizzle-repository.ts.
 package pgrepo
 
 import (
@@ -92,5 +91,5 @@ func (r *Repository) TouchPlayer(ctx context.Context, playerID string, seenAt ti
 	return err
 }
 
-// msTime truncates to millisecond precision (JS Date resolution used by the TS server).
+// msTime truncates to millisecond precision (the API's JS Date resolution).
 func msTime(t time.Time) time.Time { return t.Truncate(time.Millisecond) }

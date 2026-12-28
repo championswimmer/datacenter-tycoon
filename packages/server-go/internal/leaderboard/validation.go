@@ -33,7 +33,7 @@ type actionField struct {
 	name string
 	kind fieldKind
 	// optional fields may be omitted; when the key is present it is validated like a required one
-	// (so an explicit null is still rejected, matching the TS validator).
+	// (so an explicit null is still rejected, not treated as omitted).
 	optional bool
 }
 
@@ -58,7 +58,7 @@ var actionSchemas = map[string][]actionField{
 	"Tick":                nil,
 }
 
-// ParseVerifiedRunCheckpointSubmission mirrors validation.ts. payload is the
+// ParseVerifiedRunCheckpointSubmission validates a checkpoint request. payload is the
 // result of DecodeJSON (or equivalent generic Go JSON values). Errors are *ValidationError.
 func ParseVerifiedRunCheckpointSubmission(payload any) (*VerifiedRunCheckpointSubmission, error) {
 	record, ok := asObject(payload)

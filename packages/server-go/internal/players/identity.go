@@ -1,4 +1,4 @@
-// Package players ports packages/server/src/players: username rules, identity
+// Package players holds username rules, identity
 // helpers, repository interface, in-memory repository, and service functions.
 package players
 
@@ -25,10 +25,10 @@ const CodeInvalidUsername = "INVALID_USERNAME"
 // CodeUsernameUnavailable is the error code of UsernameUnavailableError.
 const CodeUsernameUnavailable = "USERNAME_UNAVAILABLE"
 
-// DefaultUsernameUnavailableMessage matches the TS default message.
+// DefaultUsernameUnavailableMessage is the default "username taken" message.
 const DefaultUsernameUnavailableMessage = "That username is already taken. Choose another one."
 
-// UsernameValidationError mirrors the TS class of the same name.
+// UsernameValidationError reports a username that breaks the rules.
 type UsernameValidationError struct {
 	Code    string
 	Message string
@@ -41,7 +41,7 @@ func newUsernameValidationError(msg string) *UsernameValidationError {
 	return &UsernameValidationError{Code: CodeInvalidUsername, Message: msg}
 }
 
-// UsernameUnavailableError mirrors the TS class of the same name.
+// UsernameUnavailableError reports a username that is already taken.
 type UsernameUnavailableError struct {
 	Code    string
 	Message string
@@ -61,7 +61,7 @@ type UsernameRegistration struct {
 	NormalizedUsername string
 }
 
-// RegisteredPlayer is a persisted player. JSON names match the TS shape.
+// RegisteredPlayer is a persisted player. JSON names are part of the API.
 type RegisteredPlayer struct {
 	PlayerID           string    `json:"playerId"`
 	Username           string    `json:"username"`
@@ -70,7 +70,7 @@ type RegisteredPlayer struct {
 	LastSeenAt         time.Time `json:"lastSeenAt"`
 }
 
-// CreatePlayerInput mirrors TS CreatePlayerInput. Zero Now means time.Now().
+// CreatePlayerInput is the data needed to persist a player. Zero Now means time.Now().
 type CreatePlayerInput struct {
 	PlayerID           string
 	Username           string
@@ -109,7 +109,7 @@ func UTF16Len(s string) int {
 	return n
 }
 
-// NormalizeUsername mirrors normalizeUsername: NFKC, trim, collapse whitespace runs.
+// NormalizeUsername applies NFKC, trims and collapses whitespace runs.
 func NormalizeUsername(raw string) string {
 	s := JSTrim(norm.NFKC.String(raw))
 	var b strings.Builder
@@ -128,7 +128,7 @@ func NormalizeUsername(raw string) string {
 	return b.String()
 }
 
-// ParseUsernameRegistration mirrors parseUsernameRegistration. Errors are *UsernameValidationError.
+// ParseUsernameRegistration validates and normalizes a username. Errors are *UsernameValidationError.
 func ParseUsernameRegistration(raw string) (UsernameRegistration, error) {
 	username := NormalizeUsername(raw)
 	n := UTF16Len(username)
@@ -159,7 +159,7 @@ func GeneratePlayerID() string {
 	return fmt.Sprintf("%x-%x-%x-%x-%x", b[0:4], b[4:6], b[6:8], b[8:10], b[10:16])
 }
 
-// CreateRegisteredPlayer mirrors createRegisteredPlayer.
+// CreateRegisteredPlayer builds a new player record with a fresh id.
 func CreateRegisteredPlayer(in CreatePlayerInput) RegisteredPlayer {
 	now := in.Now
 	if now.IsZero() {
