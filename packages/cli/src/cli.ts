@@ -18,7 +18,8 @@ import { GameRuntime } from "./daemon/runtime.js";
 import { GameDaemonServer } from "./daemon/server.js";
 import { DaemonLifecycle, waitForExit } from "./daemon/lifecycle.js";
 import { DaemonTransport } from "./daemon/transport.js";
-import { ONLINE_COMMAND_SUMMARY } from "./online/profile.js";
+import { ONLINE_COMMAND_SUMMARY, readOnlineProfileSync, type CliOnlineProfile } from "./online/profile.js";
+import { LeaderboardSyncer } from "./online/syncer.js";
 import { resolvePaths } from "./paths.js";
 
 interface CommandContext {
@@ -48,6 +49,15 @@ function getNumericFlag(parsed: ReturnType<typeof parseArgv>, flag: string, fall
 	return parsedNumber;
 }
 
+/** An unreadable profile must not stop the daemon from starting; the game is then local-only. */
+function readIdentityForNewGame(profilePath: string): CliOnlineProfile | null {
+	try {
+		return readOnlineProfileSync(profilePath);
+	} catch {
+		return null;
+	}
+}
+
 async function runDaemon(parsed: ReturnType<typeof parseArgv>): Promise<void> {
 	const paths = resolvePaths({
 		saveOverride: getStringFlag(parsed, "--save"),
@@ -55,17 +65,27 @@ async function runDaemon(parsed: ReturnType<typeof parseArgv>): Promise<void> {
 		socketOverride: getStringFlag(parsed, "--socket"),
 	});
 	const persistence = new GamePersistence({ savePath: paths.savePath });
-	const initialSession = createRuntimePersistenceSession(paths.savePath, getNumericFlag(parsed, "--seed", 1));
+	const initialSession = createRuntimePersistenceSession(
+		paths.savePath,
+		getNumericFlag(parsed, "--seed", 1),
+		readIdentityForNewGame(paths.onlineProfilePath),
+	);
 	const runtime = new GameRuntime({
 		state: initialSession.state,
 		verificationState: initialSession.verification.getState(),
 		paused: initialSession.state.game.paused,
 	});
 	const transport = new DaemonTransport({ socketPath: paths.socketPath });
+	const syncer = new LeaderboardSyncer({
+		host: runtime,
+		profilePath: paths.onlineProfilePath,
+		persist: () => persistence.flush(runtime.getSnapshot(), runtime.getVerificationState()),
+	});
 	const server = new GameDaemonServer({
 		transport,
 		runtime,
 		persistence,
+		syncer,
 	});
 	const lifecycle = new DaemonLifecycle({
 		pidPath: paths.pidPath,

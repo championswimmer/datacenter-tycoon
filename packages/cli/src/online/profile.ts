@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 
@@ -73,22 +74,34 @@ export function resolveOnlineTarget(options: ResolveOnlineTargetOptions = {}): R
 export async function readOnlineProfile(profilePath: string): Promise<CliOnlineProfile | null> {
   try {
     const rawProfile = await readFile(profilePath, "utf8");
-    const parsedProfile = JSON.parse(rawProfile) as unknown;
-    return parseCliOnlineProfile(parsedProfile, profilePath);
+    return parseCliOnlineProfile(JSON.parse(rawProfile) as unknown, profilePath);
   } catch (error) {
-    if (isNodeError(error) && error.code === "ENOENT") {
-      return null;
-    }
-
-    if (error instanceof CliOnlineProfileError) {
-      throw error;
-    }
-
-    throw new CliOnlineProfileError("Online profile is invalid or unreadable.", {
-      code: "INVALID_ONLINE_PROFILE",
-      profilePath,
-    });
+    return handleProfileReadError(error, profilePath);
   }
+}
+
+/** For the places that create a game synchronously and need to know whether the player has an online identity. */
+export function readOnlineProfileSync(profilePath: string): CliOnlineProfile | null {
+  try {
+    return parseCliOnlineProfile(JSON.parse(readFileSync(profilePath, "utf8")) as unknown, profilePath);
+  } catch (error) {
+    return handleProfileReadError(error, profilePath);
+  }
+}
+
+function handleProfileReadError(error: unknown, profilePath: string): null {
+  if (isNodeError(error) && error.code === "ENOENT") {
+    return null;
+  }
+
+  if (error instanceof CliOnlineProfileError) {
+    throw error;
+  }
+
+  throw new CliOnlineProfileError("Online profile is invalid or unreadable.", {
+    code: "INVALID_ONLINE_PROFILE",
+    profilePath,
+  });
 }
 
 export async function writeOnlineProfile(

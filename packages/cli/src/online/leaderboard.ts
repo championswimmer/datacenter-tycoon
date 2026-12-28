@@ -5,6 +5,9 @@ import type {
 } from "./verified-run.js";
 export type { LeaderboardSubmissionResult, LeaderboardRunSubmission };
 
+/** A hung server must not hang the command (or daemon) waiting on the submission. */
+const SUBMISSION_TIMEOUT_MS = 10_000;
+
 export interface SubmitLeaderboardRunOptions {
   serverUrl: string | null;
   submission: LeaderboardRunSubmission;
@@ -44,6 +47,7 @@ export async function submitLeaderboardRun(
         "content-type": "application/json",
       },
       body: JSON.stringify(options.submission),
+      signal: AbortSignal.timeout(SUBMISSION_TIMEOUT_MS),
     });
   } catch (error) {
     throw new LeaderboardSubmissionError(

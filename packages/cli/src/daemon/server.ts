@@ -13,9 +13,11 @@ import type {
 	SubscribeResult,
 	SubscriptionEvent,
 	SubscriptionEventKind,
+	SyncLeaderboardResult,
 	UnsubscribeParams,
 } from "../protocol/messages.js";
 import { RpcErrorCode } from "../protocol/messages.js";
+import type { LeaderboardSyncer } from "../online/syncer.js";
 import { GamePersistence } from "./persist.js";
 import { GameRuntime } from "./runtime.js";
 import type { TransportConnection } from "./transport.js";
@@ -31,6 +33,7 @@ export interface GameDaemonServerOptions {
 	transport: DaemonTransport;
 	runtime: GameRuntime;
 	persistence: GamePersistence;
+	syncer?: LeaderboardSyncer;
 	onShutdownRequest?: () => void | Promise<void>;
 }
 
@@ -86,6 +89,7 @@ export class GameDaemonServer extends EventEmitter<{ shutdownRequested: [] }> {
 	private readonly transport: DaemonTransport;
 	private readonly runtime: GameRuntime;
 	private readonly persistence: GamePersistence;
+	private readonly syncer?: LeaderboardSyncer;
 	private readonly onShutdownRequest?: () => void | Promise<void>;
 	private readonly subscriptions = new Map<number, SubscriptionRecord>();
 	private readonly connectionSubscriptions = new Map<number, Set<number>>();
@@ -97,6 +101,7 @@ export class GameDaemonServer extends EventEmitter<{ shutdownRequested: [] }> {
 		this.transport = options.transport;
 		this.runtime = options.runtime;
 		this.persistence = options.persistence;
+		this.syncer = options.syncer;
 		this.onShutdownRequest = options.onShutdownRequest;
 	}
 
@@ -115,10 +120,12 @@ export class GameDaemonServer extends EventEmitter<{ shutdownRequested: [] }> {
 		this.runtime.on("ledger", this.handleRuntimeEvent("ledger"));
 		await this.transport.start();
 		this.runtime.start();
+		this.syncer?.start();
 	}
 
 	async close(): Promise<void> {
 		this.runtime.stop();
+		await this.syncer?.stop();
 		await this.persistence.flush(this.runtime.getSnapshot(), this.runtime.getVerificationState());
 		this.transport.off("request", this.handleRequest);
 		this.transport.off("disconnect", this.handleDisconnect);
@@ -274,7 +281,7 @@ export class GameDaemonServer extends EventEmitter<{ shutdownRequested: [] }> {
 		return { ok: true };
 	}
 
-	private async handleControl(params: ControlParams): Promise<EmptyResult> {
+	private async handleControl(params: ControlParams): Promise<EmptyResult | SyncLeaderboardResult> {
 		if (!params || typeof params !== "object" || !("op" in params)) {
 			throw errorWithCode(RpcErrorCode.InvalidParams, "control requires an op field");
 		}
@@ -299,10 +306,11 @@ export class GameDaemonServer extends EventEmitter<{ shutdownRequested: [] }> {
 					void this.onShutdownRequest?.();
 				});
 				return { ok: true };
-			case "set-verification":
-				this.runtime.setVerificationState(params.verification);
-				await this.persistence.flush(this.runtime.getSnapshot(), this.runtime.getVerificationState());
-				return { ok: true };
+			case "sync-leaderboard":
+				if (!this.syncer) {
+					throw errorWithCode(RpcErrorCode.RuntimeError, "Leaderboard sync is not available on this daemon");
+				}
+				return { ok: true, sync: await this.syncer.sync(params.target) };
 			default:
 				throw errorWithCode(RpcErrorCode.InvalidParams, `Unsupported control op: ${JSON.stringify(params)}`);
 		}

@@ -1,9 +1,12 @@
 import fs from "node:fs";
 
-import { deserialize, newGame, serialize, type Difficulty } from "@datacenter-tycoon/game-logic";
+import type { Difficulty } from "@datacenter-tycoon/game-logic";
 
 import type { ParsedArgv } from "../argv.js";
 import { DctClient } from "../client/client.js";
+import { createNewGameSession, parseGameSession, writeGameSessionSync } from "../daemon/persist.js";
+import { readOnlineProfileSync } from "../online/profile.js";
+import { createLegacyLocalOnlyVerifiedRunState } from "../online/verified-run.js";
 import {
 	bestEffortShutdown,
 	copyStateFile,
@@ -15,7 +18,6 @@ import {
 	resolveCommandPaths,
 	waitForDaemonShutdown,
 	writeCommandResult,
-	writeStateFile,
 	withClient,
 	type CommandClientFactory,
 } from "./common.js";
@@ -42,14 +44,16 @@ export async function runNewCommand(
 	}
 
 	const paths = resolveCommandPaths(parsed);
+	const seed = getNumberFlag(parsed, "--seed", 1);
+	const difficulty = parseDifficultyFlag(parsed);
+	// Read before anything is destroyed, so a broken profile fails the command instead of costing the ranking.
+	const identity = readOnlineProfileSync(paths.onlineProfilePath);
 	await bestEffortShutdown(parsed, clientFactory);
 	if (fs.existsSync(paths.savePath)) {
 		fs.rmSync(paths.savePath, { force: true });
 	}
 
-	const seed = getNumberFlag(parsed, "--seed", 1);
-	const difficulty = parseDifficultyFlag(parsed);
-	writeStateFile(paths.savePath, serialize(newGame(seed, { difficulty })));
+	writeGameSessionSync(paths.savePath, createNewGameSession(seed, { difficulty, identity }));
 
 	await withClient(
 		parsed,
@@ -63,10 +67,15 @@ export async function runNewCommand(
 		clientFactory,
 	);
 
-	writeCommandResult(parsed, `Created a new ${difficulty} game at ${paths.savePath} (paused). Run 'dct resume' when ready to start.`, {
+	const ranking = identity
+		? `Ranked: it will be submitted to the leaderboard as ${identity.username}.`
+		: "Local-only: it will not be ranked. To play ranked, run 'dct online login' and then start a new game.";
+
+	writeCommandResult(parsed, `Created a new ${difficulty} game at ${paths.savePath} (paused). Run 'dct resume' when ready to start.\n${ranking}`, {
 		savePath: paths.savePath,
 		seed,
 		difficulty,
+		ranked: identity !== null,
 	});
 }
 
@@ -76,10 +85,14 @@ export async function runLoadCommand(
 ): Promise<void> {
 	const importPath = requirePositional(parsed, 0, "dct load <path>");
 	const sourceContent = fs.readFileSync(importPath, "utf8");
-	const validatedState = deserialize(sourceContent);
+	const session = parseGameSession(sourceContent);
 	const paths = resolveCommandPaths(parsed);
 	await bestEffortShutdown(parsed, clientFactory);
-	writeStateFile(paths.savePath, serialize(validatedState));
+	// An exported save keeps its verified-run journal; a bare game state has none and stays local-only.
+	writeGameSessionSync(paths.savePath, {
+		state: session.state,
+		verification: session.verification ?? createLegacyLocalOnlyVerifiedRunState(session.state),
+	});
 
 	await withClient(
 		parsed,
@@ -92,7 +105,7 @@ export async function runLoadCommand(
 	writeCommandResult(parsed, `Loaded save from ${importPath}`, {
 		from: importPath,
 		savePath: paths.savePath,
-		tick: validatedState.tick,
+		tick: session.state.tick,
 	});
 }
 

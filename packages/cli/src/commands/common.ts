@@ -24,7 +24,7 @@ export interface CommandClient {
 		| { op: "pause" }
 		| { op: "resume" }
 		| { op: "set-speed"; ticksPerSecond: number }
-		| { op: "set-verification"; verification: import("../online/verified-run.js").CliVerifiedRunState }
+		| { op: "sync-leaderboard"; target: import("../online/syncer.js").LeaderboardSyncTarget }
 	): Promise<{ ok: true }>;
 	close(): Promise<void>;
 }

@@ -11,7 +11,7 @@ import {
 	createInitialVerifiedRunState,
 	DEFAULT_VERIFIED_RUN_MAX_TICK_DELTA,
 } from "../online/verified-run.js";
-import { assertSaveNotOutdated, GamePersistence, loadGameSession, loadOrInit } from "./persist.js";
+import { assertSaveNotOutdated, createNewGameSession, GamePersistence, loadGameSession, loadOrInit } from "./persist.js";
 
 const datacenterId = (value: string): DatacenterId => value as DatacenterId;
 const rackPlacementId = (value: string): RackPlacementId => value as RackPlacementId;
@@ -120,4 +120,34 @@ test("assertSaveNotOutdated names the fix for a save from another version and pa
 	} finally {
 		fs.rmSync(directory, { recursive: true, force: true });
 	}
+});
+
+test("a new game is ranked only when the player has an online identity", () => {
+	const missing = path.join(os.tmpdir(), "dct-cli-no-such-save", "save.json");
+
+	const ranked = loadGameSession(missing, 1, { username: "Acme" });
+	assert.equal(ranked.verification?.status, "pending-genesis");
+	assert.equal(ranked.verification?.genesis.clientRunId, ranked.state.gameId);
+	assert.equal(ranked.state.player.name, "Acme");
+
+	assert.equal(loadGameSession(missing, 1).verification?.status, "local-only");
+});
+
+test("logging in does not make an existing local-only save ranked", () => {
+	const directory = fs.mkdtempSync(path.join(os.tmpdir(), "dct-cli-persist-legacy-"));
+	const savePath = path.join(directory, "save.json");
+	fs.writeFileSync(savePath, serialize(newGame(5)), "utf8");
+
+	assert.equal(loadGameSession(savePath, 1, { username: "Acme" }).verification?.status, "local-only");
+});
+
+test("overlapping flushes do not trip over each other", async () => {
+	const directory = fs.mkdtempSync(path.join(os.tmpdir(), "dct-cli-persist-overlap-"));
+	const savePath = path.join(directory, "save.json");
+	const persistence = new GamePersistence({ savePath });
+	const { state, verification } = createNewGameSession(1);
+
+	await Promise.all(Array.from({ length: 10 }, () => persistence.flush(state, verification)));
+
+	assert.equal(loadOrInit(savePath, 999).gameId, state.gameId);
 });
