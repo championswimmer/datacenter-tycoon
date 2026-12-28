@@ -1,4 +1,4 @@
-import{W as k,j as e,r as c,X as g}from"./index-BPoTGkK2.js";import{u as w}from"./dialogFocus-BvH7Bg8d.js";function u(s){const o=Object.values(k).find(r=>r.kind===s);return o?`${o.name} (Tier ${o.tier})`:""}const b=[{id:"racks",title:"Types of Racks",illustration:"racks",body:`Your datacenter is built from racks. There are four kinds, each optimized for different workloads:
+import{W as k,j as e,r as c,X as g}from"./index-qlIwtN76.js";import{u as w}from"./dialogFocus-D0pNnPrs.js";function u(s){const o=Object.values(k).find(r=>r.kind===s);return o?`${o.name} (Tier ${o.tier})`:""}const b=[{id:"racks",title:"Types of Racks",illustration:"racks",body:`Your datacenter is built from racks. There are four kinds, each optimized for different workloads:
 
 • Compute — high vCPU for general-purpose workloads. Example: ${u("compute")}.
 • Memory — massive RAM for in-memory databases and caching. Example: ${u("memory")}.
