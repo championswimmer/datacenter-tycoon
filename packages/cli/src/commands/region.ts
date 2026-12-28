@@ -1,30 +1,18 @@
-import type { GameState, Region } from "@datacenter-tycoon/game-logic";
 import { regionLotCounts } from "@datacenter-tycoon/game-logic";
 
 import type { ParsedArgv } from "../argv.js";
 import { DctClient } from "../client/client.js";
 import { hasBooleanFlag, hasRegionMap, withClient, writeCommandResult, type CommandClientFactory } from "./common.js";
+import { findRegion } from "./region-labels.js";
 import { buildRegionLotsReport, formatRegionLotSummary, renderRegionLotsPlan } from "./region-lots-view.js";
+import { runRegionUpgradeCommand } from "./region-upgrade.js";
 
 const REGION_USAGE =
 	"Usage: dct region <subcommand>\n\n" +
 	"Subcommands:\n" +
-	"  lots [regionId] [--ascii]   Site plan of a region's lots (all regions' free-lot counts without an id)";
-
-function findRegion(state: GameState, query: string): Region {
-	const needle = query.trim().toLowerCase();
-	const region = state.map.regions.find(
-		(candidate) =>
-			candidate.id.toLowerCase() === needle ||
-			candidate.code.toLowerCase() === needle ||
-			candidate.city.toLowerCase() === needle,
-	);
-	if (!region) {
-		const known = state.map.regions.map((candidate) => candidate.id).join(", ");
-		throw new Error(`Unknown region: ${query}. Known regions: ${known}`);
-	}
-	return region;
-}
+	"  lots [regionId] [--ascii]                         Site plan of a region's lots (all regions' free-lot counts without an id)\n" +
+	"  upgrade [regionId]                                Inspect region upgrades (all regions' levels without an id)\n" +
+	"  upgrade apply <regionId> <trackId> [level]        Buy the next level of a region upgrade";
 
 async function runRegionLotsCommand(parsed: ParsedArgv, clientFactory: CommandClientFactory): Promise<void> {
 	const regionArg = parsed.positionals[1];
@@ -76,6 +64,11 @@ export async function runRegionCommand(
 	const subcommand = parsed.positionals[0];
 	if (subcommand === "lots") {
 		await runRegionLotsCommand(parsed, clientFactory);
+		return;
+	}
+
+	if (subcommand === "upgrade") {
+		await runRegionUpgradeCommand({ ...parsed, positionals: parsed.positionals.slice(1) }, clientFactory);
 		return;
 	}
 

@@ -37,6 +37,10 @@ dct dc build garage --region us_west --lot 3,4            # pick a lot by col,ro
 dct dc build garage --lot us_west:3:4                      # or by full lot id (implies the region)
 dct region lots                                            # free-lot counts for every region
 dct region lots us_west                                    # site plan of a region (--ascii, --json)
+dct region upgrade                                         # upgrade levels and power price of every region
+dct region upgrade us_west                                 # tracks, next level, price and effect
+dct region upgrade apply us_west powerTariff               # buy the next level (gridCapacity | powerTariff | carrierPeering)
+dct region upgrade apply us_west powerTariff 2             # same, but only if level 2 is the next one
 dct racks add dc-123 0 0 C0
 dct racks decom dc-123 rp-123
 dct racks move dc-123 rp-123 dc-456 0 1
@@ -72,6 +76,8 @@ dct online logout
 - `GameState.contracts` is the canonical contract collection. `contractMarket` and `activeContracts` are deprecated compatibility views; use lifecycle helpers from `@datacenter-tycoon/game-logic` for new code.
 - Every region is a grid of lots. `dct region lots <regionId>` draws it: roads are the box-drawing lines, `P` power station, `N` network switch, `S` substation, `C` cooling plant, `·` a free lot, and occupied lots show the datacenter's short id (or `■`). Column/row numbers on the axes are what `--lot col,row` takes. `--json` returns game-logic's `regionLotViews` plus `regionLotCounts`.
 - `dct dc build` without `--lot` lets game-logic auto-pick the lot (the action carries no `lotId`); the result reports the lot it landed on. Lot errors (`lot_not_found`, `lot_not_buildable`, `lot_occupied`, `region_full`) come back as friendly messages and keep their `code` in `--json` output.
+- Region upgrades are bought per region and apply to every datacenter you run there: `gridCapacity` adds kW to the region's power pool, `powerTariff` lowers its $/kWh, `carrierPeering` cuts bandwidth bills. Regions can be named by id, code or city. Refused purchases change nothing and keep a `code` in `--json` output (`unknown_region`, `unknown_track`, `max_level`, `invalid_level`, `insufficient_funds`). Pass the level in scripts that may retry, so that a retry cannot buy the level above.
+- `dct ls datacenters` lists the upgrades owned in each datacenter's region.
 - `dct ls datacenters` and the TUI datacenters tab show each datacenter's lot; the TUI catalog tab shows `lots free x/y` per region.
 - `dct ls catalog` shows datacenter geometry as `rows × cols (slots)`.
 - The rack catalog now spans tiers `0–3`; tier 0 is the starter line, and only tier 3 requires liquid cooling.
@@ -118,9 +124,10 @@ Defaults:
 - `2` — Datacenters tab
 - `3` — Contracts tab
 - `4` — Catalog tab
+- `5` — Regions tab (power price, grid use and upgrade tracks of each region)
 - `:` — open command palette
 - `?` — toggle help overlay
-- `↑` / `↓` — move selection in the Datacenters tab
+- `↑` / `↓` — move selection in the Datacenters and Regions tabs
 - `Tab` — autocomplete commands in the palette
 - `Esc` — close the palette
 - `Enter` — run the palette command
@@ -133,12 +140,18 @@ Datacenters tab shortcuts:
 - `m` — pre-fill `racks move <selectedDcId>` to move a rack
 - `+` — pre-fill `dc maint inc <selectedDcId>` to hire a maintenance engineer
 - `-` — pre-fill `dc maint dec <selectedDcId>` to fire a maintenance engineer
+- `u` — pre-fill `region upgrade apply <selectedDcRegionId>` to upgrade the datacenter's region
+
+Regions tab shortcuts:
+
+- `u` — pre-fill `region upgrade apply <selectedRegionId>`; type the track id and press Enter
 
 Helpful palette commands:
 - `ls contracts`
 - `online status`
 - `online submit`
 - `dc build garage --region us_west`
+- `region upgrade apply <regionId> <trackId>` — buy a region upgrade
 - `dc maint <dcId>` — inspect maintenance staffing
 - `dc maint inc <dcId>` — hire a maintenance engineer
 - `dc maint dec <dcId>` — fire a maintenance engineer

@@ -8,7 +8,8 @@ import { setTimeout as sleep } from "node:timers/promises";
 
 import { DATACENTER_CATALOG, newGame } from "@datacenter-tycoon/game-logic";
 
-import { loadOrInit, GamePersistence } from "./persist.js";
+import { createInitialVerifiedRunState } from "../online/verified-run.js";
+import { loadGameSession, loadOrInit, GamePersistence } from "./persist.js";
 import { GameRuntime } from "./runtime.js";
 import { GameDaemonServer } from "./server.js";
 import { DaemonTransport } from "./transport.js";
@@ -100,4 +101,30 @@ test("daemon server persists autosaved state after RPC dispatch", async () => {
 	assert.equal(reloadedState.datacenters[0]?.id, "dc-1");
 
 	await server.close();
+});
+
+test("a region upgrade survives a daemon restart, with its verified-run journal entry", async () => {
+	const { savePath, socketPath } = createTempPaths();
+	const state = newGame(123, { startingCash: 3_000_000 });
+	const region = state.map.regions[0]!;
+	const server = new GameDaemonServer({
+		transport: new DaemonTransport({ socketPath }),
+		runtime: new GameRuntime({
+			state,
+			verificationState: createInitialVerifiedRunState(state, { onlineEligible: true }),
+			paused: true,
+		}),
+		persistence: new GamePersistence({ savePath, debounceMs: 10 }),
+	});
+
+	await server.start();
+	const action = { type: "UpgradeRegion", regionId: region.id, trackId: "powerTariff", targetLevel: 1 };
+	await sendRpcRequest(socketPath, { jsonrpc: "2.0", id: 1, method: "dispatch", params: action });
+	await server.close();
+
+	const reloaded = loadGameSession(savePath, 999);
+	const reloadedRegion = reloaded.state.map.regions[0]!;
+	assert.deepEqual(reloadedRegion.upgrades, { powerTariff: 1 });
+	assert.ok(reloadedRegion.powerCostPerKwh < region.powerCostPerKwh);
+	assert.deepEqual(reloaded.verification?.pendingActions, [action]);
 });

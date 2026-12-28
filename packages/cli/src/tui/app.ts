@@ -12,8 +12,14 @@ import { renderCatalogTab } from "./tabs/catalog.js";
 import { renderContractsTab } from "./tabs/contracts.js";
 import { renderDashboardTab } from "./tabs/dashboard.js";
 import { renderDatacentersTab } from "./tabs/datacenters.js";
+import { renderRegionsTab } from "./tabs/regions.js";
 
-function getBodyLines(snapshot: GameState | undefined, activeTab: TuiTabId, selectedDatacenterIndex: number): string[] {
+function getBodyLines(
+	snapshot: GameState | undefined,
+	activeTab: TuiTabId,
+	selectedDatacenterIndex: number,
+	selectedRegionIndex: number,
+): string[] {
 	if (!snapshot) {
 		return ["Loading terminal UI...", "", "Press q to quit."];
 	}
@@ -30,6 +36,10 @@ function getBodyLines(snapshot: GameState | undefined, activeTab: TuiTabId, sele
 		return renderContractsTab(snapshot);
 	}
 
+	if (activeTab === "regions") {
+		return renderRegionsTab(snapshot, selectedRegionIndex);
+	}
+
 	return renderCatalogTab(snapshot);
 }
 
@@ -38,6 +48,7 @@ function renderFrame(
 	status: StatusView | undefined,
 	activeTab: TuiTabId,
 	selectedDatacenterIndex: number,
+	selectedRegionIndex: number,
 	statusLine: string,
 	showHelp = false,
 	reconnecting = false,
@@ -49,7 +60,7 @@ function renderFrame(
 		speedTps: status?.speedTps ?? 0,
 		paused: status?.paused ?? true,
 		activeTab,
-		bodyLines: getBodyLines(snapshot, activeTab, selectedDatacenterIndex),
+		bodyLines: getBodyLines(snapshot, activeTab, selectedDatacenterIndex, selectedRegionIndex),
 		statusLine,
 		showHelp,
 		reconnecting,
@@ -130,16 +141,17 @@ export async function runTui(parsed?: ParsedArgv): Promise<void> {
 	const wasRaw = stdin.isRaw;
 	let activeTab: TuiTabId = "dashboard";
 	let selectedDatacenterIndex = 0;
+	let selectedRegionIndex = 0;
 	let showHelp = false;
 	let reconnecting = false;
 	let paletteOpen = false;
 	let paletteInput = "";
 	let paletteHistory: string[] = [];
 	let paletteHistoryIndex = -1;
-	let statusLine = "q quit · 1 dashboard · 2 dcs · 3 contracts · 4 catalog · : commands";
+	let statusLine = "q quit · 1 dashboard · 2 dcs · 3 contracts · 4 catalog · 5 regions · : commands";
 
 	if (!stdin.isTTY || !stdout.isTTY) {
-		stdout.write(renderFrame(undefined, undefined, activeTab, selectedDatacenterIndex, statusLine));
+		stdout.write(renderFrame(undefined, undefined, activeTab, selectedDatacenterIndex, selectedRegionIndex, statusLine));
 		return;
 	}
 
@@ -157,7 +169,7 @@ export async function runTui(parsed?: ParsedArgv): Promise<void> {
 
 	const render = () => {
 		const effectiveStatusLine = paletteOpen ? `:${paletteInput}` : statusLine;
-		stdout.write(`\u001B[2J\u001B[H\u001B[?1049h\n${renderFrame(snapshot, status, activeTab, selectedDatacenterIndex, effectiveStatusLine, showHelp, reconnecting)}`);
+		stdout.write(`\u001B[2J\u001B[H\u001B[?1049h\n${renderFrame(snapshot, status, activeTab, selectedDatacenterIndex, selectedRegionIndex, effectiveStatusLine, showHelp, reconnecting)}`);
 	};
 
 	const subscribe = async () => {
@@ -269,8 +281,23 @@ export async function runTui(parsed?: ParsedArgv): Promise<void> {
 			if (key.name === "2") activeTab = "datacenters";
 			if (key.name === "3") activeTab = "contracts";
 			if (key.name === "4") activeTab = "catalog";
-			if (key.name === "?") showHelp = !showHelp;
-			if (key.name === ":") {
+			if (key.name === "5") activeTab = "regions";
+			if (activeTab === "regions" && key.name === "up") {
+				selectedRegionIndex = Math.max(0, selectedRegionIndex - 1);
+			}
+			if (activeTab === "regions" && key.name === "down") {
+				selectedRegionIndex = Math.min((snapshot?.map.regions.length ?? 1) - 1, selectedRegionIndex + 1);
+			}
+			if ((activeTab === "regions" || activeTab === "datacenters") && key.name === "u") {
+				const selectedRegion = activeTab === "regions"
+					? snapshot?.map.regions[selectedRegionIndex]?.id
+					: snapshot?.datacenters[selectedDatacenterIndex]?.regionId;
+				paletteOpen = true;
+				paletteInput = selectedRegion ? `region upgrade apply ${selectedRegion} ` : "region upgrade apply ";
+			}
+			// Node leaves `key.name` unset for punctuation, so these match on the typed character.
+			if (value === "?") showHelp = !showHelp;
+			if (value === ":") {
 				paletteOpen = true;
 				paletteInput = "";
 				paletteHistoryIndex = paletteHistory.length;

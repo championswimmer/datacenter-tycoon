@@ -29,7 +29,8 @@ export function renderCatalogTab(snapshot?: GameState): string[] {
 		"Catalog",
 		"",
 		"Regions:",
-		...Object.values(REGION_CATALOG).map((region) => {
+		// The game's own map once loaded: its power prices vary by seed and drop with tariff upgrades.
+		...(snapshot?.map.regions ?? Object.values(REGION_CATALOG)).map((region) => {
 			const lotSummary = snapshot ? regionLotSummary(snapshot, region.id) : "";
 			return `  ${region.code}  ${region.city.padEnd(10)} ${region.name.padEnd(12)} power=$${region.powerCostPerKwh.toFixed(3)}/kWh  labor=$${region.staffWage.toLocaleString()}/mo${lotSummary}`;
 		}),
