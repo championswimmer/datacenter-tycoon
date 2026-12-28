@@ -2,7 +2,7 @@ import crypto from "node:crypto";
 import readline from "node:readline";
 import fs from "node:fs";
 import path from "node:path";
-import { deserializeSession } from "../daemon/persist.js";
+import { parseGameSession } from "../daemon/persist.js";
 import { resolvePaths } from "../paths.js";
 
 /**
@@ -26,7 +26,7 @@ export async function selectSaveTui(): Promise<string | undefined> {
   for (const file of files) {
     try {
       const content = fs.readFileSync(path.join(dataDir, file), "utf8");
-      const { state } = deserializeSession(content);
+      const { state } = parseGameSession(content);
       saves.push({
         file,
         tick: state.tick,

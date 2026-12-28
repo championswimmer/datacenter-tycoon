@@ -62,8 +62,8 @@ function serializeSession(session: PersistedGameSession): string {
 	} satisfies PersistedGameEnvelope);
 }
 
-/** Reads either save format: the daemon's envelope or a bare game-logic save. */
-export function deserializeSession(raw: string): PersistedGameSession {
+/** Reads either a CLI savefile (state plus verified-run journal) or a bare game-logic save. */
+export function parseGameSession(raw: string): PersistedGameSession {
 	const parsed = JSON.parse(raw) as unknown;
 
 	if (isPersistedGameEnvelope(parsed)) {
@@ -104,7 +104,7 @@ export function loadGameSession(savePath: string, seed: number): PersistedGameSe
 		};
 	}
 
-	const session = deserializeSession(fs.readFileSync(savePath, "utf8"));
+	const session = parseGameSession(fs.readFileSync(savePath, "utf8"));
 	return {
 		state: session.state,
 		verification: session.verification ?? createLegacyLocalOnlyVerifiedRunState(session.state),
@@ -118,7 +118,7 @@ export function loadGameSession(savePath: string, seed: number): PersistedGameSe
 export function assertSaveNotOutdated(savePath: string): void {
 	try {
 		if (fs.existsSync(savePath)) {
-			deserializeSession(fs.readFileSync(savePath, "utf8"));
+			parseGameSession(fs.readFileSync(savePath, "utf8"));
 		}
 	} catch (error) {
 		// Anything else is left for the daemon to report, as before.
