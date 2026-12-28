@@ -7,7 +7,11 @@ import test from "node:test";
 import { newGame, serialize } from "@datacenter-tycoon/game-logic";
 
 import { parseArgv } from "../argv.js";
+import { loadGameSession, writeGameSessionSync } from "../daemon/persist.js";
+import { clearOnlineProfile, writeOnlineProfile } from "../online/profile.js";
+import { resolvePaths } from "../paths.js";
 import type { CommandClient } from "./common.js";
+import { createInitialVerifiedRunState } from "../online/verified-run.js";
 import { runLoadCommand, runNewCommand, runQuitCommand, runSaveCommand } from "./new-load.js";
 
 function createTempPaths() {
@@ -161,4 +165,41 @@ test("runQuitCommand sends shutdown to the daemon", async () => {
 	await runQuitCommand(parseArgv(["quit", "--save", savePath, "--socket", socketPath, "--quiet"]), () => createFakeClient(log));
 
 	assert.deepEqual(log, ["connect", "control:shutdown", "close"]);
+});
+
+test("runNewCommand creates a ranked game when an online identity exists, local-only otherwise", async () => {
+	const { savePath, socketPath } = createTempPaths();
+	const args = parseArgv(["new", "--yes", "--save", savePath, "--socket", socketPath, "--quiet"]);
+	const { onlineProfilePath } = resolvePaths();
+
+	await writeOnlineProfile(onlineProfilePath, { serverUrl: "http://127.0.0.1:1", playerId: "p1", username: "Acme" });
+	try {
+		await runNewCommand(args, () => createFakeClient([]));
+		assert.equal(loadGameSession(savePath, 1).verification?.status, "pending-genesis");
+	} finally {
+		await clearOnlineProfile(onlineProfilePath);
+	}
+
+	await runNewCommand(args, () => createFakeClient([]));
+	assert.equal(loadGameSession(savePath, 1).verification?.status, "local-only");
+});
+
+test("runLoadCommand keeps the verified-run journal of an exported save", async () => {
+	const { savePath, socketPath, importPath } = createTempPaths();
+	const state = newGame(3);
+	const verification = createInitialVerifiedRunState(state, { onlineEligible: true });
+	writeGameSessionSync(importPath, { state, verification });
+
+	await runLoadCommand(parseArgv(["load", importPath, "--save", savePath, "--socket", socketPath, "--quiet"]), () => createFakeClient([]));
+
+	assert.deepEqual(loadGameSession(savePath, 1).verification, verification);
+});
+
+test("runLoadCommand leaves a bare game state local-only", async () => {
+	const { savePath, socketPath, importPath } = createTempPaths();
+	fs.writeFileSync(importPath, serialize(newGame(4)), "utf8");
+
+	await runLoadCommand(parseArgv(["load", importPath, "--save", savePath, "--socket", socketPath, "--quiet"]), () => createFakeClient([]));
+
+	assert.equal(loadGameSession(savePath, 1).verification?.status, "local-only");
 });

@@ -46,6 +46,8 @@ Use a **tiny custom ANSI / readline-based TUI helper** instead of adding `ink`.
 - `src/client/` — RPC client and daemon auto-spawn
 - `src/daemon/` — runtime, persistence, socket transport, lifecycle
 - `src/commands/` — one-shot command handlers
+- `src/online/` — leaderboard identity and verified-run sync. Only the daemon's `LeaderboardSyncer` submits or moves the run cursor; commands ask it over RPC. New games must go through `createNewGameSession`.
+- `src/test-utils/` — `isolate-env.ts` is preloaded by the test scripts so tests never see a real online profile
 - `src/tui/` — render helpers, tab content, command palette helpers
 
 ## Testing guidance

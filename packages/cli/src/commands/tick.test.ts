@@ -5,17 +5,20 @@ import test from "node:test";
 import { newGame, type Action, type GameState } from "@datacenter-tycoon/game-logic";
 
 import { parseArgv } from "../argv.js";
+import { LeaderboardSyncer } from "../online/syncer.js";
 import { appendVerificationAction, createInitialVerifiedRunState } from "../online/verified-run.js";
+import { createFakeRunHost } from "../test-utils/fake-run-host.js";
 import type { CommandClient } from "./common.js";
 import { runTickCommand } from "./tick.js";
 
 function createFakeClient(actions: Action[], snapshot: GameState = newGame(1)): CommandClient {
-	const verification = createInitialVerifiedRunState(snapshot, { onlineEligible: true });
+	const host = createFakeRunHost(createInitialVerifiedRunState(snapshot, { onlineEligible: true }), () => snapshot.tick);
+	const syncer = new LeaderboardSyncer({ host, profilePath: "unused", persist: async () => undefined });
 	return {
 		connect: async () => undefined,
 		dispatch: async (action) => {
 			actions.push(action);
-			Object.assign(verification, appendVerificationAction(verification, action));
+			host.setVerificationState(appendVerificationAction(host.getVerificationState(), action));
 			return { tick: actions.length };
 		},
 		query: async (params) => {
@@ -23,7 +26,7 @@ function createFakeClient(actions: Action[], snapshot: GameState = newGame(1)): 
 				return snapshot;
 			}
 			if (params.kind === "verification") {
-				return verification;
+				return host.getVerificationState();
 			}
 
 			return {
@@ -41,8 +44,8 @@ function createFakeClient(actions: Action[], snapshot: GameState = newGame(1)): 
 			};
 		},
 		control: async (params) => {
-			if (params.op === "set-verification") {
-				Object.assign(verification, params.verification);
+			if (params.op === "sync-leaderboard") {
+				return { ok: true, sync: await syncer.sync(params.target) };
 			}
 			return { ok: true };
 		},

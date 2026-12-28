@@ -92,7 +92,8 @@ export async function runOnlineLoginCommand(
 
   writeCommandResult(
     parsed,
-    `Logged in as ${persistedProfile.username} (${persistedProfile.playerId}) via ${persistedProfile.serverUrl}`,
+    `Logged in as ${persistedProfile.username} (${persistedProfile.playerId}) via ${persistedProfile.serverUrl}\n`
+      + "Games started from now on are ranked. An existing local-only game stays local-only (start over with 'dct new --yes').",
     {
       profile: persistedProfile,
       target: {

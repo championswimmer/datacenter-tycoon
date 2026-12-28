@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 
-import { deserialize, newGame, serialize, type GameState, OutdatedSaveError } from "@datacenter-tycoon/game-logic";
+import { deserialize, newGame, serialize, type Difficulty, type GameState, OutdatedSaveError } from "@datacenter-tycoon/game-logic";
 import {
   appendVerificationAction,
   createInitialVerifiedRunState,
@@ -62,7 +62,8 @@ function serializeSession(session: PersistedGameSession): string {
 	} satisfies PersistedGameEnvelope);
 }
 
-function deserializeSession(raw: string): PersistedGameSession {
+/** Reads either a CLI savefile (state plus verified-run journal) or a bare game-logic save. */
+export function parseGameSession(raw: string): PersistedGameSession {
 	const parsed = JSON.parse(raw) as unknown;
 
 	if (isPersistedGameEnvelope(parsed)) {
@@ -86,7 +87,7 @@ async function writeAtomic(savePath: string, session: PersistedGameSession): Pro
 	await fs.promises.rename(tempPath, savePath);
 }
 
-function writeAtomicSync(savePath: string, session: PersistedGameSession): void {
+export function writeGameSessionSync(savePath: string, session: PersistedGameSession): void {
 	const directory = path.dirname(savePath);
 	const tempPath = getTempSavePath(savePath);
 	fs.mkdirSync(directory, { recursive: true });
@@ -94,16 +95,31 @@ function writeAtomicSync(savePath: string, session: PersistedGameSession): void 
 	fs.renameSync(tempPath, savePath);
 }
 
-export function loadGameSession(savePath: string, seed: number): PersistedGameSession {
+/**
+ * A game starting now. It is ranked if the player already has an online identity, as in the web client; the server
+ * verifies from genesis, so a game that starts local-only stays local-only.
+ */
+export function createNewGameSession(
+	seed: number,
+	options: { difficulty?: Difficulty; identity?: { username: string } | null } = {},
+): PersistedGameSession & { verification: CliVerifiedRunState } {
+	const state = newGame(seed, { difficulty: options.difficulty, playerName: options.identity?.username });
+	return {
+		state,
+		verification: createInitialVerifiedRunState(state, { onlineEligible: Boolean(options.identity) }),
+	};
+}
+
+export function loadGameSession(
+	savePath: string,
+	seed: number,
+	identity: { username: string } | null = null,
+): PersistedGameSession {
 	if (!fs.existsSync(savePath)) {
-		const state = newGame(seed);
-		return {
-			state,
-			verification: createInitialVerifiedRunState(state),
-		};
+		return createNewGameSession(seed, { identity });
 	}
 
-	const session = deserializeSession(fs.readFileSync(savePath, "utf8"));
+	const session = parseGameSession(fs.readFileSync(savePath, "utf8"));
 	return {
 		state: session.state,
 		verification: session.verification ?? createLegacyLocalOnlyVerifiedRunState(session.state),
@@ -117,7 +133,7 @@ export function loadGameSession(savePath: string, seed: number): PersistedGameSe
 export function assertSaveNotOutdated(savePath: string): void {
 	try {
 		if (fs.existsSync(savePath)) {
-			deserializeSession(fs.readFileSync(savePath, "utf8"));
+			parseGameSession(fs.readFileSync(savePath, "utf8"));
 		}
 	} catch (error) {
 		// Anything else is left for the daemon to report, as before.
@@ -138,6 +154,7 @@ export class GamePersistence {
 	private timeoutHandle?: unknown;
 	private pendingSession?: PersistedGameSession;
 	private pendingFlush?: Promise<void>;
+	private writeQueue: Promise<void> = Promise.resolve();
 
 	constructor(options: GamePersistenceOptions) {
 		this.savePath = options.savePath;
@@ -161,7 +178,11 @@ export class GamePersistence {
 		}
 
 		this.pendingSession = { state, verification };
-		const flushPromise = writeAtomic(this.savePath, this.pendingSession).then(() => {
+		// One write at a time: concurrent writers would race on the shared temp file.
+		const session = this.pendingSession;
+		const write = this.writeQueue.then(() => writeAtomic(this.savePath, session));
+		this.writeQueue = write.catch(() => undefined);
+		const flushPromise = write.then(() => {
 			if (this.pendingSession?.state === state) {
 				this.pendingSession = undefined;
 			}
@@ -176,7 +197,7 @@ export class GamePersistence {
 			return;
 		}
 
-		writeAtomicSync(this.savePath, { state, verification });
+		writeGameSessionSync(this.savePath, { state, verification });
 		if (this.pendingSession?.state === state) {
 			this.pendingSession = undefined;
 		}
@@ -201,8 +222,12 @@ export interface RuntimePersistenceSession {
 	verification: CliVerifiedRunController;
 }
 
-export function createRuntimePersistenceSession(savePath: string, seed: number): RuntimePersistenceSession {
-	const loaded = loadGameSession(savePath, seed);
+export function createRuntimePersistenceSession(
+	savePath: string,
+	seed: number,
+	identity: { username: string } | null = null,
+): RuntimePersistenceSession {
+	const loaded = loadGameSession(savePath, seed, identity);
 	const verification = createVerifiedRunController(loaded.verification ?? createLegacyLocalOnlyVerifiedRunState(loaded.state));
 
 	return {

@@ -1,3 +1,4 @@
+import type { LeaderboardSyncOutcome, LeaderboardSyncTarget } from "../online/syncer.js";
 import type {
 	Action,
 	Capacity,
@@ -31,7 +32,7 @@ export enum RpcErrorCode {
 }
 
 export type QueryKind = "snapshot" | "status" | "list" | "catalog" | "verification";
-export type ControlOp = "pause" | "resume" | "set-speed" | "save-now" | "shutdown" | "set-verification";
+export type ControlOp = "pause" | "resume" | "set-speed" | "save-now" | "shutdown" | "sync-leaderboard";
 export type SubscriptionEventKind = "state" | "ledger" | "subtick" | "tick";
 export type RpcMethod = "hello" | "dispatch" | "query" | "subscribe" | "unsubscribe" | "control";
 
@@ -139,7 +140,7 @@ export type ControlParams =
 	| { op: "save-now" }
 	| { op: "shutdown" }
 	| { op: "set-speed"; ticksPerSecond: number }
-	| { op: "set-verification"; verification: CliVerifiedRunState };
+	| { op: "sync-leaderboard"; target: LeaderboardSyncTarget };
 
 export type DispatchParams = Action;
 
@@ -218,6 +219,10 @@ export interface DispatchResult {
 
 export interface EmptyResult {
 	ok: true;
+}
+
+export interface SyncLeaderboardResult extends EmptyResult {
+	sync: LeaderboardSyncOutcome;
 }
 
 export interface StateEvent extends RuntimeStatus {

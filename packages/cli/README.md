@@ -88,12 +88,15 @@ dct online logout
 
 ## Verified leaderboard sync
 
-When a CLI online profile is configured, the daemon now keeps verified-run sync metadata inside the same savefile as the game snapshot.
+A game is **ranked** only if an online profile exists at the moment it starts (`dct new`, or the daemon creating a missing save). The server replays a run from its first action, so logging in later does not upgrade a local-only game; start a new one. A save exported with `dct save <path>` keeps its sync metadata when brought back with `dct load`.
 
-- gameplay-affecting actions are journaled at the daemon boundary, including manual `tick` advancement;
-- `dct online submit` and post-command auto-sync submit replay checkpoints, not client-computed score summaries;
+For ranked games the daemon keeps verified-run metadata inside the same savefile as the game snapshot, and is the only thing that submits it:
+
+- gameplay-affecting actions are journaled at the daemon boundary, including the running clock and manual `tick` advancement;
+- the daemon syncs on its own while the game advances (every 5 game months or 15 seconds, to the profile's server); post-command auto-sync and `dct online submit` ask it to sync immediately (`--server` applies to those only);
+- submissions are replay checkpoints, not client-computed score summaries, split to fit the server's limits;
 - successful acknowledgements compact the journal and persist the new head cursor atomically with the save;
-- if the journal exceeds the allowed month gap, the run becomes **local-only/unverified** and is no longer submitted.
+- if syncing keeps failing past the allowed month gap, or the server rejects the run, it becomes **local-only** and is no longer submitted. At the default clock speed (1 month per second) the gap is about 15 seconds of running time.
 
 This hardens the leaderboard against fabricated final states, but it still does **not** prove human play or protect a stolen bearer `playerId`.
 
