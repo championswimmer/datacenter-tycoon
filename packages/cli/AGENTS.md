@@ -5,7 +5,7 @@ Guidance for contributors working in `packages/cli`.
 ## Scope
 
 This package provides:
-- one-shot CLI commands (`dct status`, `dct ls`, `dct dc ...`, `dct racks ...`, `dct region lots ...`, `dct contract ...`, ...)
+- one-shot CLI commands (`dct status`, `dct ls`, `dct dc ...`, `dct racks ...`, `dct region lots ...`, `dct region upgrade ...`, `dct contract ...`, ...)
 - the local daemon transport/client bridge
 - the interactive terminal UI
 
@@ -21,6 +21,7 @@ It must consume `@datacenter-tycoon/game-logic` rather than reimplementing rules
 - TUI state should be derived from daemon snapshots and events, not from duplicate game rules.
 - Shared gameplay interpretation (contract buckets, live/history classification, datacenter capacity availability, maintenance staffing affordances, upgrade affordances, effective infrastructure envelopes) must come from exported `@datacenter-tycoon/game-logic` queries or daemon payloads derived from those queries — never from CLI-local status filters over raw state layout.
 - Region lot occupancy, free-lot counts and the auto-pick default come from `regionLotViews` / `regionLotCounts` / `datacenterLot` / `defaultLotForNewDatacenter`. `dc build --lot` may pre-check a lot for friendlier errors, but the reducer stays the authority and `lotId` is omitted from the action when `--lot` is not given.
+- Region upgrade levels, next price, effect and affordability come from `regionUpgradeSummaries`. Region power prices shown to the player come from the game's `map.regions`, not `REGION_CATALOG`: maps vary them by seed and tariff upgrades lower them.
 - Contract-market reporting and assignment UX must preserve canonical region-affinity labels/whitelists and surface structured `region_not_allowed` payloads from game-logic instead of inventing CLI-local region rules.
 - Treat `datacenter.spec.powerCapacityKw`, `coolingCapacityBtuPerHr`, `bandwidthGbps`, `networkType`, and `coolingType` as blueprint-display fields only. Command/TUI logic must read live upgrade-aware values from canonical daemon/query payloads.
 

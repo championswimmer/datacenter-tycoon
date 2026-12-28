@@ -21,6 +21,7 @@ test("autocompletePaletteInput completes unique command names", () => {
 	// pause / resume complete correctly
 	assert.equal(autocompletePaletteInput("pau"), "pause ");
 	assert.equal(autocompletePaletteInput("resu"), "resume ");
+	assert.equal(autocompletePaletteInput("reg"), "region ");
 });
 
 test("autocompletePaletteInput: multi-word input is a no-op (palette handles typed-ahead commands)", () => {

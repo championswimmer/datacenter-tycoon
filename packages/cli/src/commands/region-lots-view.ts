@@ -2,14 +2,18 @@ import {
 	defaultLotForNewDatacenter,
 	regionLotCounts,
 	regionLotViews,
+	regionUpgradeSummaries,
 	type GameState,
 	type Region,
 	type RegionLotCounts,
 	type RegionLotKind,
 	type RegionLotView,
+	type RegionUpgradeSummary,
 } from "@datacenter-tycoon/game-logic";
 
-/** Machine-readable `region lots` payload: game-logic's `regionLotViews` + `regionLotCounts`, nothing re-derived. */
+import { formatRegionUpgradeLevels, formatRegionUtilities } from "./region-upgrades-view.js";
+
+/** Machine-readable `region lots` payload, taken from game-logic queries and the region itself: nothing re-derived. */
 export interface RegionLotsReport {
 	regionId: string;
 	code: string;
@@ -18,6 +22,10 @@ export interface RegionLotsReport {
 	grid: { cols: number; rows: number };
 	lots: RegionLotView[];
 	counts: RegionLotCounts;
+	powerCostPerKwh: number;
+	powerUsedKw: number;
+	totalPowerAvailableKw: number;
+	upgrades: RegionUpgradeSummary[];
 	/** The lot `BuildDatacenter` would auto-pick right now (`defaultLotForNewDatacenter`); absent when the region is full. */
 	defaultLotId?: string;
 }
@@ -32,6 +40,10 @@ export function buildRegionLotsReport(state: GameState, region: Region): RegionL
 		grid: { cols: region.grid.cols, rows: region.grid.rows },
 		lots: regionLotViews(state, region.id),
 		counts: regionLotCounts(state, region.id),
+		powerCostPerKwh: region.powerCostPerKwh,
+		powerUsedKw: region.powerUsed,
+		totalPowerAvailableKw: region.totalPowerAvailable,
+		upgrades: regionUpgradeSummaries(state, region.id),
 		...(defaultLot ? { defaultLotId: defaultLot.id } : {}),
 	};
 }
@@ -142,6 +154,8 @@ export function renderRegionLotsPlan(
 
 	const lines: string[] = [];
 	lines.push(`${report.code} · ${report.city} · ${report.name} (${report.regionId}) — ${cols}×${rows} lots`);
+	lines.push(formatRegionUtilities(report));
+	lines.push(`Upgrades: ${formatRegionUpgradeLevels(report.upgrades)}  (dct region upgrade ${report.regionId})`);
 	lines.push("");
 	lines.push(gutter + " " + Array.from({ length: cols }, (_, col) => center(String(col), CELL_WIDTH)).join(" "));
 	lines.push(border("top"));

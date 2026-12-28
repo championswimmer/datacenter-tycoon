@@ -8,6 +8,7 @@ export const TUI_COMMANDS = [
 	"ls",
 	"dc",
 	"racks",
+	"region",
 	"tick",
 	"pause",
 	"resume",

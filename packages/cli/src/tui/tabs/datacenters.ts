@@ -2,10 +2,13 @@ import {
 	datacenterLot,
 	datacenterMaintenanceStaffingView,
 	regionLotCounts,
+	regionUpgradeSummaries,
 	summarizeDatacenterInfrastructureFromState,
 	summarizeDatacenterUpgradeViewFromState,
 } from "@datacenter-tycoon/game-logic";
 import type { GameState } from "@datacenter-tycoon/game-logic";
+
+import { formatRegionUpgradeLevels } from "../../commands/region-upgrades-view.js";
 
 export function renderDatacentersTab(snapshot: GameState, selectedIndex: number): string[] {
 	if (snapshot.datacenters.length === 0) {
@@ -66,6 +69,7 @@ export function renderDatacentersTab(snapshot: GameState, selectedIndex: number)
 		"",
 		`Selected: ${selected.id} · ${selected.name}`,
 		`Region ${region ? `${region.code} · ${region.city} · ${region.name}` : selected.regionId}`,
+		`Region upgrades: ${formatRegionUpgradeLevels(regionUpgradeSummaries(snapshot, selected.regionId))}`,
 		`Lot ${selectedLot ? `${selectedLot.col},${selectedLot.row} (${selectedLot.id})` : "n/a"} · region lots free ${lotCounts.free}/${lotCounts.buildable}`,
 		`Power ${infrastructure.effective.rackPowerCapacityKw}kW (${infrastructure.effective.gridImportCapacityKw} grid + ${infrastructure.effective.onsiteGenerationCapacityKw} onsite) · Cooling ${infrastructure.effective.coolingCapacityBtuPerHr} BTU/h (${infrastructure.effective.coolingType}) · Bandwidth ${infrastructure.effective.bandwidthGbps} Gbps (${infrastructure.effective.networkType})`,
 		`Fabric ${upgrades.fabricEligible ? "READY" : "NOT READY"} · Upgrade upkeep $${upgrades.fixedMonthlyUpgradeOpex.toLocaleString()}/mo`,
@@ -75,5 +79,6 @@ export function renderDatacentersTab(snapshot: GameState, selectedIndex: number)
 		...rows,
 		"",
 		"m move rack · n new DC · r add rack · x remove rack · + hire maint · - fire maint",
+		"u buy region upgrade",
 	];
 }

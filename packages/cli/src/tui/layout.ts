@@ -1,4 +1,4 @@
-export type TuiTabId = "dashboard" | "datacenters" | "contracts" | "catalog";
+export type TuiTabId = "dashboard" | "datacenters" | "contracts" | "catalog" | "regions";
 
 export interface TuiLayoutModel {
 	tick: number;
@@ -18,6 +18,7 @@ const TAB_LABELS: Array<{ id: TuiTabId; label: string }> = [
 	{ id: "datacenters", label: "2 DCs" },
 	{ id: "contracts", label: "3 Contracts" },
 	{ id: "catalog", label: "4 Catalog" },
+	{ id: "regions", label: "5 Regions" },
 ];
 
 function formatMoney(amount: number): string {
@@ -38,10 +39,11 @@ export function renderLayout(model: TuiLayoutModel): string {
 	const helpLines = model.showHelp
 		? [
 			"",
-			"Keys: 1-4 tabs · : command palette · ? help · q quit",
+			"Keys: 1-5 tabs · : command palette · ? help · q quit",
 			"Dashboard: default view",
 			"Datacenters: arrow keys to move selection",
 			"Contracts: a accept · c cancel",
+			"Regions: arrow keys to select · u buy upgrade",
 		]
 		: [];
 

@@ -132,14 +132,16 @@ export async function runBuildDatacenterCommand(
 			const after = await fetchSnapshot(client).catch(() => undefined);
 			const lot = after ? datacenterLot(after, datacenterId(dcId)) : undefined;
 			const onlineSync = await syncLeaderboardFromCommand(parsed, client, paths);
-			return { onlineSync, lot };
+			// The game's own price: seeded map variation and power tariff upgrades move it off the catalog's.
+			const builtRegion = after?.map.regions.find((candidate) => candidate.id === regionDetails.id);
+			return { onlineSync, lot, powerCostPerKwh: builtRegion?.powerCostPerKwh ?? regionDetails.powerCostPerKwh };
 		},
 		clientFactory,
 	);
-	const { onlineSync, lot } = built;
+	const { onlineSync, lot, powerCostPerKwh } = built;
 
-	const regionOpexSummary = regionDetails.powerCostPerKwh !== undefined && regionDetails.staffWagePerMonth !== undefined
-		? `Power $${regionDetails.powerCostPerKwh.toFixed(3)}/kWh, Labor $${regionDetails.staffWagePerMonth.toLocaleString()}/mo`
+	const regionOpexSummary = powerCostPerKwh !== undefined && regionDetails.staffWagePerMonth !== undefined
+		? `Power $${powerCostPerKwh.toFixed(3)}/kWh, Labor $${regionDetails.staffWagePerMonth.toLocaleString()}/mo`
 		: undefined;
 	const lotSummary = lot ? ` on lot ${lot.col},${lot.row}` : "";
 
@@ -153,7 +155,7 @@ export async function runBuildDatacenterCommand(
 			regionCity: regionDetails.city,
 			regionName: regionDetails.name,
 			regionLabel: regionDetails.label,
-			powerCostPerKwh: regionDetails.powerCostPerKwh,
+			powerCostPerKwh,
 			staffWagePerMonth: regionDetails.staffWagePerMonth,
 			lotId: lot?.id,
 			lotCol: lot?.col,

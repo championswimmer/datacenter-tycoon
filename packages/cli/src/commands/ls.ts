@@ -20,6 +20,7 @@ import {
 } from "./common.js";
 import { formatContractRegionAffinity, formatContractRequirements, presentContracts } from "./contracts-view.js";
 import { formatRegionLabel } from "./region-labels.js";
+import { formatOwnedRegionUpgrades } from "./region-upgrades-view.js";
 
 export async function runLsCommand(
 	parsed: ParsedArgv,
@@ -208,6 +209,10 @@ async function listDatacenters(parsed: ParsedArgv, clientFactory: CommandClientF
 				lines.push(
 					`    Upgrades: cooling ${item.upgrades.tracks.find((track) => track.trackId === "cooling")?.currentNode.label ?? "n/a"} | network ${item.upgrades.tracks.find((track) => track.trackId === "networkType")?.currentNode.label ?? "n/a"} | generators ${item.upgrades.tracks.find((track) => track.trackId === "onsiteGeneration")?.currentNode.label ?? "n/a"}`,
 				);
+				const regionUpgrades = formatOwnedRegionUpgrades(item.regionUpgrades ?? []);
+				if (regionUpgrades) {
+					lines.push(`    Region upgrades: ${regionUpgrades}`);
+				}
 				lines.push(
 					`    Capacity: installed ${formatContractRequirements({ requirements: item.capacitySummary.installed })} | committed ${formatContractRequirements({ requirements: item.capacitySummary.committed })} | available ${formatContractRequirements({ requirements: item.capacitySummary.available })}`,
 				);

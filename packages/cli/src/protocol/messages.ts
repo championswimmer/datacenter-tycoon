@@ -15,6 +15,7 @@ import type {
 	RackHealthStatus,
 	RackSpec,
 	RegionLot,
+	RegionUpgradeSummary,
 } from "@datacenter-tycoon/game-logic";
 import type { CliVerifiedRunState } from "../online/verified-run.js";
 
@@ -171,6 +172,8 @@ export interface DatacenterListItem {
 	capacitySummary: DatacenterCapacityFromStateSummary;
 	infrastructure: DatacenterInfrastructureView;
 	upgrades: DatacenterUpgradeView;
+	/** Upgrades of the region the datacenter stands in (from game-logic `regionUpgradeSummaries`). */
+	regionUpgrades?: RegionUpgradeSummary[];
 	powerKw: number;
 	powerCapacityKw: number;
 	heatOutputBtuPerHr: number;
