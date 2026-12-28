@@ -9,7 +9,7 @@ import { runDcCommand } from "./commands/dc.js";
 import { runRacksCommand } from "./commands/racks.js";
 import { runRegionCommand } from "./commands/region.js";
 import { runQueryCommand } from "./commands/query.js";
-import { formatJsonError, formatTextError } from "./commands/common.js";
+import { formatJsonError, formatTextError, resolveCommandPaths } from "./commands/common.js";
 import { runPauseCommand, runResumeCommand, runSpeedCommand } from "./commands/control.js";
 import { runTickCommand } from "./commands/tick.js";
 import { runOnlineCommand } from "./commands/online.js";
@@ -59,11 +59,7 @@ function readIdentityForNewGame(profilePath: string): CliOnlineProfile | null {
 }
 
 async function runDaemon(parsed: ReturnType<typeof parseArgv>): Promise<void> {
-	const paths = resolvePaths({
-		saveOverride: getStringFlag(parsed, "--save"),
-		gameId: getStringFlag(parsed, "--game-id") ?? getStringFlag(parsed, "--id"),
-		socketOverride: getStringFlag(parsed, "--socket"),
-	});
+	const paths = resolveCommandPaths(parsed);
 	const persistence = new GamePersistence({ savePath: paths.savePath });
 	const initialSession = createRuntimePersistenceSession(
 		paths.savePath,

@@ -4,38 +4,37 @@ import test from "node:test";
 import { parseArgv } from "../argv.js";
 import { buildPaletteCommandArgs } from "./app.js";
 
-test("buildPaletteCommandArgs inherits the selected game and global server override into palette commands", () => {
-	const args = buildPaletteCommandArgs("tick 1", {
-		parsed: parseArgv(["--server", "http://127.0.0.1:3000", "--save", "/tmp/dct/save.json"]),
-		selectedGameId: "game-123",
-	});
+const parsed = parseArgv(["--server", "http://127.0.0.1:3000"]);
+const savePath = "/tmp/dct/save.json";
 
-	assert.deepEqual(args, [
+test("buildPaletteCommandArgs inherits the open save and global server override into palette commands", () => {
+	assert.deepEqual(buildPaletteCommandArgs("tick 1", { parsed, savePath }), [
 		"tick",
 		"1",
-		"--game-id",
-		"game-123",
 		"--server",
 		"http://127.0.0.1:3000",
 		"--save",
-		"/tmp/dct/save.json",
+		savePath,
 	]);
 });
 
-test("buildPaletteCommandArgs does not duplicate explicit palette flags", () => {
-	const args = buildPaletteCommandArgs("tick 1 --game-id override --server http://override.test", {
-		parsed: parseArgv(["--server", "http://127.0.0.1:3000", "--save", "/tmp/dct/save.json"]),
-		selectedGameId: "game-123",
-	});
+test("buildPaletteCommandArgs keeps the open save when --id names a datacenter or rack", () => {
+	for (const input of ["dc build garage --id dc-1", "racks add dc-1 0 0 C1 --id rp-1"]) {
+		assert.deepEqual(buildPaletteCommandArgs(input, { savePath }).slice(-2), ["--save", savePath], input);
+	}
+});
 
-	assert.deepEqual(args, [
+test("buildPaletteCommandArgs lets a save named in the command win", () => {
+	for (const input of ["tick 1 --game-id override", "tick 1 --id override", "tick 1 --save /tmp/other.json"]) {
+		assert.deepEqual(buildPaletteCommandArgs(input, { savePath }), input.split(" "), input);
+	}
+});
+
+test("buildPaletteCommandArgs does not duplicate explicit palette flags", () => {
+	assert.deepEqual(buildPaletteCommandArgs("tick 1 --server http://override.test", { parsed }), [
 		"tick",
 		"1",
-		"--game-id",
-		"override",
 		"--server",
 		"http://override.test",
-		"--save",
-		"/tmp/dct/save.json",
 	]);
 });

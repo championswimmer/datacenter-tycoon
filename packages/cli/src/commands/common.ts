@@ -8,7 +8,7 @@ import type { Action, GameState } from "@datacenter-tycoon/game-logic";
 
 import type { QueryParams } from "../protocol/messages.js";
 
-import type { ParsedArgv } from "../argv.js";
+import { parseArgv, type ParsedArgv } from "../argv.js";
 import { DctClient, type DctClientOptions } from "../client/client.js";
 import { resolvePaths } from "../paths.js";
 import { formatLotErrorMessage, isLotErrorCode, type LotErrorPayload } from "./lot-errors.js";
@@ -64,10 +64,30 @@ export function getNumberFlag(parsed: ParsedArgv, flag: string, fallback: number
 	return parsedNumber;
 }
 
+/** Commands whose `--id` names a datacenter or rack placement. Everywhere else it is an alias of `--game-id`. */
+const COMMANDS_WITH_OWN_ID = new Set(["dc build", "racks add"]);
+
+/** The game these arguments select by id, if any. */
+function getGameId(parsed: ParsedArgv): string | undefined {
+	const gameId = getStringFlag(parsed, "--game-id");
+	if (gameId !== undefined) {
+		return gameId;
+	}
+
+	// Command routers shift `positionals`, so read the subcommand from the original arguments.
+	const { command, positionals } = parseArgv(parsed.rawArgs);
+	return COMMANDS_WITH_OWN_ID.has(`${command} ${positionals[0]}`) ? undefined : getStringFlag(parsed, "--id");
+}
+
+/** True when the arguments name a save, rather than leaving it to the default. */
+export function selectsSave(parsed: ParsedArgv): boolean {
+	return getStringFlag(parsed, "--save") !== undefined || getGameId(parsed) !== undefined;
+}
+
 export function resolveCommandPaths(parsed: ParsedArgv): CommandPaths {
 	return resolvePaths({
 		saveOverride: getStringFlag(parsed, "--save"),
-		gameId: getStringFlag(parsed, "--game-id") ?? getStringFlag(parsed, "--id"),
+		gameId: getGameId(parsed),
 		socketOverride: getStringFlag(parsed, "--socket"),
 	});
 }

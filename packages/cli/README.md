@@ -81,10 +81,15 @@ dct online logout
 
 - `--json` — print `{ ok, data }` / `{ ok, error }` envelopes for every one-shot command
 - `--server <url>` — override the online leaderboard API target for this process (`dct online ...`, auto-sync after mutations, and TUI palette commands)
-- `--save <path>` — override savefile path
+- `--save <path>` — override savefile path (wins over `--game-id`)
+- `--game-id <id>` — use `<id>.json` in the data directory instead of `save.json`
 - `--socket <path>` — override local socket path
 - `--no-daemon` — fail instead of auto-spawning the daemon
 - `--quiet` — suppress non-JSON success text output
+
+`--id <id>` is an alias for `--game-id`, except on `dc build` and `racks add`, where it names the new datacenter or rack placement. Use `--game-id` to pick a game on those two.
+
+A running daemon keeps the save it started with, and one-shot commands talk to it whatever `--save` / `--game-id` say. Run `dct quit` before switching saves. (`new` and `load` restart the daemon themselves.)
 
 ## Verified leaderboard sync
 
@@ -113,6 +118,10 @@ Defaults:
 - Windows save: `%APPDATA%/dct/save.json`
 - Windows online profile: `%APPDATA%/dct/online-profile.json`
 - Windows socket: `\\.\pipe\dct`
+
+## TUI save selector
+
+With saves in the data directory, `dct` first asks which one to open (`save.json` is listed first); `n` starts a new game in its own `<uuid>.json`. Passing `--save` or `--game-id` skips the question. If a daemon is already running, the TUI shows that daemon's save and says so in the status line.
 
 ## TUI keymap
 

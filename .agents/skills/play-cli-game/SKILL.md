@@ -61,6 +61,7 @@ dct speed
 --json
 --socket <path>
 --save <path>
+--game-id <id>
 --no-daemon
 --quiet
 -h
@@ -605,7 +606,7 @@ dct ls contracts
 
 ### 12.1 Prefer auto-generated IDs unless you really need custom ones
 
-`dct dc build` and `dct racks add` both support `--id`, but the CLI also uses hidden game-targeting path logic internally.
+On `dct dc build` and `dct racks add`, `--id` names the new datacenter or rack placement. On other commands it is an alias for `--game-id`, which picks the save `<id>.json`. A running daemon keeps its own save regardless, so `dct quit` before switching.
 
 Safest advice for normal play:
 

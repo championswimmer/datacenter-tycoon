@@ -148,7 +148,7 @@ export function loadOrInit(savePath: string, seed: number): GameState {
 }
 
 export class GamePersistence {
-	private readonly savePath: string;
+	readonly savePath: string;
 	private readonly debounceMs: number;
 	private readonly scheduler: TimeoutScheduler;
 	private timeoutHandle?: unknown;

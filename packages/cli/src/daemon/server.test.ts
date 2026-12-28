@@ -119,11 +119,12 @@ function createRuntime() {
 }
 
 test("GameDaemonServer handles hello and invalid methods", async () => {
+	const savePath = createTempSavePath();
 	const transport = new FakeTransport();
 	const server = new GameDaemonServer({
 		transport: transport as never,
 		runtime: createRuntime(),
-		persistence: new GamePersistence({ savePath: createTempSavePath() }),
+		persistence: new GamePersistence({ savePath }),
 	});
 	await server.start();
 	const connection = createConnection(1);
@@ -136,6 +137,7 @@ test("GameDaemonServer handles hello and invalid methods", async () => {
 			daemonVersion: GameRuntime.getVersion(),
 			saveVersion: SAVE_VERSION,
 			tick: 0,
+			savePath,
 		},
 	});
 
