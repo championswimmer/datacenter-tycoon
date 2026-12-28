@@ -1,9 +1,10 @@
 import type { GameState } from "@datacenter-tycoon/game-logic";
+import path from "node:path";
 import readline from "node:readline";
 
-import type { ParsedArgv } from "../argv.js";
+import { parseArgv, type ParsedArgv } from "../argv.js";
 import { DctClient } from "../client/client.js";
-import { resolvePaths } from "../paths.js";
+import { resolveCommandPaths, selectsSave } from "../commands/common.js";
 import type { StatusView } from "../protocol/messages.js";
 import { renderLayout, type TuiTabId } from "./layout.js";
 import { autocompletePaletteInput, splitCommandLine } from "./palette.js";
@@ -69,7 +70,7 @@ export function buildPaletteCommandArgs(
 	input: string,
 	options: {
 		parsed?: ParsedArgv;
-		selectedGameId?: string;
+		savePath?: string;
 	} = {},
 ): string[] {
 	const args = splitCommandLine(input);
@@ -78,16 +79,16 @@ export function buildPaletteCommandArgs(
 	}
 
 	const inheritedArgs: string[] = [];
-	const gameId = options.selectedGameId ?? getStringFlag(options.parsed, "--game-id") ?? getStringFlag(options.parsed, "--id");
-	if (gameId && !hasArgValue(args, "--game-id") && !hasArgValue(args, "--id")) {
-		inheritedArgs.push("--game-id", gameId);
-	}
-
-	for (const flag of ["--server", "--socket", "--save"] as const) {
+	for (const flag of ["--server", "--socket"] as const) {
 		const value = getStringFlag(options.parsed, flag);
 		if (value && !hasArgValue(args, flag)) {
 			inheritedArgs.push(flag, value);
 		}
+	}
+
+	// A save named in the command itself wins over the one the TUI has open.
+	if (options.savePath && !selectsSave(parseArgv(args))) {
+		inheritedArgs.push("--save", options.savePath);
 	}
 
 	return [...args, ...inheritedArgs];
@@ -97,7 +98,7 @@ export async function executePaletteCommand(
 	input: string,
 	options: {
 		parsed?: ParsedArgv;
-		selectedGameId?: string;
+		savePath?: string;
 	} = {},
 ): Promise<string> {
 	const args = buildPaletteCommandArgs(input, options);
@@ -122,8 +123,9 @@ export async function executePaletteCommand(
 	}
 }
 
-export async function runTui(parsed?: ParsedArgv): Promise<void> {
-	const selectedGameId = await selectSaveTui();
+export async function runTui(parsed: ParsedArgv = parseArgv([])): Promise<void> {
+	// --save / --game-id / --id already say which game; only ask when none is given.
+	const chosenSavePath = selectsSave(parsed) ? resolveCommandPaths(parsed).savePath : await selectSaveTui();
 
 	const stdin = process.stdin;
 	const stdout = process.stdout;
@@ -143,12 +145,22 @@ export async function runTui(parsed?: ParsedArgv): Promise<void> {
 		return;
 	}
 
-	const paths = resolvePaths({ gameId: selectedGameId });
-	const client = new DctClient({ socketPath: paths.socketPath, savePath: paths.savePath });
+	const paths = resolveCommandPaths(parsed);
+	let openSavePath = chosenSavePath ?? paths.savePath;
+	const client = new DctClient({ socketPath: paths.socketPath, savePath: openSavePath });
+	// A daemon that was already running keeps its own save, so ask it which one is on screen.
+	const refreshOpenSavePath = async () => {
+		const hello = await client.handshake().catch(() => undefined);
+		openSavePath = hello?.savePath ?? openSavePath;
+	};
 	let snapshot: GameState | undefined;
 	let status: StatusView | undefined;
 	try {
 		await client.connect();
+		await refreshOpenSavePath();
+		if (chosenSavePath && path.resolve(chosenSavePath) !== path.resolve(openSavePath)) {
+			statusLine = `Daemon already has ${path.basename(openSavePath)} open. Run 'dct quit' to switch.`;
+		}
 		status = (await client.query({ kind: "status" })) as StatusView;
 		snapshot = (await client.query({ kind: "snapshot" })) as GameState;
 	} catch {
@@ -226,7 +238,8 @@ export async function runTui(parsed?: ParsedArgv): Promise<void> {
 						paletteHistory = [...paletteHistory, command];
 						paletteHistoryIndex = paletteHistory.length;
 					}
-					statusLine = await executePaletteCommand(command, { parsed, selectedGameId });
+					await refreshOpenSavePath();
+					statusLine = await executePaletteCommand(command, { parsed, savePath: openSavePath });
 					paletteInput = "";
 					render();
 					return;

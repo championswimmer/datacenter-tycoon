@@ -15,6 +15,7 @@ const GLOBAL_FLAGS = [
 	"--server",
 	"--socket",
 	"--save",
+	"--game-id",
 	"--no-daemon",
 	"--quiet",
 	"-h",

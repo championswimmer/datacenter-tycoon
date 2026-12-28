@@ -1,4 +1,5 @@
 import { EventEmitter } from "node:events";
+import path from "node:path";
 
 import { SAVE_VERSION } from "@datacenter-tycoon/game-logic";
 
@@ -236,6 +237,7 @@ export class GameDaemonServer extends EventEmitter<{ shutdownRequested: [] }> {
 			daemonVersion: GameRuntime.getVersion(),
 			saveVersion: SAVE_VERSION,
 			tick: this.runtime.getSnapshot().tick,
+			savePath: path.resolve(this.persistence.savePath),
 		};
 	}
 

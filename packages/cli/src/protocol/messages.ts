@@ -94,6 +94,8 @@ export interface HelloResult {
 	daemonVersion: string;
 	saveVersion: number;
 	tick: number;
+	/** Absolute path of the save the daemon has open. Absent from daemons started by an older CLI. */
+	savePath?: string;
 }
 
 export interface SnapshotQuery {

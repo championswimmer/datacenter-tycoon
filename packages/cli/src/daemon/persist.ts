@@ -62,7 +62,8 @@ function serializeSession(session: PersistedGameSession): string {
 	} satisfies PersistedGameEnvelope);
 }
 
-function deserializeSession(raw: string): PersistedGameSession {
+/** Reads either save format: the daemon's envelope or a bare game-logic save. */
+export function deserializeSession(raw: string): PersistedGameSession {
 	const parsed = JSON.parse(raw) as unknown;
 
 	if (isPersistedGameEnvelope(parsed)) {
@@ -132,7 +133,7 @@ export function loadOrInit(savePath: string, seed: number): GameState {
 }
 
 export class GamePersistence {
-	private readonly savePath: string;
+	readonly savePath: string;
 	private readonly debounceMs: number;
 	private readonly scheduler: TimeoutScheduler;
 	private timeoutHandle?: unknown;

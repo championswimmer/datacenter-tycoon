@@ -1,9 +1,14 @@
+import crypto from "node:crypto";
 import readline from "node:readline";
 import fs from "node:fs";
 import path from "node:path";
-import { deserialize } from "@datacenter-tycoon/game-logic";
+import { deserializeSession } from "../daemon/persist.js";
 import { resolvePaths } from "../paths.js";
 
+/**
+ * Returns the path of the save to open: the chosen file, or a new slot for "new game".
+ * Undefined when there is nothing to choose from.
+ */
 export async function selectSaveTui(): Promise<string | undefined> {
   const paths = resolvePaths();
   const dataDir = paths.dataDir;
@@ -17,14 +22,13 @@ export async function selectSaveTui(): Promise<string | undefined> {
     return undefined;
   }
 
-  const saves: { file: string; gameId: string; tick: number; cash: number; playerName: string }[] = [];
+  const saves: { file: string; tick: number; cash: number; playerName: string }[] = [];
   for (const file of files) {
     try {
       const content = fs.readFileSync(path.join(dataDir, file), "utf8");
-      const state = deserialize(content);
+      const { state } = deserializeSession(content);
       saves.push({
         file,
-        gameId: state.gameId,
         tick: state.tick,
         cash: state.player.cash,
         playerName: state.player.name,
@@ -38,9 +42,10 @@ export async function selectSaveTui(): Promise<string | undefined> {
     return undefined;
   }
 
-  // Sort by most recent (not perfect as it's just based on file name or creation date, 
-  // but let's assume if they have multiple they want a list)
-  
+  // The default save goes first, so Enter opens what `dct` opens without a selector.
+  const defaultFile = path.basename(paths.savePath);
+  saves.sort((a, b) => Number(b.file === defaultFile) - Number(a.file === defaultFile));
+
   const stdin = process.stdin;
   const stdout = process.stdout;
   const wasRaw = stdin.isRaw;
@@ -77,10 +82,11 @@ export async function selectSaveTui(): Promise<string | undefined> {
       } else if (key.name === "return") {
         cleanup();
         const selected = saves[cursor];
-        resolve(selected?.gameId);
+        resolve(selected && path.join(dataDir, selected.file));
       } else if (key.name === "n") {
         cleanup();
-        resolve(undefined);
+        // The daemon creates a game when the file does not exist yet.
+        resolve(resolvePaths({ gameId: crypto.randomUUID() }).savePath);
       } else if (key.name === "q" || (key.ctrl && key.name === "c")) {
         cleanup();
         process.exit(0);

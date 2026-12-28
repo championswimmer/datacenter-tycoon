@@ -1,10 +1,9 @@
 import fs from "node:fs";
 import path from "node:path";
 
-import { deserialize } from "@datacenter-tycoon/game-logic";
-
 import type { ParsedArgv } from "../argv.js";
 import { DctClient } from "../client/client.js";
+import { deserializeSession } from "../daemon/persist.js";
 import type {
 	CatalogResult,
 	DatacenterListItem,
@@ -70,7 +69,7 @@ async function listSaves(parsed: ParsedArgv): Promise<void> {
 	for (const file of files) {
 		try {
 			const content = fs.readFileSync(path.join(dataDir, file), "utf8");
-			const state = deserialize(content);
+			const { state } = deserializeSession(content);
 			saves.push({
 				file,
 				gameId: state.gameId,
