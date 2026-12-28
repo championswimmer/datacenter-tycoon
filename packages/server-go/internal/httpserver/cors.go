@@ -6,9 +6,9 @@ import (
 	"strings"
 )
 
-// The TS server registers @elysiajs/cors with an explicit origin list, methods GET/POST/OPTIONS and
-// allowedHeaders "content-type, x-forwarded-for". The plugin has several observable quirks that are
-// replicated here (verified against the real plugin):
+// CORS uses an explicit origin list, methods GET/POST/OPTIONS and allowed headers
+// "content-type, x-forwarded-for". The observable behavior has several quirks that are part of the
+// public contract:
 //
 //   - access-control-allow-credentials: true, access-control-allow-headers and vary: Origin are sent
 //     on every response (including errors/404/429), with or without an Origin header.
@@ -38,7 +38,7 @@ func newCORSPolicy(origins []string) *corsPolicy {
 	return p
 }
 
-// matches mirrors the plugin's processOrigin for string origins.
+// matches reports whether an Origin header matches one configured origin string.
 func (p *corsPolicy) matches(from string) bool {
 	if p.set[from] {
 		return true

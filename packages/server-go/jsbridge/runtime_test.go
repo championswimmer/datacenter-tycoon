@@ -59,7 +59,7 @@ func TestMetadata(t *testing.T) {
 	}
 }
 
-func TestGoldenParityWithBun(t *testing.T) {
+func TestGoldenParity(t *testing.T) {
 	g := loadGolden(t)
 	rt := newRT(t)
 	state, err := rt.Genesis(g.Desc)
@@ -98,7 +98,7 @@ func TestCanonicalJSON(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// localeCompare ordering (same as Bun/JSC): a < b < B
+	// localeCompare ordering as in the committed hashes: a < b < B
 	if got != `{"a":[{"y":true,"z":null}],"b":1,"B":"x"}` {
 		t.Fatalf("got %s", got)
 	}

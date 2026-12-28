@@ -56,13 +56,13 @@ func TestPrefersPostgresWhenDatabaseURLPresent(t *testing.T) {
 func TestAlwaysIncludesFirstPartyProductionOrigin(t *testing.T) {
 	c, err := Load(map[string]string{
 		"NODE_ENV": "production", "PORT": "3000", "DATABASE_URL": "postgres://127.0.0.1:5432/dt",
-		"CORS_ALLOWED_ORIGINS": "https://dctycoon-api-production.up.railway.app",
+		"CORS_ALLOWED_ORIGINS": "https://dctycoon-api-v2-production.up.railway.app",
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	want := []string{
-		"https://dctycoon-api-production.up.railway.app",
+		"https://dctycoon-api-v2-production.up.railway.app",
 		"https://dctycoon.arnav.tech",
 	}
 	if !reflect.DeepEqual(c.CORSAllowedOrigins, want) {

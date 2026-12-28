@@ -41,36 +41,28 @@ If you are a human developer or an AI coding agent looking to contribute to the 
 
 ## Backend leaderboard service
 
-The production backend is the Go server in [`packages/server-go`](./packages/server-go) (default API: `https://dctycoon-api-v2-production.up.railway.app`). The original TypeScript server in [`packages/server`](./packages/server) is **deprecated** (v1, no longer deployed) and kept only for local dev/reference.
-
-Useful commands:
+The backend is the Go server in [`packages/server-go`](./packages/server-go) (default API: `https://dctycoon-api-v2-production.up.railway.app`). Running it locally needs **Go** (version in [`go.mod`](./packages/server-go/go.mod)) on top of Node + npm.
 
 ```bash
-npm run dev:server
-npm run build:server
-npm run typecheck:server
-npm run test:server
-npm run check:migrations:server
-npm run ci:server
+npm run dev:server           # go run ./cmd/server on http://localhost:3000
+npm run test:api-contract    # HTTP contract tests against a running server (see the server README for its env)
+cd packages/server-go && go test ./...
 ```
-
-The monorepo still uses **Node + npm** at the root, but the `packages/server` workspace now expects **Bun >= 1.3.14** for server-specific runtime, migration, and test commands. If Bun is missing, the root `*:server` wrappers will fail when they delegate into the server workspace. In local development, the server now defaults to **file-backed PGlite** under `packages/server/.data/pglite` unless you explicitly set `DATABASE_URL` to point at a real Postgres instance.
 
 ## Local online dev loop
 
 Use these commands when working on leaderboard registration or leaderboard sync across the web client and backend:
 
 ```bash
-cp packages/server/.env.example packages/server/.env.local
 cp packages/web/.env.example packages/web/.env.local   # optional production/staging override example
 npm run dev:online                                     # starts the local server and Vite web app together
 ```
 
 What each package expects:
 
-- `npm run dev:server` starts the Bun + Elysia backend and defaults to file-backed PGlite.
+- `npm run dev:server` starts the Go API in memory: players and runs are lost when it stops. Set `DATABASE_URL` to use a real Postgres instance (run `go run ./cmd/migrate` in `packages/server-go` first).
 - `npm run dev:web` targets `http://localhost:3000` automatically in development when `VITE_API_BASE_URL` is omitted.
 - Production web builds from this repo now default to `https://dctycoon-api-v2-production.up.railway.app` via `packages/web/.env.production`; override `VITE_API_BASE_URL` only when you need a different backend or intentionally want an offline build.
 - `dct online login --username <name> --server http://localhost:3000` registers a CLI identity against the same local backend, and subsequent mutating CLI commands can auto-sync leaderboard summaries.
 
-Deployment notes for the live API are in [`packages/server-go/README.md`](./packages/server-go/README.md). The legacy TS server's docs ([`packages/server/README.md`](./packages/server/README.md)) are historical.
+Configuration and deployment notes for the API are in [`packages/server-go/README.md`](./packages/server-go/README.md).

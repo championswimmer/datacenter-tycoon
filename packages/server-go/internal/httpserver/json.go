@@ -24,7 +24,7 @@ func marshalJSON(v any) ([]byte, error) {
 }
 
 // writeJSON writes a JSON response. For HEAD requests the body is omitted but Content-Length kept,
-// matching Elysia's automatic HEAD handling.
+// which is the standard HEAD behavior.
 func writeJSON(w http.ResponseWriter, r *http.Request, status int, v any) {
 	_, span := telemetry.StartSpan(r.Context(), "http.response.write")
 	defer func() { span.End(nil) }()

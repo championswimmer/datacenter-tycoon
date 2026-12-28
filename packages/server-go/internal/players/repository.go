@@ -6,7 +6,7 @@ import (
 	"time"
 )
 
-// PlayersRepository mirrors the TS interface. Find* return (nil, nil) when not found.
+// PlayersRepository stores registered players. Find* return (nil, nil) when not found.
 // TouchPlayer with a zero seenAt uses time.Now().
 type PlayersRepository interface {
 	FindByNormalizedUsername(ctx context.Context, normalizedUsername string) (*RegisteredPlayer, error)

@@ -1,5 +1,4 @@
-// Command check-migrations validates the embedded migrations. Mirrors
-// packages/server/src/db/check-migrations.ts.
+// Command check-migrations validates the embedded migrations.
 package main
 
 import (

@@ -14,7 +14,7 @@ import (
 	"github.com/championswimmer/datacenter-tycoon/server-go/jsbridge"
 )
 
-// VerificationConfig mirrors ServerConfig["leaderboardVerification"].
+// VerificationConfig holds the leaderboard verification settings.
 type VerificationConfig struct {
 	ProtocolVersion string
 	RulesetID       string
@@ -32,7 +32,7 @@ type Engine interface {
 
 var _ Engine = (*jsbridge.Runtime)(nil)
 
-// VerifiedCheckpointResponse is the body of a successful submission (key order as TS).
+// VerifiedCheckpointResponse is the body of a successful submission (key order is part of the API).
 type VerifiedCheckpointResponse struct {
 	Created   bool               `json:"created"`
 	RootHash  string             `json:"rootHash"`
@@ -53,7 +53,7 @@ func strPtrEq(a, b *string) bool {
 	return *a == *b
 }
 
-// SubmitVerifiedCheckpoint mirrors submitVerifiedCheckpoint.
+// SubmitVerifiedCheckpoint replays a checkpoint and commits the new verified head.
 func SubmitVerifiedCheckpoint(
 	ctx context.Context, engine Engine, repo LeaderboardRepository,
 	player *players.RegisteredPlayer, submission *VerifiedRunCheckpointSubmission, cfg VerificationConfig,

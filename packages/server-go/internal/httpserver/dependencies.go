@@ -13,11 +13,11 @@ import (
 	"github.com/championswimmer/datacenter-tycoon/server-go/jsbridge"
 )
 
-// ServicesFactory builds default services for a config (mirrors ServerServicesFactory).
+// ServicesFactory builds default services for a config.
 type ServicesFactory func(cfg config.Config) Dependencies
 
 // ResolveDependencies fills every nil dependency from the factory output, keeping explicit
-// overrides (mirrors resolveAppDependencies). Unlike the TS spread, an explicit nil cannot be told
+// overrides. An explicit nil cannot be told
 // apart from "unset", so tests that want no rate limiter should use a factory that returns none.
 func ResolveDependencies(deps Dependencies, cfg config.Config, factory ServicesFactory) Dependencies {
 	if factory == nil {

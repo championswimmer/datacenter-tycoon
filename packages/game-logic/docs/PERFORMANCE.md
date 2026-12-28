@@ -150,7 +150,7 @@ As of save version `12`, serialized saves persist only canonical `contracts` and
 ### Compatibility risk
 
 - External tooling that directly inspects raw save JSON must not assume `contractMarket` or `activeContracts` are present in newly written saves.
-- Runtime code inside `game-logic`, `web`, `cli`, or `server` should continue to treat those arrays as derived compatibility views and prefer lifecycle selectors over direct persisted-state coupling.
+- Runtime code inside `game-logic`, `web`, or `cli` should continue to treat those arrays as derived compatibility views and prefer lifecycle selectors over direct persisted-state coupling.
 
 ## Notes
 
