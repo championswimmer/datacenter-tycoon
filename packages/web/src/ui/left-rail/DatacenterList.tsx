@@ -32,9 +32,13 @@ export function DatacenterList({ currentRoute, onOpenRegions, onOpenFinances }: 
   const fabricSummaries = useSelector(selectAllDatacenterFabricSummaries);
   const regions      = useSelector(selectRegions);
 
-  const selectedDcId = currentRoute.view === "dc" ? currentRoute.dcId : null;
-
-  const openContracts = () => navigate({ view: "contracts" });
+  const currentDatacenterId = currentRoute.view === "dc"
+    ? currentRoute.dcId
+    : currentRoute.view === "contracts"
+      ? currentRoute.currentDatacenterId
+      : undefined;
+  const selectedDcId = currentDatacenterId ?? null;
+  const openContracts = () => navigate({ view: "contracts", currentDatacenterId });
   const isContractsRoute = currentRoute.view === "contracts";
   const isFinancesRoute = currentRoute.view === "finances";
 

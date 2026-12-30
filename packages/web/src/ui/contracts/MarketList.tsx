@@ -64,7 +64,12 @@ function fitDisplayStatus(
   return fitStatus;
 }
 
-export function MarketList({ contractViews }: { contractViews: MarketContractView[] }) {
+interface MarketListProps {
+  contractViews: MarketContractView[];
+  currentDatacenterId?: string;
+}
+
+export function MarketList({ contractViews, currentDatacenterId }: MarketListProps) {
   const datacenterCount = useSelector(selectAllDatacenters).length;
   const tick = useSelector(selectTick);
   const subtick = useSelector(selectSubtick);
@@ -178,7 +183,19 @@ export function MarketList({ contractViews }: { contractViews: MarketContractVie
             {!isAccepting ? (
               <button
                 className={styles.acceptBtn}
-                onClick={() => setAccepting(contract.id)}
+                onClick={() => {
+                  const currentDatacenterOption = currentDatacenterId
+                    ? view.eligibleAssignmentOptions.find(
+                        (option) => option.dcId === currentDatacenterId && option.fits,
+                      )
+                    : undefined;
+
+                  if (currentDatacenterOption) {
+                    handleAccept(contract.id, currentDatacenterOption.dcId);
+                  } else {
+                    setAccepting(contract.id);
+                  }
+                }}
                 disabled={fit !== "fits" || datacenterCount === 0}
               >
                 ACCEPT CONTRACT

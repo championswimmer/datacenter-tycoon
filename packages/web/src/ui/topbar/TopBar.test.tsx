@@ -227,6 +227,42 @@ describe("TopBar", () => {
     expect(window.location.hash).toBe("#/contracts");
   });
 
+  it("preserves the current datacenter when opening contracts", () => {
+    const base = newGame(42, { playerName: "Acme Corp" });
+    const warnedState: GameState = {
+      ...base,
+      contractMarket: [{
+        id: "contract-context" as Contract["id"],
+        name: "Contextual Offer",
+        requirements: { vCpu: 1, ramGb: 0, storageTb: 0, gpuFlops: 0 },
+        monthlyPayment: 1000,
+        penaltyPerMonth: 100,
+        termMonths: 1,
+        slaTargetPercent: 90,
+        currentSlaWindow: { sampledDays: 0, servedDays: 0, failedDays: 0 },
+        lifecycleState: "market_open",
+        status: "offered",
+        urgency: "standard",
+        tier: 1,
+        offeredAtTick: 0,
+        expiresAtTick: 1,
+      }],
+    };
+
+    render(
+      <Wrapper state={warnedState}>
+        <TopBar
+          speed={1}
+          onSpeedChange={() => {}}
+          currentDatacenterId="dc-current"
+        />
+      </Wrapper>,
+    );
+
+    fireEvent.click(screen.getByTitle("Open contracts"));
+    expect(window.location.hash).toBe("#/contracts/dc-current");
+  });
+
   it("shows a link to the other client only when one is given (2D passes Play in 3D, the 3D client passes none)", () => {
     const { rerender } = render(
       <Wrapper>

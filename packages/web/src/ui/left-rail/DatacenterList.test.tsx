@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { DATACENTER_CATALOG, newGame, reduce } from "@datacenter-tycoon/game-logic";
 import { createGameStore } from "../../store/gameStore.js";
 import { StoreProvider } from "../../store/storeContext.js";
@@ -139,6 +139,26 @@ describe("DatacenterList", () => {
     const button = screen.getByTitle("Open contracts market");
     button.dispatchEvent(new MouseEvent("click", { bubbles: true }));
     expect(window.location.hash).toBe("#/contracts");
+  });
+
+  it("preserves the current datacenter when navigating to contracts", () => {
+    const base = newGame(42);
+    const dcId = nextDcId();
+    const state = reduce(base, {
+      type: "BuildDatacenter",
+      specId: DATACENTER_CATALOG.garage!.id,
+      dcId,
+      regionId: base.map.regions[0]!.id,
+    });
+
+    render(
+      <Wrapper state={state}>
+        <DatacenterList currentRoute={{ view: "dc", dcId, tab: "floor" }} />
+      </Wrapper>,
+    );
+
+    fireEvent.click(screen.getByTitle("Open contracts market"));
+    expect(window.location.hash).toBe(`#/contracts/${dcId}`);
   });
 
   it("renders a finances button that navigates to the finances screen", () => {

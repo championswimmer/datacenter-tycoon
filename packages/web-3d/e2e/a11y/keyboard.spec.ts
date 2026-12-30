@@ -180,10 +180,8 @@ test("full build loop with the keyboard only", async ({ page, baseURL }) => {
   test.info().annotations.push({ type: "contract", description: canAccept ? "accepted with the keyboard" : "no offer fits the new racks yet" });
   if (canAccept) {
     await press(page, accept);
-    // The assignment step offers the datacenter to serve it from.
-    const assign = page.getByText("click to accept").first();
-    const assignButton = assign.locator("xpath=ancestor-or-self::button[1]");
-    await press(page, assignButton);
+    // The current hall is a fitting assignment target, so acceptance is immediate.
+    await expect(page.getByText("click to accept")).toHaveCount(0);
     await expect(page.getByTestId("hud-panel-contracts")).toContainText(/ACTIVE\s*1/);
   }
   await page.keyboard.press("Escape");

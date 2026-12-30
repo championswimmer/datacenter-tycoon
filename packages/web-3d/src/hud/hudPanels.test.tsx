@@ -1,5 +1,6 @@
 import { createGameStore } from "@datacenter-tycoon/web/store/gameStore";
 import { StoreProvider } from "@datacenter-tycoon/web/store/storeContext";
+import { summarizeOpenMarketContractFits, type GameState } from "@datacenter-tycoon/game-logic";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 import { isModalDialogOpen } from "../engine/inputBlock.js";
@@ -15,8 +16,11 @@ beforeEach(() => {
   window.localStorage?.clear?.();
 });
 
-function renderHud(route: HudProps["route"] = { scene: "hall", datacenterId: HALL_DC }) {
-  const store = createGameStore(createHallState({ racks: 6 }));
+function renderHud(
+  route: HudProps["route"] = { scene: "hall", datacenterId: HALL_DC },
+  state: GameState = createHallState({ racks: 6 }),
+) {
+  const store = createGameStore(state);
   const view = render(
     <StoreProvider store={store}>
       <Hud route={route} projection="perspective" onProjectionChange={() => undefined} />
@@ -28,6 +32,10 @@ function renderHud(route: HudProps["route"] = { scene: "hall", datacenterId: HAL
 describe("hash → panel mapping (#144)", () => {
   it("maps the shared 2D routes to HUD actions", () => {
     expect(panelForHash("#/contracts")).toEqual({ type: "open", panel: { kind: "contracts" } });
+    expect(panelForHash("#/contracts/dc-1")).toEqual({
+      type: "open",
+      panel: { kind: "contracts", currentDatacenterId: "dc-1" },
+    });
     expect(panelForHash("#/finances")).toEqual({ type: "open", panel: { kind: "finances" } });
     expect(panelForHash("#/log")).toEqual({ type: "open", panel: { kind: "log" } });
     expect(panelForHash("#/map")).toEqual({ type: "scene", route: { scene: "world" } });
@@ -73,6 +81,60 @@ describe("HUD management panels (#144)", () => {
     renderHud({ scene: "world" });
     expect(screen.queryByTestId("hud-open-resources")).toBeNull();
     expect(screen.getByTestId("hud-open-contracts")).toBeTruthy();
+  });
+
+  it("accepts a fitting market contract into the active hall in one click without a datacenter selector", () => {
+    const hallState = createHallState({ racks: 6 });
+    const fittingContract = summarizeOpenMarketContractFits(hallState).find(
+      (summary) => summary.fitStatus === "fits" && summary.fittingDcIds.includes(HALL_DC),
+    );
+    expect(fittingContract).toBeDefined();
+
+    const state = {
+      ...hallState,
+      contracts: hallState.contracts.filter((contract) => contract.id === fittingContract!.contractId),
+      contractMarket: hallState.contractMarket.filter((contract) => contract.id === fittingContract!.contractId),
+      activeContracts: [],
+    };
+    const { store } = renderHud({ scene: "hall", datacenterId: HALL_DC }, state);
+
+    fireEvent.click(screen.getByTestId("hud-open-contracts"));
+    fireEvent.click(screen.getByRole("button", { name: "ACCEPT CONTRACT" }));
+
+    expect(screen.queryByText("Click an eligible datacenter to accept this contract:")).toBeNull();
+    expect(store.getState().activeContracts.find((contract) => contract.id === fittingContract!.contractId)?.assignedDcId).toBe(
+      HALL_DC,
+    );
+  });
+
+  it("preserves a contextual 2D contracts handoff from world through one-click acceptance and hall normalization", async () => {
+    const hallState = createHallState({ racks: 6 });
+    const fittingContract = summarizeOpenMarketContractFits(hallState).find(
+      (summary) => summary.fitStatus === "fits" && summary.fittingDcIds.includes(HALL_DC),
+    );
+    expect(fittingContract).toBeDefined();
+    const state = {
+      ...hallState,
+      contracts: hallState.contracts.filter((contract) => contract.id === fittingContract!.contractId),
+      contractMarket: hallState.contractMarket.filter((contract) => contract.id === fittingContract!.contractId),
+      activeContracts: [],
+    };
+    const { store } = renderHud({ scene: "world" }, state);
+
+    act(() => {
+      window.location.hash = `/contracts/${HALL_DC}`;
+    });
+
+    await waitFor(() => {
+      expect(screen.getByTestId("hud-panel-contracts")).toBeTruthy();
+      expect(window.location.hash).toBe(`#/dc/${HALL_DC}`);
+    });
+    fireEvent.click(screen.getByRole("button", { name: "ACCEPT CONTRACT" }));
+
+    expect(screen.queryByText("Click an eligible datacenter to accept this contract:")).toBeNull();
+    expect(store.getState().activeContracts.find((contract) => contract.id === fittingContract!.contractId)?.assignedDcId).toBe(
+      HALL_DC,
+    );
   });
 
   it("a shared component navigating to #/contracts opens the panel and the URL returns to the scene route", async () => {

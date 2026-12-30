@@ -36,12 +36,15 @@ export function HudPanelHost({ panel, route, onOpen, onClose }: HudPanelHostProp
           />
         </HudDialog>
       );
-    case "contracts":
+    case "contracts": {
+      const currentDatacenterId =
+        panel.currentDatacenterId ?? (route.scene === "hall" ? route.datacenterId : undefined);
       return (
         <HudDialog title="Contracts" onClose={onClose} testId="hud-panel-contracts">
-          <ContractsPage />
+          <ContractsPage {...(currentDatacenterId ? { currentDatacenterId } : {})} />
         </HudDialog>
       );
+    }
     case "finances":
       return (
         <HudDialog title="Finances" onClose={onClose} testId="hud-panel-finances">
