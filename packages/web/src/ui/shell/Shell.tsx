@@ -50,6 +50,11 @@ export function Shell({ shouldAutoOpenTutorial = false, onSwitchTo3d }: ShellPro
   const startClock = useCallback(() => setSpeed(1), [setSpeed]);
 
   const route       = useRoute();
+  const currentDatacenterId = route.view === "dc"
+    ? route.dcId
+    : route.view === "contracts"
+      ? route.currentDatacenterId
+      : undefined;
   const datacenters = useSelector(selectAllDatacenters);
   const hasNoDatacenters = datacenters.length === 0;
   useIdlePrefetch(SHELL_IDLE_PREFETCH);
@@ -57,7 +62,11 @@ export function Shell({ shouldAutoOpenTutorial = false, onSwitchTo3d }: ShellPro
   useEffect(() => {
     if (hasNoDatacenters) void MapView.preload();
   }, [hasNoDatacenters]);
-  const routeKey = route.view === "dc" ? `${route.view}:${route.dcId}:${route.tab}` : route.view;
+  const routeKey = route.view === "dc"
+    ? `${route.view}:${route.dcId}:${route.tab}`
+    : route.view === "contracts"
+      ? `${route.view}:${route.currentDatacenterId ?? "global"}`
+      : route.view;
 
   // Keep the current route valid as sessions change.
   useEffect(() => {
@@ -149,6 +158,7 @@ export function Shell({ shouldAutoOpenTutorial = false, onSwitchTo3d }: ShellPro
         onOpenTutorial={openTutorial}
         highlightPlay={startNudge.active}
         underBar={<StartTimelineNudge active={startNudge.active} onStart={startClock} onDismiss={startNudge.dismiss} />}
+        currentDatacenterId={currentDatacenterId}
         alternateClient={{
           label: "3D",
           href: playIn3dUrl(),
@@ -183,7 +193,7 @@ export function Shell({ shouldAutoOpenTutorial = false, onSwitchTo3d }: ShellPro
         {/* ── Main viewport ── */}
         <main className={styles.viewport}>
           <MainContent
-            key={route.view === "dc" ? `dc-${route.dcId}` : route.view}
+            key={routeKey}
             route={route}
             datacenters={datacenters}
             onNewDatacenter={openMap}
@@ -270,7 +280,10 @@ function MainContent({ route, datacenters, onNewDatacenter }: MainContentProps) 
     case "finances":
       return (
         <Suspense fallback={<PanelFallback />}>
-          <LazyPage view={route.view} />
+          <LazyPage
+            view={route.view}
+            currentDatacenterId={route.view === "contracts" ? route.currentDatacenterId : undefined}
+          />
         </Suspense>
       );
 
@@ -290,10 +303,16 @@ function MainContent({ route, datacenters, onNewDatacenter }: MainContentProps) 
   }
 }
 
-function LazyPage({ view }: { view: "contracts" | "map" | "finances" }) {
+function LazyPage({
+  view,
+  currentDatacenterId,
+}: {
+  view: "contracts" | "map" | "finances";
+  currentDatacenterId?: string;
+}) {
   switch (view) {
     case "contracts":
-      return <ContractsPage />;
+      return <ContractsPage currentDatacenterId={currentDatacenterId} />;
     case "map":
       return <MapView />;
     case "finances":

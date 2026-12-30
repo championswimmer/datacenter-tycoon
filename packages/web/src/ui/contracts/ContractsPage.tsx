@@ -31,7 +31,11 @@ const FILTER_LABELS: Record<FilterKey, string> = {
   anchor: "LONG TERM",
 };
 
-export function ContractsPage() {
+interface ContractsPageProps {
+  currentDatacenterId?: string;
+}
+
+export function ContractsPage({ currentDatacenterId }: ContractsPageProps = {}) {
   const [tab, setTab] = useState<ContractsTab>("market");
   const [sortKey, setSortKey] = useState<SortKey>("expiry");
   const [sortDir, setSortDir] = useState<"asc" | "desc">("asc");
@@ -181,7 +185,12 @@ export function ContractsPage() {
       )}
 
       <div className={styles.content} role="tabpanel">
-        {tab === "market" && <MarketList contractViews={filteredAndSorted} />}
+        {tab === "market" && (
+          <MarketList
+            contractViews={filteredAndSorted}
+            currentDatacenterId={currentDatacenterId}
+          />
+        )}
         {tab === "active" && <ActiveList />}
         {tab === "history" && <CompletedList />}
       </div>

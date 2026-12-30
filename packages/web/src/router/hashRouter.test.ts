@@ -10,6 +10,7 @@ const cases: Array<[string, Route]> = [
   ["#/dc/dc-abc/contracts", { view: "dc", dcId: "dc-abc", tab: "contracts" }],
   ["#/dc/dc-abc",           { view: "dc", dcId: "dc-abc", tab: "floor" }],
   ["#/contracts",           { view: "contracts" }],
+  ["#/contracts/dc-abc",    { view: "contracts", currentDatacenterId: "dc-abc" }],
   ["#/finances",            { view: "finances" }],
   ["#/log",                 { view: "log" }],
   ["#/__theme",             { view: "theme-playground" }],
@@ -32,6 +33,12 @@ describe("routeToHash", () => {
 
   it("round-trips contracts route", () => {
     const route: Route = { view: "contracts" };
+    expect(parseRoute(routeToHash(route))).toEqual(route);
+  });
+
+  it("round-trips contextual contracts route", () => {
+    const route: Route = { view: "contracts", currentDatacenterId: "dc-123" };
+    expect(routeToHash(route)).toBe("#/contracts/dc-123");
     expect(parseRoute(routeToHash(route))).toEqual(route);
   });
 

@@ -13,7 +13,7 @@ import type { SceneRoute } from "../engine/types.js";
 
 export type HudPanel =
   | { kind: "datacenters" }
-  | { kind: "contracts" }
+  | { kind: "contracts"; currentDatacenterId?: string }
   | { kind: "finances" }
   | { kind: "log" }
   /** Asset and licence credits (opened from the settings panel). */
@@ -34,7 +34,13 @@ export type HashAction =
 export function actionForRoute(route: Route): HashAction {
   switch (route.view) {
     case "contracts":
-      return { type: "open", panel: { kind: "contracts" } };
+      return {
+        type: "open",
+        panel: {
+          kind: "contracts",
+          ...(route.currentDatacenterId ? { currentDatacenterId: route.currentDatacenterId } : {}),
+        },
+      };
     case "finances":
       return { type: "open", panel: { kind: "finances" } };
     case "log":
@@ -76,6 +82,10 @@ export function useHashPanels(sceneRoute: SceneRoute, handlers: HashPanelHandler
       const target =
         action.type === "open" && action.panel.kind === "dc"
           ? { scene: "hall" as const, datacenterId: action.panel.dcId }
+          : action.type === "open" &&
+              action.panel.kind === "contracts" &&
+              action.panel.currentDatacenterId
+            ? { scene: "hall" as const, datacenterId: action.panel.currentDatacenterId }
           : action.type === "close-dc"
             ? parseSceneRoute(hash)
             : sceneRoute;

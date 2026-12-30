@@ -5,7 +5,7 @@ import { useState, useEffect } from "react";
 export type Route =
   | { view: "home" }
   | { view: "dc"; dcId: string; tab: DcTab }
-  | { view: "contracts" }
+  | { view: "contracts"; currentDatacenterId?: string }
   | { view: "finances" }
   | { view: "log" }
   | { view: "map" }
@@ -25,7 +25,11 @@ export function parseRoute(hash: string): Route {
   const [seg0, seg1, seg2] = segments;
 
   if (seg0 === "__theme") return { view: "theme-playground" };
-  if (seg0 === "contracts") return { view: "contracts" };
+  if (seg0 === "contracts") {
+    return seg1
+      ? { view: "contracts", currentDatacenterId: seg1 }
+      : { view: "contracts" };
+  }
   if (seg0 === "finances") return { view: "finances" };
   if (seg0 === "log") return { view: "log" };
   if (seg0 === "map") return { view: "map" };
@@ -44,7 +48,9 @@ export function routeToHash(route: Route): string {
   switch (route.view) {
     case "home":              return "#/";
     case "dc":                return `#/dc/${route.dcId}/${route.tab}`;
-    case "contracts":         return "#/contracts";
+    case "contracts":         return route.currentDatacenterId
+      ? `#/contracts/${route.currentDatacenterId}`
+      : "#/contracts";
     case "finances":          return "#/finances";
     case "log":               return "#/log";
     case "map":               return "#/map";

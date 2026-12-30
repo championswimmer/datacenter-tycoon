@@ -162,12 +162,15 @@ function buildWrongRegionState(): GameState {
   };
 }
 
-function renderMarket(state = buildMarketState()) {
+function renderMarket(state = buildMarketState(), currentDatacenterId?: string) {
   const store = createGameStore(state);
   const contractIds = new Set(store.getState().contractMarket.map((contract) => contract.id));
   render(
     <StoreProvider store={store}>
-      <MarketList contractViews={selectMarketContractViews(store.getState()).filter((view) => contractIds.has(view.contract.id))} />
+      <MarketList
+        contractViews={selectMarketContractViews(store.getState()).filter((view) => contractIds.has(view.contract.id))}
+        currentDatacenterId={currentDatacenterId}
+      />
     </StoreProvider>,
   );
   return store;
@@ -319,5 +322,49 @@ describe("MarketList", () => {
     expect(store.getState().contractMarket).toHaveLength(MARKET_REFRESH_SIZE);
     expect(store.getState().activeContracts).toHaveLength(1);
     expect(store.getState().activeContracts[0]?.name).toBe("Burst Compute");
+  });
+
+  it("accepts into the fitting current datacenter without opening the selector", () => {
+    const state = buildMarketState();
+    const currentDcId = state.datacenters[0]!.id;
+    const store = renderMarket(state, currentDcId);
+
+    fireEvent.click(screen.getByText("ACCEPT CONTRACT"));
+
+    expect(screen.queryByText(/Click an eligible datacenter to accept this contract/i)).toBeNull();
+    expect(store.getState().activeContracts).toHaveLength(1);
+    expect(store.getState().activeContracts[0]?.assignedDcId).toBe(currentDcId);
+  });
+
+  it("opens the selector when the current datacenter is in the wrong region", () => {
+    const state = buildRegionalAssignmentState();
+    const usaDcId = state.datacenters.find((dc) => dc.regionId.toString().startsWith("us_"))!.id;
+    const store = renderMarket(state, usaDcId);
+
+    fireEvent.click(screen.getByText("ACCEPT CONTRACT"));
+
+    expect(store.getState().activeContracts).toHaveLength(0);
+    expect(screen.getByText(/Click an eligible datacenter to accept this contract/i)).toBeTruthy();
+  });
+
+  it("opens the selector when the current datacenter has insufficient capacity", () => {
+    const state = buildRegionalAssignmentState();
+    const currentDc = state.datacenters.find((dc) => dc.regionId.toString().startsWith("eu_"))!;
+    const insufficientState: GameState = {
+      ...state,
+      contractMarket: [{
+        ...state.contractMarket[0]!,
+        regionAffinity: undefined,
+      }],
+      datacenters: state.datacenters.map((dc) => (
+        dc.id === currentDc.id ? { ...dc, placements: [] } : dc
+      )),
+    };
+    const store = renderMarket(insufficientState, currentDc.id);
+
+    fireEvent.click(screen.getByText("ACCEPT CONTRACT"));
+
+    expect(store.getState().activeContracts).toHaveLength(0);
+    expect(screen.getByText(/Click an eligible datacenter to accept this contract/i)).toBeTruthy();
   });
 });

@@ -47,6 +47,8 @@ interface TopBarProps {
   highlightPlay?: boolean;
   /** Rendered last inside the bar's container, i.e. anchored under the bar (the first-rack `StartTimelineNudge`). */
   underBar?: ReactNode;
+  /** Preserves the active 2D datacenter when opening the global contracts page. */
+  currentDatacenterId?: string;
 }
 
 // Rarely opened dialogs: their own chunks, prefetched while idle (#48).
@@ -56,7 +58,7 @@ const TOPBAR_IDLE_PREFETCH = [AudioSettingsModal.preload, ResetGameModal.preload
 
 const SPEED_LABELS: Record<Speed, string> = { 0: "⏸", 1: "▶", 2: "▶▶", 3: "▶▶▶" };
 
-export function TopBar({ speed, onSpeedChange, onOpenTutorial, alternateClient, compact = false, highlightPlay = false, underBar }: TopBarProps) {
+export function TopBar({ speed, onSpeedChange, onOpenTutorial, alternateClient, compact = false, highlightPlay = false, underBar, currentDatacenterId }: TopBarProps) {
   const fraction = useTickFraction();
   useIdlePrefetch(TOPBAR_IDLE_PREFETCH);
   const dispatch = useGameDispatch();
@@ -85,7 +87,7 @@ export function TopBar({ speed, onSpeedChange, onOpenTutorial, alternateClient, 
   const [showResetModal, setShowResetModal] = useState(false);
   const [showAudioModal, setShowAudioModal] = useState(false);
   const [statsOpen, setStatsOpen] = useState(false);
-  const openContracts = () => navigate({ view: "contracts" });
+  const openContracts = () => navigate({ view: "contracts", currentDatacenterId });
   const reliabilityBandLabel = reliability.band.toUpperCase();
   const reliabilityTrendLabel = reliability.lastDelta > 0
     ? `▲ +${reliability.lastDelta}`

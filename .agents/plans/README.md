@@ -22,6 +22,7 @@ See [`../skills/planning/SKILL.md`](../skills/planning/SKILL.md) for the full fo
 - [060 — CLI Region Upgrades](./060-cli-region-upgrades.md) — status: completed
 - [061 — Remove the TypeScript Server](./061-remove-typescript-server.md) — status: completed
 - [062 — Seamless 2D/3D Session Switching](./062-seamless-2d-3d-session-switching.md) — status: completed
+- [063 — Current Datacenter Contract Acceptance](./063-current-datacenter-contract-acceptance.md) — status: completed
 
 ## Archive
 
