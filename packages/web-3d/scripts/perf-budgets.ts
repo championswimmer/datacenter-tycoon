@@ -1,6 +1,6 @@
 /**
  * Render performance budgets (#156): loads the 1k and 5k rack fixtures headlessly in Chromium (software GL) against the
- * built app (`vite preview`, `/3d/` base) and asserts on `renderer.info` per scene and quality tier, plus a leak check
+ * built app (`vite preview`, root base) and asserts on `renderer.info` per scene and quality tier, plus a leak check
  * across scene round trips (the real-GPU complement of the counting guard in `src/sync`, #100).
  *
  *   npm run build -w @datacenter-tycoon/web-3d && npm run perf:budgets -w @datacenter-tycoon/web-3d

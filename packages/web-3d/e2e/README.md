@@ -23,10 +23,10 @@ the numbers it produces say nothing about real GPUs: see "Real-device test scrip
 | Cross-engine: the `touch/`, `a11y/` and `storage/` specs on WebKit (`webkit-iphone` = iPhone 13, `webkit-ipad` = iPad gen 7 descriptors; the engine of iOS Safari) and desktop Firefox (`firefox-desktop`). Never the screenshot baselines. Needs both builds | `npm run test:cross-engine:docker -w @datacenter-tycoon/web-3d` (CI job `web3d-cross-engine`, not required) | `playwright.config.ts` projects; `support/browser.ts` `skipWithoutWebGL`, `support/touch.ts` `hasTouchDrag` |
 | Perf budgets (draw calls, triangles, leak check) per scene and quality tier at 1k / 5k racks | `npm run perf:budgets -w @datacenter-tycoon/web-3d` | `scripts/perf-budgets.ts` |
 | Download budgets | `npm run bundle:budgets -w @datacenter-tycoon/web-3d` (after a build) | `scripts/bundle-budgets.mjs` |
-| Assembled Pages site (`/` + `/3d/`) | `bash scripts/assemble-pages.sh` (repo root) | `scripts/check-pages-layout.mjs` |
+| Assembled Pages site (`/` + `/2d/`) | `bash scripts/assemble-pages.sh` (repo root) | `scripts/check-pages-layout.mjs` |
 
 Build first (`npm run build:logic && npm run build:web3d`, plus `npm run build:web` for the 2D touch audit): the specs run against `vite preview` on port 4174, under the
-production base `/3d/`. Baselines are only valid when generated in Docker (fonts and rasteriser differ per platform); a
+production root base `/`. Baselines are only valid when generated in Docker (fonts and rasteriser differ per platform); a
 local non-Docker run is fine for debugging but will not match them. Updating a baseline is a deliberate act: say why in the
 commit message. The world shot uses the scene's default camera, so a deliberate change to world framing needs a new world baseline.
 
@@ -42,7 +42,7 @@ Specs read `window.__web3d` / `window.__web3dInteraction` / `window.__web3dProbe
 `build-loop.e2e.mjs`, `move-and-labels.e2e.mjs` and `phone.e2e.mjs` are older standalone Playwright-core scripts (not part of CI):
 
 ```bash
-npm run build -w @datacenter-tycoon/web-3d && npx vite preview --port 4173 &     # serves /3d/, the scripts default to http://localhost:4173/3d/?debug=1
+npm run build -w @datacenter-tycoon/web-3d && npx vite preview --port 4173 &     # serves /, the scripts default to http://localhost:4173/?debug=1
 PLAYWRIGHT_PKG=/path/to/package.json-with-playwright-core CHROME_PATH=/path/to/chrome \
   E2E_OUT=/tmp/shots node e2e/build-loop.e2e.mjs        # new game → build DC → hall → place racks → accept a contract
 node e2e/move-and-labels.e2e.mjs                         # two DCs, labels vs HUD, "Move on map" → MoveRackModal
@@ -54,8 +54,8 @@ node e2e/phone.e2e.mjs                                   # 390×844 touch: botto
 The matrix of devices and the results live in the plan: `.agents/plans/055-3d-isometric-client.md` → "Real-device test
 matrix (#159)". Record results there (status, date, tester, notes, fps numbers), one row per device.
 
-Setup: open `https://dctycoon.arnav.tech/3d/` (or a LAN preview: `npm run build:web3d && npx vite preview --host`, open
-`http://<lan-ip>:4174/3d/`). Start a game and build one datacenter with ~20 racks, or load a save with a big fleet.
+Setup: open `https://dctycoon.arnav.tech/` (or a LAN preview: `npm run build:web3d && npx vite preview --host`, open
+`http://<lan-ip>:4174/`). Start a game and build one datacenter with ~20 racks, or load a save with a big fleet.
 Append `?stats=1` to see fps / frame time; `?quality=low|medium|high` pins a tier (otherwise auto).
 
 1. **fps** — Open the world, the district and the hall in turn. Orbit (drag / Q-E) and zoom for 20 s in each. Note the fps

@@ -27,6 +27,7 @@ const persistMocks = vi.hoisted(() => ({
   isPersistenceReady: vi.fn<() => boolean>(),
   initPersistence: vi.fn<() => Promise<void>>(),
   isSaveOutdated: vi.fn<() => Promise<boolean>>(),
+  flushSaves: vi.fn<() => Promise<void>>(),
 }));
 
 vi.mock("./store/persist.js", () => ({
@@ -37,6 +38,7 @@ vi.mock("./store/persist.js", () => ({
   isPersistenceReady: persistMocks.isPersistenceReady,
   initPersistence: persistMocks.initPersistence,
   isSaveOutdated: persistMocks.isSaveOutdated,
+  flushSaves: persistMocks.flushSaves,
   subscribeSaveIndex: () => () => undefined,
 }));
 
@@ -186,6 +188,7 @@ beforeEach(() => {
   persistMocks.createFreshSession.mockImplementation(() => makeSession("fresh"));
   persistMocks.createLoadedSession.mockImplementation(() => makeSession("loaded"));
   persistMocks.isSaveOutdated.mockReset().mockResolvedValue(false);
+  persistMocks.flushSaves.mockReset().mockResolvedValue(undefined);
 });
 
 afterEach(() => {
@@ -208,8 +211,8 @@ describe("App start flow", () => {
     render(<App />);
 
     const link = screen.getByRole("link", { name: /play in 3d/i });
-    // Under vitest `DEV` is true, so the link targets the 3D dev server; production builds link to `/3d/`.
-    expect(link.getAttribute("href")).toMatch(/^(\/3d\/|http:\/\/localhost:5174\/)$/);
+    // Under vitest `DEV` is true, so the link targets the 3D dev server; production builds link to `/`.
+    expect(link.getAttribute("href")).toMatch(/^(\/|http:\/\/localhost:5174\/)$/);
   });
 
   it("shows Load Game, New Game, and View Leaderboard when a save exists", () => {
@@ -239,6 +242,31 @@ describe("App start flow", () => {
     });
     expect(persistMocks.getLatestSaveInfo.mock.calls.length).toBe(initialReadCount);
     expect(screen.getByTestId("shell").getAttribute("data-auto-open")).toBe("false");
+  });
+
+  it("automatically opens only the game explicitly handed off by the other client", async () => {
+    window.history.replaceState(null, "", "/?dct-resume-v1=handed-off-game#/dc/dc-1");
+    persistMocks.createLoadedSession.mockImplementation(() => makeSession("loaded"));
+
+    render(<App />);
+
+    await waitFor(() => expect(screen.getByTestId("shell")).toBeTruthy());
+    expect(persistMocks.createLoadedSession).toHaveBeenCalledWith("handed-off-game", {
+      onlineEligible: false,
+    });
+    expect(window.location.search).toBe("");
+    expect(window.location.hash).toBe("#/dc/dc-1");
+  });
+
+  it("does not silently start a fresh game when a handed-off save is missing", async () => {
+    window.history.replaceState(null, "", "/?dct-resume-v1=missing-game");
+    persistMocks.createLoadedSession.mockImplementationOnce(() => null);
+
+    render(<App />);
+
+    expect(await screen.findByText(/active game could not be resumed/i)).toBeTruthy();
+    expect(persistMocks.createFreshSession).not.toHaveBeenCalled();
+    expect(screen.queryByTestId("shell")).toBeNull();
   });
 
   it("says why a save from another version cannot be loaded, and only offers a new game", async () => {

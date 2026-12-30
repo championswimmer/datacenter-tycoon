@@ -5,7 +5,7 @@ const OUT = `${process.env.E2E_OUT ?? "/tmp"}/web3d-e2e`;
 import fs from "node:fs";
 fs.mkdirSync(OUT, { recursive: true });
 
-const url = process.argv[2] ?? "http://localhost:4173/3d/?debug=1";
+const url = process.argv[2] ?? "http://localhost:4173/?debug=1";
 const browser = await chromium.launch({
   executablePath: process.env.CHROME_PATH,
   args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist", "--no-sandbox"],

@@ -3,7 +3,7 @@
 [![Play Game ->](https://img.shields.io/badge/Play%20Game%20-%3E-2ea44f?style=for-the-badge)](https://dctycoon.arnav.tech)
 [![Codecov](https://img.shields.io/codecov/c/github/championswimmer/datacenter-tycoon?logo=codecov)](https://codecov.io/gh/championswimmer/datacenter-tycoon)
 
-[![Play in 3D ->](https://img.shields.io/badge/Play%20in%203D%20-%3E-ffb347?style=for-the-badge)](https://dctycoon.arnav.tech/3d/)
+[![Play 2D Classic ->](https://img.shields.io/badge/Play%202D%20Classic%20-%3E-ffb347?style=for-the-badge)](https://dctycoon.arnav.tech/2d/)
 
 ![](./assets/images/game-banner-001.jpg)
 
@@ -30,10 +30,10 @@ Keep an eye on your cash flow, optimize your rack configurations, and expand you
 
 ## Two clients, one game
 
-- **2D** (classic dashboard UI): <https://dctycoon.arnav.tech/>
-- **3D** (cozy low-poly isometric world, district and datacenter hall; three.js): <https://dctycoon.arnav.tech/3d/>
+- **3D default** (cozy low-poly isometric world, district and datacenter hall; three.js): <https://dctycoon.arnav.tech/>
+- **2D optional** (classic dashboard UI): <https://dctycoon.arnav.tech/2d/>
 
-Both are served from the same site, so they share your saves, player profile and leaderboard identity: start a game in one, continue it in the other. Each has a link to the other on its start screen (and in the 3D display settings). The 3D client lives in [`packages/web-3d`](./packages/web-3d).
+Both are served from the same site and share your saves, player profile and leaderboard identity. Switching from an active game flushes the exact session and opens it in the other client automatically. Each has a link to the other on its start screen and in its game HUD. The 3D client lives in [`packages/web-3d`](./packages/web-3d).
 
 ## Developer Information
 

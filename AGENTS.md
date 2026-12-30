@@ -14,8 +14,8 @@ This is a **TypeScript monorepo** using **npm workspaces**.
 datacenter-tycoon/
 ├── packages/
 │   ├── game-logic/   # Core game logic (pure TS, framework-agnostic) — START HERE for rules/sim
-│   ├── web/          # Web frontend (2D), deployed at the site root `/`
-│   ├── web-3d/       # Isometric 3D web client (three.js + React Three Fiber), deployed at `/3d/` on the same origin; render layer only, reuses web's store/dialogs
+│   ├── web/          # Optional 2D web frontend, deployed at `/2d/`
+│   ├── web-3d/       # Default isometric 3D web client (three.js + React Three Fiber), deployed at the site root `/`; render layer only, reuses web's store/dialogs
 │   ├── cli/          # Local daemon + one-shot commands + interactive terminal UI
 │   ├── desktop/      # Electron app (planned, not yet implemented)
 │   └── server-go/    # API (Go, net/http): scoring, leaderboard; runs game-logic via an embedded goja bundle

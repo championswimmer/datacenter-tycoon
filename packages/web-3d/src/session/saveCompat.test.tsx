@@ -20,7 +20,7 @@ import { SAVE_INDEX_KEY, saveKeyFor, seedSave } from "../../e2e/support/saves.js
 import App from "../App.js";
 
 /**
- * #161: the 2D client (`/`) and the 3D client (`/3d/`) are served from one origin, so they share one IndexedDB (game saves,
+ * The 3D client (`/`) and the explicit 2D client (`/2d/`) are served from one origin, so they share one IndexedDB (game saves,
  * #50) and one `localStorage` (identity and other small preferences). Both run the same `persist.ts` / `playerIdentity.ts` /
  * `useAppSession` modules; these tests pin that contract: a save and a player identity written by one client load in the
  * other, and the e2e seeding helper (which writes the pre-#50 localStorage format) is still migrated and read by `persist.ts`.
@@ -39,7 +39,7 @@ beforeEach(async () => {
   await resetPersistenceForTests();
   globalThis.indexedDB = new IDBFactory();
   localStorage.clear();
-  window.location.hash = "";
+  window.history.replaceState(null, "", "/");
 });
 
 afterEach(() => {
@@ -99,6 +99,20 @@ describe("a game and identity written by the 2D client load in the 3D app", () =
     await waitFor(() => expect(screen.getByTestId("scene-canvas")).toBeTruthy());
     // The 3D HUD shows the loaded game's company.
     await waitFor(() => expect(screen.getAllByText(/Ada 2D/).length).toBeGreaterThan(0));
+  });
+
+  it("automatically resumes the exact game in an active-client handoff", async () => {
+    const state = newGame(29, { playerName: "Resumed 2D" });
+    writeSave(state);
+    await flushSaves();
+    await reloadPage();
+    window.history.replaceState(null, "", `/?dct-resume-v1=${state.gameId}#/dc/missing`);
+
+    render(<App />);
+
+    expect(await screen.findByTestId("scene-canvas")).toBeTruthy();
+    await waitFor(() => expect(screen.getAllByText(/Resumed 2D/).length).toBeGreaterThan(0));
+    expect(window.location.search).toBe("");
   });
 });
 

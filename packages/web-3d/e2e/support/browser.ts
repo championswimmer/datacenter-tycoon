@@ -54,7 +54,7 @@ export async function installSave(context: BrowserContext, state: GameState): Pr
 }
 
 export interface OpenGameOptions {
-  /** App URL (with `/3d/` base), e.g. `http://127.0.0.1:4174/3d/`. */
+  /** App URL (3D is the root base), e.g. `http://127.0.0.1:4174/`. */
   baseUrl: string;
   /** Extra query flags, e.g. `{ quality: "low", tod: "0.5" }`. `debug=1` is always set. */
   query?: Record<string, string>;

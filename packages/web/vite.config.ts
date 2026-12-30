@@ -10,7 +10,8 @@ const assetsPath = fileURLToPath(
 );
 
 // https://vitejs.dev/config/
-export default defineConfig({
+export default defineConfig(({ command, isPreview }) => ({
+  base: command === "build" || isPreview ? "/2d/" : "/",
   plugins: [react()],
   resolve: {
     alias: {
@@ -22,6 +23,7 @@ export default defineConfig({
   },
   test: {
     environment: "jsdom",
+    environmentOptions: { jsdom: { url: "http://localhost/" } },
     globals: true,
     setupFiles: ["./src/test-setup.ts"],
     coverage: {
@@ -30,4 +32,4 @@ export default defineConfig({
       reportsDirectory: "./coverage",
     },
   },
-});
+}));

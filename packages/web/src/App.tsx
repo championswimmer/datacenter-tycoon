@@ -45,6 +45,7 @@ export default function App() {
     selectLeaderboardMetric,
     selectLeaderboardVisibility,
     retryLeaderboard,
+    switchClient,
   } = useAppSession();
   const [dismissedNotice, setDismissedNotice] = useState<string | null>(null);
   // While the player is on the start screen, warm the first-run chunks (tutorial, "build a datacenter" map).
@@ -118,7 +119,10 @@ export default function App() {
         </div>
       )}
       <StoreProvider store={session.store}>
-        <Shell shouldAutoOpenTutorial={session.isFreshStart} />
+        <Shell
+          shouldAutoOpenTutorial={session.isFreshStart}
+          onSwitchTo3d={() => switchClient(playIn3dUrl(), "3d")}
+        />
       </StoreProvider>
     </>
   );

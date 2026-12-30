@@ -34,7 +34,7 @@ export default defineConfig({
     },
   },
   use: {
-    baseURL: `http://127.0.0.1:${PORT}/3d/`,
+    baseURL: `http://127.0.0.1:${PORT}/`,
     viewport: { width: 1280, height: 800 },
     deviceScaleFactor: 1,
     reducedMotion: "reduce",
@@ -62,7 +62,7 @@ export default defineConfig({
   webServer: [
     {
       command: `npx vite preview --port ${PORT} --strictPort --host 127.0.0.1`,
-      url: `http://127.0.0.1:${PORT}/3d/`,
+      url: `http://127.0.0.1:${PORT}/`,
       reuseExistingServer: !process.env.CI,
       timeout: 60_000,
     },
@@ -70,7 +70,7 @@ export default defineConfig({
       // The 2D client (built with `npm run build:web`), for the shared start screen / tutorial phone audit (touch/mobile-audit-2d).
       command: `npx vite preview --port ${PORT_2D} --strictPort --host 127.0.0.1`,
       cwd: "../web",
-      url: `http://127.0.0.1:${PORT_2D}/`,
+      url: `http://127.0.0.1:${PORT_2D}/2d/`,
       reuseExistingServer: !process.env.CI,
       timeout: 60_000,
     },

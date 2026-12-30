@@ -18,14 +18,14 @@ export default defineConfig({
   reporter: process.env.CI ? [["list"], ["html", { open: "never", outputFolder: "playwright-report-perf" }]] : "list",
   outputDir: "test-results-perf",
   use: {
-    baseURL: `http://127.0.0.1:${PORT}/3d/`,
+    baseURL: `http://127.0.0.1:${PORT}/`,
     reducedMotion: "no-preference",
     colorScheme: "light",
     launchOptions: { args: SOFTWARE_GL_ARGS },
   },
   webServer: {
     command: `npx vite preview --port ${PORT} --strictPort --host 127.0.0.1`,
-    url: `http://127.0.0.1:${PORT}/3d/`,
+    url: `http://127.0.0.1:${PORT}/`,
     reuseExistingServer: !process.env.CI,
     timeout: 60_000,
   },

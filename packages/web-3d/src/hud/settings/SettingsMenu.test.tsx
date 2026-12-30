@@ -113,4 +113,13 @@ describe("2D view link (#161)", () => {
     expect(chip.getAttribute("aria-label")).toBe("Switch to 2D");
     expect(chip.getAttribute("href")).toMatch(/^(\/|http:\/\/localhost:5173\/)$/);
   });
+
+  it("uses the session handoff callback for both in-game 2D controls", () => {
+    const onSwitchTo2d = vi.fn();
+    render(<SettingsMenu projection="perspective" onProjectionChange={() => undefined} onSwitchTo2d={onSwitchTo2d} />);
+    fireEvent.click(screen.getByTestId("hud-view-2d-link"));
+    fireEvent.click(screen.getByRole("button", { name: "Display settings" }));
+    fireEvent.click(screen.getByTestId("view-2d-link"));
+    expect(onSwitchTo2d).toHaveBeenCalledTimes(2);
+  });
 });

@@ -240,13 +240,34 @@ describe("TopBar", () => {
         <TopBar
           speed={1}
           onSpeedChange={() => {}}
-          alternateClient={{ label: "3D", href: "/3d/", title: "Play in 3D (same save)", testId: "topbar-play-in-3d-link" }}
+          alternateClient={{ label: "3D", href: "/", title: "Play in 3D (same save)", testId: "topbar-play-in-3d-link" }}
         />
       </Wrapper>,
     );
     const link = screen.getByRole("link", { name: "Play in 3D (same save)" });
-    expect(link.getAttribute("href")).toBe("/3d/");
+    expect(link.getAttribute("href")).toBe("/");
     expect(link.textContent).toBe("3D");
+  });
+
+  it("uses the session handoff callback for a normal client switch click", () => {
+    const onSelect = vi.fn();
+    render(
+      <Wrapper>
+        <TopBar
+          speed={1}
+          onSpeedChange={() => {}}
+          alternateClient={{
+            label: "3D",
+            href: "/",
+            title: "Play in 3D (same game)",
+            onSelect,
+          }}
+        />
+      </Wrapper>,
+    );
+
+    fireEvent.click(screen.getByRole("link", { name: "Play in 3D (same game)" }));
+    expect(onSelect).toHaveBeenCalledTimes(1);
   });
 
   it("writes a negative cash balance with the sign before the currency symbol", () => {

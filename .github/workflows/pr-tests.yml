@@ -38,8 +38,8 @@ jobs:
       - name: Build packages
         run: npm run build
 
-      # Same assembly as deploy-web.yml (#161): both builds, 3D copied to web/dist/3d, HTTP checks of both prefixes.
-      - name: Assemble the Pages site (2D at /, 3D at /3d/) and verify the layout
+      # Same assembly as deploy-web.yml: 3D at root, 2D under /2d/, plus the legacy /3d/ redirect.
+      - name: Assemble the Pages site (3D at /, 2D at /2d/) and verify the layout
         run: bash scripts/assemble-pages.sh --no-build
 
       # Initial download (entry JS + CSS + fonts + start-screen art) must stay small and three.js-free (#157);

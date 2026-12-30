@@ -13,8 +13,9 @@ are reused from `@datacenter-tycoon/web` through its package `exports`.
 
 ## Live
 
-Served next to the 2D client on the same origin: <https://dctycoon.arnav.tech/3d/> (2D at `/`). Saves, player profile and leaderboard
-identity are shared between the two. See `AGENTS.md` → "Deploy".
+This is the default web client at <https://dctycoon.arnav.tech/>; the optional 2D client is at `/2d/` (the former `/3d/`
+link redirects to the root). Saves, player profile and leaderboard identity are shared; in-game 2D links flush and
+auto-resume the exact active session. See `AGENTS.md` → "Deploy".
 
 ## Scenes
 

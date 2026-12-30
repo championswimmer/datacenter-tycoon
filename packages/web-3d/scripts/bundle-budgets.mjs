@@ -58,7 +58,7 @@ const html = fs.readFileSync(path.join(DIST, "index.html"), "utf8");
 function resolveRef(ref, fromFile) {
   const clean = ref.split(/[?#]/)[0];
   const candidates = [];
-  const baseMatch = clean.match(/^\/[^/]+\/(.*)$/); // "/3d/assets/x.js" -> "assets/x.js"
+  const baseMatch = clean.match(/^\/(.*)$/); // "/assets/x.js" -> "assets/x.js"
   if (baseMatch) candidates.push(baseMatch[1]);
   if (clean.startsWith("./") || clean.startsWith("../")) candidates.push(rel(path.resolve(path.dirname(fromFile), clean)));
   candidates.push(clean.replace(/^\//, ""));

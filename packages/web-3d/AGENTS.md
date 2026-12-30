@@ -37,9 +37,9 @@ management dialogs from `@datacenter-tycoon/web` through that package's `exports
   config handles the source (including CSS modules) like its own.
 - The dependency direction is `web-3d → web → game-logic` (and `web-3d → game-logic`). `web` must never import
   `web-3d`. No circular deps.
-- The 2D ↔ 3D entry point was decided in #161: 3D ships on the **same origin under `/3d/`**, 2D stays at `/`, each links to the
-  other (see "Deploy"). Saves and identity stay compatible in both directions because both clients use the same
-  persistence modules and `useAppSession`.
+- 3D is now the **same-origin default at `/`**, while 2D remains explicit at `/2d/`; the former `/3d/` path is a static
+  redirect. Saves and identity stay compatible in both directions because both clients use the same persistence modules and
+  `useAppSession`. Normal in-game switches snapshot/flush the exact session and auto-resume it by game id.
 - Both clients are React 19 (R3F v9 / drei v10 require it).
 
 ## Rules
@@ -96,7 +96,7 @@ npm run bundle:budgets -w @datacenter-tycoon/web-3d    # download budgets from d
 npm run test:visual:docker -w @datacenter-tycoon/web-3d [-- --update-snapshots]   # screenshot regression in the Playwright image
 npx playwright test a11y                                # keyboard-only build loop (from packages/web-3d)
 npm run test:cross-engine:docker -w @datacenter-tycoon/web-3d   # touch/a11y/storage specs on WebKit (iPhone 13, iPad gen 7) + Firefox
-bash scripts/assemble-pages.sh                          # (repo root) build 2D + 3D, assemble web/dist/3d, verify the layout
+bash scripts/assemble-pages.sh                          # (repo root) build 3D root + 2D /2d/, verify the layout
 ```
 
 The local API server only allows `http://localhost:5173` by default. To use online features from the 3D dev server, run it
@@ -450,9 +450,10 @@ How the pieces fit:
 
 ## Deploy (#161)
 
-- Production: 2D at `/`, 3D at `/3d/` of the same GitHub Pages site. `vite.config.ts` uses base `/3d/` for `build` and `preview`, `/` for `dev`
+- Production: 3D at `/`, optional 2D at `/2d/`, and a compatibility redirect at `/3d/`, all on the same GitHub Pages site.
+  `vite.config.ts` uses the root base; the 2D build uses `/2d/`.
   (override with `WEB3D_BASE`). Use `import.meta.env.BASE_URL` for any URL to a file in `public/` (the world mesh does); never a bare `/models/...`.
-- `scripts/assemble-pages.sh` (repo root) is what `deploy-web.yml` runs: build both, copy `packages/web-3d/dist` into `packages/web/dist/3d`, verify with
+- `scripts/assemble-pages.sh` (repo root) is what `deploy-web.yml` runs: build both, make the 3D output the root, copy the 2D output under `2d/`, emit the legacy redirect, verify with
   `scripts/check-pages-layout.mjs` (static server without rewrites; assets, fonts, `world.glb`, the KTX2 transcoder, same API origin, links).
 - Same origin = same IndexedDB (game saves, #50) and `localStorage` (identity, tutorial flag, prefs) and no CORS change (the `Origin` header has no path). Save, identity and tutorial keys belong to the shared `@datacenter-tycoon/web`
   modules (saves are read asynchronously: see "Save storage" in `packages/web/AGENTS.md`); 3D-only prefs use the `dctycoon.web3d.` prefix. Do not add a 3D-only copy of a shared key.
