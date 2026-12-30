@@ -1,1 +1,0 @@
-import{r as c}from"./index-BDU-8b0W.js";function u(t){const n=c.useRef(null);c.useEffect(()=>{n.current=document.activeElement instanceof HTMLElement?document.activeElement:null;const o=window.requestAnimationFrame(()=>{var e;(e=t.current)==null||e.focus()});return()=>{var e;window.cancelAnimationFrame(o),(e=n.current)!=null&&e.isConnected&&n.current.focus()}},[t])}export{u};
