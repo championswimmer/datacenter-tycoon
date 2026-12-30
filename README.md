@@ -61,7 +61,9 @@ npm run dev:online                                     # starts the local server
 What each package expects:
 
 - `npm run dev:server` starts the Go API in memory: players and runs are lost when it stops. Set `DATABASE_URL` to use a real Postgres instance (run `go run ./cmd/migrate` in `packages/server-go` first).
-- `npm run dev:web` targets `http://localhost:3000` automatically in development when `VITE_API_BASE_URL` is omitted.
+- `npm run dev:web` starts the composed same-origin dev site: 3D at `http://localhost:5173/` and 2D at
+  `http://localhost:5173/2d/`. `npm run dev:web-2d-standalone` and `npm run dev:web3d-standalone` are available only for
+  package-specific work; they intentionally use separate origins and cannot perform an automatic active-session handoff.
 - Production web builds from this repo now default to `https://dctycoon-api-v2-production.up.railway.app` via `packages/web/.env.production`; override `VITE_API_BASE_URL` only when you need a different backend or intentionally want an offline build.
 - `dct online login --username <name> --server http://localhost:3000` registers a CLI identity against the same local backend, and subsequent mutating CLI commands can auto-sync leaderboard summaries.
 

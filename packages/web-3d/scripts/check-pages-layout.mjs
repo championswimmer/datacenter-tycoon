@@ -62,8 +62,29 @@ try {
       const res = await get(ref);
       check(res.ok, `${name}: ${ref} -> ${res.status}`);
     }
+
     check(/assets\/[^"]*-[A-Za-z0-9_-]{8}\.(js|css)/.test(html), `${name}: entry filenames are content-hashed`);
   }
+
+  const sharedRootAssets = [
+    "/CNAME",
+    "/android-chrome-192x192.png",
+    "/android-chrome-512x512.png",
+    "/apple-touch-icon.png",
+    "/favicon-16x16.png",
+    "/og-image.jpg",
+    "/robots.txt",
+    "/site.webmanifest",
+    "/sitemap.xml",
+  ];
+  for (const asset of sharedRootAssets) {
+    const response = await get(asset);
+    check(response.ok && response.body.length > 0, `3D root: shared asset ${asset} -> ${response.status}`);
+  }
+  const rootHtml = (await get("/")).body.toString();
+  check(rootHtml.includes('name="robots" content="index, follow"'), "3D root: production indexing metadata is enabled");
+  const manifest = JSON.parse((await get("/site.webmanifest")).body.toString());
+  for (const icon of manifest.icons) check((await get(icon.src)).ok, `PWA manifest icon ${icon.src} resolves`);
 
   // url() references inside the stylesheets (fonts, images) resolve under each client's prefix.
   for (const [name, prefix, dir] of [["3D", "/", ROOT], ["2D", "/2d/", path.join(ROOT, "2d")]]) {

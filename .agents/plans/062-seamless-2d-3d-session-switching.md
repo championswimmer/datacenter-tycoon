@@ -152,3 +152,6 @@ Key decisions:
 
 - 2026-12-30 — created and started after tracing shared IndexedDB persistence, session startup, client links, and Pages assembly.
 - 2026-12-30 — completed: explicit exact-save handoff, 3D-root/2D-optional routing, legacy redirect, tests and deployment verification.
+- 2026-12-30 — review follow-up: require an exact durable read-back before navigation, keep a failed source session open with
+  an actionable notice, compose dev clients on one origin, verify shared root SEO/PWA assets, and add assembled-site browser
+  handoff coverage in both directions.

@@ -29,7 +29,7 @@ where the map is too small for them until you zoom in). Plan: `.agents/plans/056
 ## Develop
 
 ```bash
-npm run dev:web3d     # http://localhost:5174
+npm run dev:web3d     # composed site: 3D / and 2D /2d/ on http://localhost:5173
 npm run build:web3d
 npm run test:web3d
 ```
@@ -37,7 +37,7 @@ npm run test:web3d
 Online features in dev need the local API server to allow this origin:
 
 ```bash
-CORS_ALLOWED_ORIGINS=http://localhost:5173,http://localhost:5174 npm run dev:server
+CORS_ALLOWED_ORIGINS=http://localhost:5173 npm run dev:server
 ```
 
 Quality, budgets and tests (details in `AGENTS.md`):

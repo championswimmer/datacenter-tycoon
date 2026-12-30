@@ -71,7 +71,7 @@ test("desktop hall: tooltip, ghost, place, right-click cancels", async ({ page, 
 async function openWideFloor(page: Page): Promise<void> {
   await installSave(page.context(), state);
   await page.context().addInitScript(() => window.localStorage.setItem("datacenter-tycoon:tutorial-v1", "seen"));
-  await page.goto(`http://127.0.0.1:${process.env.WEB3D_PREVIEW_PORT_2D ?? 4175}/`);
+  await page.goto(`http://127.0.0.1:${process.env.WEB3D_PREVIEW_PORT ?? 4174}/2d/`);
   await page.getByRole("button", { name: /load game/i }).first().click();
   await page.getByRole("button", { name: /load game/i }).first().waitFor({ state: "detached" });
   await page.evaluate((id) => { window.location.hash = `#/dc/${id}/floor`; }, SHOWCASE_LIQUID_HALL_ID);

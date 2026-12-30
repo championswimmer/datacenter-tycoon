@@ -1,6 +1,5 @@
 import {
-  flushSaves,
-  writeSaveData,
+  writeSaveDataAndVerify,
   type StoreSession,
 } from "../store/persist.js";
 
@@ -48,20 +47,45 @@ export function consumeClientHandoff(): void {
   );
 }
 
+export class ClientHandoffError extends Error {
+  constructor() {
+    super("The active game could not be saved for the other client. Check browser storage or free some space, then try switching again.");
+    this.name = "ClientHandoffError";
+  }
+}
+
 export async function handoffSession(
   session: StoreSession,
   destination: string,
   client: WebClient,
   navigate: (url: string) => void = (url) => {
-    window.location.assign(url);
+    window.location.replace(url);
   },
 ): Promise<void> {
   const state = session.store.getState();
   const verification = session.verification.getState();
+  const originalSpeed = state.game.speed;
 
-  // Freeze writes from the departing client, then replace any pending snapshot with the exact state seen at click time.
+  // Pause the simulation while the canonical write is checked. The exact pre-pause snapshot is transferred so loaded
+  // speed and verification history are preserved.
+  if (originalSpeed !== 0) {
+    session.store.dispatch({ type: "SetSpeed", speed: 0 });
+  }
+
+  let durable = false;
+  try {
+    durable = await writeSaveDataAndVerify({ state, verification });
+  } catch {
+    durable = false;
+  }
+  if (!durable) {
+    if (originalSpeed !== 0 && session.store.getState().game.speed === 0) {
+      session.store.dispatch({ type: "SetSpeed", speed: originalSpeed });
+    }
+    throw new ClientHandoffError();
+  }
+
+  // Closing over the departing session prevents BFCache/pagehide autosave from racing the destination after its load.
   session.stopAutosave();
-  writeSaveData({ state, verification });
-  await flushSaves();
   navigate(buildClientHandoffUrl(destination, state.gameId, window.location.hash, client));
 }

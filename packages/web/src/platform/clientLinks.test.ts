@@ -18,4 +18,9 @@ describe("2D ⇄ 3D client links (#161)", () => {
     expect(playIn3dUrl({ BASE_URL: "/", DEV: true })).toBe(DEV_3D_URL);
     expect(view2dUrl({ BASE_URL: "/", DEV: true })).toBe(DEV_2D_URL);
   });
+
+  it("composed dev keeps both clients on one origin", () => {
+    expect(playIn3dUrl({ BASE_URL: "/2d/", DEV: true, VITE_COMPOSED_WEB_DEV: "true" })).toBe("/");
+    expect(view2dUrl({ BASE_URL: "/", DEV: true, VITE_COMPOSED_WEB_DEV: "true" })).toBe("/2d/");
+  });
 });

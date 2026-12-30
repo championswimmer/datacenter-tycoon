@@ -7,7 +7,6 @@ import { SOFTWARE_GL_ARGS } from "./e2e/support/browser";
  */
 /** Overridable (`WEB3D_PREVIEW_PORT`) so a local run does not collide with a preview already running on 4174. */
 const PORT = Number(process.env.WEB3D_PREVIEW_PORT ?? 4174);
-const PORT_2D = Number(process.env.WEB3D_PREVIEW_PORT_2D ?? 4175);
 
 /** What the WebKit and Firefox projects run (everything else, i.e. `visual/` and the Chromium-CDP flows, stays Chromium-only). */
 const CROSS_ENGINE_SPECS = /[\\/]e2e[\\/](touch|a11y|storage)[\\/][^\\/]+\.spec\.ts$/;
@@ -59,20 +58,10 @@ export default defineConfig({
       use: { ...devices["Desktop Firefox"], viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 },
     },
   ],
-  webServer: [
-    {
-      command: `npx vite preview --port ${PORT} --strictPort --host 127.0.0.1`,
-      url: `http://127.0.0.1:${PORT}/`,
-      reuseExistingServer: !process.env.CI,
-      timeout: 60_000,
-    },
-    {
-      // The 2D client (built with `npm run build:web`), for the shared start screen / tutorial phone audit (touch/mobile-audit-2d).
-      command: `npx vite preview --port ${PORT_2D} --strictPort --host 127.0.0.1`,
-      cwd: "../web",
-      url: `http://127.0.0.1:${PORT_2D}/2d/`,
-      reuseExistingServer: !process.env.CI,
-      timeout: 60_000,
-    },
-  ],
+  webServer: {
+    command: `node e2e/support/assembled-server.mjs --port ${PORT} --root ../web/dist`,
+    url: `http://127.0.0.1:${PORT}/`,
+    reuseExistingServer: !process.env.CI,
+    timeout: 60_000,
+  },
 });

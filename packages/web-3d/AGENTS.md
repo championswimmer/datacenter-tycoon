@@ -77,14 +77,14 @@ management dialogs from `@datacenter-tycoon/web` through that package's `exports
 |---|---|
 | Framework | React 19 + TypeScript (`strict`), ESM, ES2022 |
 | 3D | `three` + `@react-three/fiber` v9 + `@react-three/drei` v10 (WebGL2 `WebGLRenderer`), `@react-three/postprocessing` + `postprocessing` |
-| Bundler / dev | Vite (dev server on **port 5174**; `packages/web` owns 5173) |
+| Bundler / dev | Vite (standalone package server on **port 5174**; root `dev:web` composes 3D at 5173 with 2D proxied under `/2d/`) |
 | Tests | Vitest + jsdom (`src/test-setup.ts` mocks canvas 2D / `matchMedia` / `ResizeObserver`; WebGL is never created in jsdom — test pure modules and mount code against mocks) |
 | Shared code | `@datacenter-tycoon/web/*` subpath exports (store, selectors, persistence, online sync, audio, router, dialogs) and `@datacenter-tycoon/game-logic` |
 
 ## Commands
 
 ```bash
-npm run dev:web3d        # Vite dev server on http://localhost:5174
+npm run dev:web3d        # composed Vite dev site on http://localhost:5173
 npm run build:web3d      # tsc --noEmit && vite build → packages/web-3d/dist
 npm run test:web3d       # vitest run
 npm run typecheck -w @datacenter-tycoon/web-3d
@@ -99,8 +99,8 @@ npm run test:cross-engine:docker -w @datacenter-tycoon/web-3d   # touch/a11y/sto
 bash scripts/assemble-pages.sh                          # (repo root) build 3D root + 2D /2d/, verify the layout
 ```
 
-The local API server only allows `http://localhost:5173` by default. To use online features from the 3D dev server, run it
-with `CORS_ALLOWED_ORIGINS=http://localhost:5173,http://localhost:5174`.
+The composed client uses `http://localhost:5173`, which is allowed by the local API server by default. Standalone package
+servers are for package-specific work and do not share origin/session storage.
 
 ## Layout
 
@@ -446,7 +446,7 @@ How the pieces fit:
 - **Touch audit** (`e2e/touch/mobile-audit.spec.ts`, 3D; `mobile-audit-2d.spec.ts`, 2D start screen + tutorial; helpers in `e2e/support/touch.ts`): at 390×844 and 360×640, with real
   touch input (raw `Input.dispatchTouchEvent` drags, `page.touchscreen.tap`), every screen is checked for (1) every control hit by `elementFromPoint` at its centre, (2) every scroll
   container (vertical and horizontal rows) swiped to its last pixel, (3) every control on screen and tappable at some scroll position, (4) no clipped page. Add new screens/dialogs to the
-  spec. It needs both builds (`npm run build:logic && npm run build:web3d && npm run build:web`); `npx playwright test e2e/touch` from `packages/web-3d` runs it (the config starts both previews).
+  spec. It needs both builds plus assembly (`npm run build:logic && npm run build:web3d && npm run build:web && bash scripts/assemble-pages.sh --no-build`); `npx playwright test e2e/touch` from `packages/web-3d` runs it against the assembled same-origin static site.
 
 ## Deploy (#161)
 

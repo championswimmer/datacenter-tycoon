@@ -107,6 +107,7 @@ jobs:
           npm run build:logic
           npm run build:web
           npm run build:web3d
+          bash scripts/assemble-pages.sh --no-build
 
       - name: Render budgets (draw calls, triangles, leak check)
         run: npm run perf:budgets -w @datacenter-tycoon/web-3d -- --json="$RUNNER_TEMP/perf-budgets.json"
@@ -151,6 +152,7 @@ jobs:
           npm run build:logic
           npm run build:web
           npm run build:web3d
+          bash scripts/assemble-pages.sh --no-build
 
       - name: Visual regression and phone touch audit (Chromium only, the one engine with baselines)
         working-directory: packages/web-3d

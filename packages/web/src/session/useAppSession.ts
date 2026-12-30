@@ -46,6 +46,7 @@ import {
 } from "../store/playerIdentity.js";
 import {
   consumeClientHandoff,
+  ClientHandoffError,
   handoffSession,
   readClientHandoffGameId,
 } from "./clientHandoff.js";
@@ -294,7 +295,15 @@ export function useAppSession(): AppSessionController {
   const switchClient = useCallback(async (destination: string, client: "2d" | "3d") => {
     const activeSession = sessionRef.current;
     if (!activeSession) return;
-    await handoffSession(activeSession, destination, client);
+    try {
+      await handoffSession(activeSession, destination, client);
+    } catch (error) {
+      setStatusMessage(
+        error instanceof ClientHandoffError
+          ? error.message
+          : "The active game could not be saved for the other client. Your game is still open here; try switching again.",
+      );
+    }
   }, []);
 
   useEffect(() => {

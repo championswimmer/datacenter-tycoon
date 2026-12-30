@@ -11,8 +11,12 @@ const assetsPath = fileURLToPath(
 
 // https://vitejs.dev/config/
 export default defineConfig(({ command, isPreview }) => ({
-  base: command === "build" || isPreview ? "/2d/" : "/",
+  base: process.env.WEB2D_BASE ?? (command === "build" || isPreview ? "/2d/" : "/"),
   plugins: [react()],
+  server: {
+    port: Number(process.env.WEB2D_DEV_PORT ?? 5173),
+    strictPort: true,
+  },
   resolve: {
     alias: {
       "@datacenter-tycoon/game-logic": gameLogicPath,

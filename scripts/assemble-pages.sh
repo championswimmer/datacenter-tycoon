@@ -20,6 +20,17 @@ STAGED_2D=packages/web/.dist-2d
 rm -rf "$STAGED_2D"
 mv packages/web/dist "$STAGED_2D"
 cp -R packages/web-3d/dist packages/web/dist
+# The 3D build is now the production entrypoint, but the 2D package owns the shared domain, SEO and PWA assets.
+cp "$STAGED_2D"/CNAME \
+  "$STAGED_2D"/android-chrome-192x192.png \
+  "$STAGED_2D"/android-chrome-512x512.png \
+  "$STAGED_2D"/apple-touch-icon.png \
+  "$STAGED_2D"/favicon-16x16.png \
+  "$STAGED_2D"/og-image.jpg \
+  "$STAGED_2D"/robots.txt \
+  "$STAGED_2D"/site.webmanifest \
+  "$STAGED_2D"/sitemap.xml \
+  packages/web/dist/
 mkdir -p packages/web/dist/2d
 cp -R "$STAGED_2D"/. packages/web/dist/2d/
 mkdir -p packages/web/dist/3d

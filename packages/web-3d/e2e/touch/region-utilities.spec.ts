@@ -12,7 +12,7 @@ import { PHONES, auditScreen, drag, hasTouchDrag, swipeAcross, type ScreenAudit 
 const state = buildShowcase();
 const region = state.map.regions[0]!;
 const regionId = String(region.id);
-const BASE_2D = `http://127.0.0.1:${process.env.WEB3D_PREVIEW_PORT_2D ?? 4175}/`;
+const BASE_2D = `http://127.0.0.1:${process.env.WEB3D_PREVIEW_PORT ?? 4174}/2d/`;
 const DIALOG = '[role="dialog"]';
 
 /** Where a tap lands on the district's infrastructure building of `kind`, or null while it is off screen or under the HUD. */

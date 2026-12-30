@@ -25,8 +25,8 @@ the numbers it produces say nothing about real GPUs: see "Real-device test scrip
 | Download budgets | `npm run bundle:budgets -w @datacenter-tycoon/web-3d` (after a build) | `scripts/bundle-budgets.mjs` |
 | Assembled Pages site (`/` + `/2d/`) | `bash scripts/assemble-pages.sh` (repo root) | `scripts/check-pages-layout.mjs` |
 
-Build first (`npm run build:logic && npm run build:web3d`, plus `npm run build:web` for the 2D touch audit): the specs run against `vite preview` on port 4174, under the
-production root base `/`. Baselines are only valid when generated in Docker (fonts and rasteriser differ per platform); a
+Build and assemble first (`npm run build:logic && npm run build:web && npm run build:web3d && bash scripts/assemble-pages.sh --no-build`): the specs run against the assembled static site on port 4174,
+with production paths `/` and `/2d/` on the same origin. This is required for storage and client-handoff specs. Baselines are only valid when generated in Docker (fonts and rasteriser differ per platform); a
 local non-Docker run is fine for debugging but will not match them. Updating a baseline is a deliberate act: say why in the
 commit message. The world shot uses the scene's default camera, so a deliberate change to world framing needs a new world baseline.
 
