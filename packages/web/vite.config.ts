@@ -10,8 +10,13 @@ const assetsPath = fileURLToPath(
 );
 
 // https://vitejs.dev/config/
-export default defineConfig({
+export default defineConfig(({ command, isPreview }) => ({
+  base: process.env.WEB2D_BASE ?? (command === "build" || isPreview ? "/2d/" : "/"),
   plugins: [react()],
+  server: {
+    port: Number(process.env.WEB2D_DEV_PORT ?? 5173),
+    strictPort: true,
+  },
   resolve: {
     alias: {
       "@datacenter-tycoon/game-logic": gameLogicPath,
@@ -22,6 +27,7 @@ export default defineConfig({
   },
   test: {
     environment: "jsdom",
+    environmentOptions: { jsdom: { url: "http://localhost/" } },
     globals: true,
     setupFiles: ["./src/test-setup.ts"],
     coverage: {
@@ -30,4 +36,4 @@ export default defineConfig({
       reportsDirectory: "./coverage",
     },
   },
-});
+}));

@@ -9,7 +9,7 @@ import { buildShowcase } from "../support/showcase";
  *  - a rack placed in the game survives a reload because it was saved to IndexedDB (not `localStorage`);
  *  - a brand-new game saves to IndexedDB too.
  */
-const BASE_2D = `http://127.0.0.1:${process.env.WEB3D_PREVIEW_PORT_2D ?? 4175}/`;
+const BASE_2D = `http://127.0.0.1:${process.env.WEB3D_PREVIEW_PORT ?? 4174}/2d/`;
 const GARAGE_FLOOR = "#/dc/dc-garage/floor";
 const SAVE_PREFIX = "datacenter-tycoon:save-v1";
 

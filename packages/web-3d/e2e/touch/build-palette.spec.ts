@@ -22,7 +22,7 @@ import { PHONES } from "../support/touch";
  */
 const state = buildShowcase();
 const regionId = String(state.map.regions[0]!.id);
-const BASE_2D = `http://127.0.0.1:${process.env.WEB3D_PREVIEW_PORT_2D ?? 4175}/`;
+const BASE_2D = `http://127.0.0.1:${process.env.WEB3D_PREVIEW_PORT ?? 4174}/2d/`;
 const BLOCKED = "C3";
 const BLOCKED_REASON = /Tier 3 requires liquid cooling/;
 

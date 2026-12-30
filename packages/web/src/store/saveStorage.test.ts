@@ -23,6 +23,7 @@ import {
   resetPersistenceForTests,
   SAVE_INDEX_KEY,
   writeSave,
+  writeSaveDataAndVerify,
 } from "./persist.js";
 import type { SaveInfo } from "./persist.js";
 import { createGameStore } from "./gameStore.js";
@@ -536,6 +537,12 @@ describe("multi-tab safety", () => {
 // ── edge paths ───────────────────────────────────────────────────────────────
 
 describe("storage edge cases", () => {
+  it("proves an exact snapshot can be read back after the write queue drains", async () => {
+    const state = newGame(31, { playerName: "Durable Handoff" });
+    expect(await writeSaveDataAndVerify({ state, verification: null })).toBe(true);
+    expect((await loadSave(state.gameId))?.gameId).toBe(state.gameId);
+  });
+
   it("reports storage usage when the browser can estimate it, and null when it cannot", async () => {
     vi.stubGlobal("navigator", { storage: { estimate: async () => ({ usage: 10, quota: 100 }) } });
     expect(await estimateStorage()).toEqual({ usage: 10, quota: 100 });
@@ -604,6 +611,16 @@ describe("storage edge cases", () => {
     writeSave(newGame(34));
     await flushSaves();
     expect(getStorageNoticeKind()).toBe("quota");
+  });
+
+  it("reports a handoff write as unverified when the fallback backend hits quota", async () => {
+    vi.stubGlobal("indexedDB", undefined);
+    await initPersistence();
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new DOMException("full", "QuotaExceededError");
+    });
+
+    expect(await writeSaveDataAndVerify({ state: newGame(36), verification: null })).toBe(false);
   });
 
   it("survives a clearSave / clearAllSaves that the store rejects", async () => {

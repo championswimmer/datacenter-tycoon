@@ -3,7 +3,7 @@
 [![Play Game ->](https://img.shields.io/badge/Play%20Game%20-%3E-2ea44f?style=for-the-badge)](https://dctycoon.arnav.tech)
 [![Codecov](https://img.shields.io/codecov/c/github/championswimmer/datacenter-tycoon?logo=codecov)](https://codecov.io/gh/championswimmer/datacenter-tycoon)
 
-[![Play in 3D ->](https://img.shields.io/badge/Play%20in%203D%20-%3E-ffb347?style=for-the-badge)](https://dctycoon.arnav.tech/3d/)
+[![Play 2D Classic ->](https://img.shields.io/badge/Play%202D%20Classic%20-%3E-ffb347?style=for-the-badge)](https://dctycoon.arnav.tech/2d/)
 
 ![](./assets/images/game-banner-001.jpg)
 
@@ -30,10 +30,10 @@ Keep an eye on your cash flow, optimize your rack configurations, and expand you
 
 ## Two clients, one game
 
-- **2D** (classic dashboard UI): <https://dctycoon.arnav.tech/>
-- **3D** (cozy low-poly isometric world, district and datacenter hall; three.js): <https://dctycoon.arnav.tech/3d/>
+- **3D default** (cozy low-poly isometric world, district and datacenter hall; three.js): <https://dctycoon.arnav.tech/>
+- **2D optional** (classic dashboard UI): <https://dctycoon.arnav.tech/2d/>
 
-Both are served from the same site, so they share your saves, player profile and leaderboard identity: start a game in one, continue it in the other. Each has a link to the other on its start screen (and in the 3D display settings). The 3D client lives in [`packages/web-3d`](./packages/web-3d).
+Both are served from the same site and share your saves, player profile and leaderboard identity. Switching from an active game flushes the exact session and opens it in the other client automatically. Each has a link to the other on its start screen and in its game HUD. The 3D client lives in [`packages/web-3d`](./packages/web-3d).
 
 ## Developer Information
 
@@ -61,7 +61,9 @@ npm run dev:online                                     # starts the local server
 What each package expects:
 
 - `npm run dev:server` starts the Go API in memory: players and runs are lost when it stops. Set `DATABASE_URL` to use a real Postgres instance (run `go run ./cmd/migrate` in `packages/server-go` first).
-- `npm run dev:web` targets `http://localhost:3000` automatically in development when `VITE_API_BASE_URL` is omitted.
+- `npm run dev:web` starts the composed same-origin dev site: 3D at `http://localhost:5173/` and 2D at
+  `http://localhost:5173/2d/`. `npm run dev:web-2d-standalone` and `npm run dev:web3d-standalone` are available only for
+  package-specific work; they intentionally use separate origins and cannot perform an automatic active-session handoff.
 - Production web builds from this repo now default to `https://dctycoon-api-v2-production.up.railway.app` via `packages/web/.env.production`; override `VITE_API_BASE_URL` only when you need a different backend or intentionally want an offline build.
 - `dct online login --username <name> --server http://localhost:3000` registers a CLI identity against the same local backend, and subsequent mutating CLI commands can auto-sync leaderboard summaries.
 

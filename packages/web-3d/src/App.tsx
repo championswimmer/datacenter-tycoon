@@ -79,7 +79,10 @@ export default function App() {
         </div>
       )}
       <StoreProvider store={app.session.store}>
-        <GameScreen autoOpenTutorial={app.session.isFreshStart} />
+        <GameScreen
+          autoOpenTutorial={app.session.isFreshStart}
+          onSwitchTo2d={() => app.switchClient(view2dUrl(), "2d")}
+        />
       </StoreProvider>
     </>
   );

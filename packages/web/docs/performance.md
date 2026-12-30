@@ -128,7 +128,7 @@ What stays eager: start screen → `Shell` → DC floor (`FloorView`, `Grid`, th
 
 `web-3d` imports the same components through source subpaths, so the lazy `PowerView`, `LeaderboardDialog`, `ResetGameModal` and `AudioSettingsModal` boundaries apply there too; its other imports (`ContractsPage`, `FinancesPage`, `RackPalette`, …) are direct and unchanged.
 
-**Base path:** Vite resolves lazy chunk URLs against each client's `base` (`/` for 2D, `/3d/` for 3D), so the GitHub Pages layout needs no change. `packages/web-3d/scripts/check-pages-layout.mjs` (run by `scripts/assemble-pages.sh`) now checks that every chunk in each entry's `__vite__mapDeps` list resolves under its own prefix.
+**Base path:** Vite resolves lazy chunk URLs against each client's `base` (`/` for the default 3D client, `/2d/` for 2D). `packages/web-3d/scripts/check-pages-layout.mjs` (run by `scripts/assemble-pages.sh`) checks that every chunk in each entry's `__vite__mapDeps` list resolves under its own prefix.
 
 ### Before / after (gzip, as measured by `checkPerfBudgets.mjs`)
 

@@ -490,6 +490,20 @@ export async function flushSaves(): Promise<void> {
   }
 }
 
+/**
+ * Writes a snapshot and proves that the persistent backend can read that exact snapshot back. Autosaves intentionally keep
+ * this API separate: a switch must not navigate when a quota/error caused `performWrite` to discard the write.
+ */
+export async function writeSaveDataAndVerify(data: SaveData): Promise<boolean> {
+  if (!writeSaveData(data)) return false;
+  await flushSaves();
+  if (!backend || backend.kind === "memory") return false;
+
+  const committed = await loadSaveData(data.state.gameId);
+  if (!committed) return false;
+  return serializeSaveData(committed) === serializeSaveData(data);
+}
+
 /** Stops further writes (used right before a reset reloads the page, so a running game cannot recreate what is cleared). */
 export function suspendSaves(): void {
   savesSuspended = true;

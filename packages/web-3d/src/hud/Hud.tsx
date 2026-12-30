@@ -37,9 +37,10 @@ export interface HudProps {
   onProjectionChange?: (projection: Projection) => void;
   /** Open the tutorial once for a fresh game the player has not seen the tutorial for. */
   autoOpenTutorial?: boolean;
+  onSwitchTo2d?: () => void | Promise<void>;
 }
 
-export function Hud({ route = { scene: "world" }, projection = "perspective", onProjectionChange, autoOpenTutorial = false }: HudProps = {}) {
+export function Hud({ route = { scene: "world" }, projection = "perspective", onProjectionChange, autoOpenTutorial = false, onSwitchTo2d }: HudProps = {}) {
   const dispatch = useGameDispatch();
   const speed = useSelector((state) => state.game.speed as Speed);
   const phone = useIsPhoneViewport();
@@ -144,7 +145,13 @@ export function Hud({ route = { scene: "world" }, projection = "perspective", on
       <HudPanelHost panel={panel} route={route} onOpen={setPanel} onClose={closePanel} />
       {onProjectionChange && (
         <div className={`${styles.panel} ${styles.settingsPanel}`} data-testid="hud-panel-settings">
-          <SettingsMenu projection={projection} onProjectionChange={onProjectionChange} projectionLocked={route.scene !== "world"} onOpenCredits={() => setPanel({ kind: "credits" })} />
+          <SettingsMenu
+            projection={projection}
+            onProjectionChange={onProjectionChange}
+            projectionLocked={route.scene !== "world"}
+            onOpenCredits={() => setPanel({ kind: "credits" })}
+            onSwitchTo2d={onSwitchTo2d}
+          />
         </div>
       )}
       {showTutorial && (

@@ -27,6 +27,8 @@ const persistMocks = vi.hoisted(() => ({
   isPersistenceReady: vi.fn<() => boolean>(),
   initPersistence: vi.fn<() => Promise<void>>(),
   isSaveOutdated: vi.fn<() => Promise<boolean>>(),
+  flushSaves: vi.fn<() => Promise<void>>(),
+  writeSaveDataAndVerify: vi.fn<() => Promise<boolean>>(),
 }));
 
 vi.mock("./store/persist.js", () => ({
@@ -37,17 +39,22 @@ vi.mock("./store/persist.js", () => ({
   isPersistenceReady: persistMocks.isPersistenceReady,
   initPersistence: persistMocks.initPersistence,
   isSaveOutdated: persistMocks.isSaveOutdated,
+  flushSaves: persistMocks.flushSaves,
+  writeSaveDataAndVerify: persistMocks.writeSaveDataAndVerify,
   subscribeSaveIndex: () => () => undefined,
 }));
 
 vi.mock("./ui/shell/Shell.js", () => ({
   Shell: ({
     shouldAutoOpenTutorial = false,
+    onSwitchTo3d,
   }: {
     shouldAutoOpenTutorial?: boolean;
+    onSwitchTo3d?: () => void | Promise<void>;
   }) => (
     <div data-testid="shell" data-auto-open={String(shouldAutoOpenTutorial)}>
       shell
+      <button type="button" onClick={() => void onSwitchTo3d?.()}>Switch test client</button>
     </div>
   ),
 }));
@@ -186,6 +193,8 @@ beforeEach(() => {
   persistMocks.createFreshSession.mockImplementation(() => makeSession("fresh"));
   persistMocks.createLoadedSession.mockImplementation(() => makeSession("loaded"));
   persistMocks.isSaveOutdated.mockReset().mockResolvedValue(false);
+  persistMocks.flushSaves.mockReset().mockResolvedValue(undefined);
+  persistMocks.writeSaveDataAndVerify.mockReset().mockResolvedValue(true);
 });
 
 afterEach(() => {
@@ -208,8 +217,8 @@ describe("App start flow", () => {
     render(<App />);
 
     const link = screen.getByRole("link", { name: /play in 3d/i });
-    // Under vitest `DEV` is true, so the link targets the 3D dev server; production builds link to `/3d/`.
-    expect(link.getAttribute("href")).toMatch(/^(\/3d\/|http:\/\/localhost:5174\/)$/);
+    // Under vitest `DEV` is true, so the link targets the 3D dev server; production builds link to `/`.
+    expect(link.getAttribute("href")).toMatch(/^(\/|http:\/\/localhost:5174\/)$/);
   });
 
   it("shows Load Game, New Game, and View Leaderboard when a save exists", () => {
@@ -239,6 +248,54 @@ describe("App start flow", () => {
     });
     expect(persistMocks.getLatestSaveInfo.mock.calls.length).toBe(initialReadCount);
     expect(screen.getByTestId("shell").getAttribute("data-auto-open")).toBe("false");
+  });
+
+  it("automatically opens only the game explicitly handed off by the other client", async () => {
+    window.history.replaceState(null, "", "/?dct-resume-v1=handed-off-game#/dc/dc-1");
+    persistMocks.createLoadedSession.mockImplementation(() => makeSession("loaded"));
+
+    render(<App />);
+
+    await waitFor(() => expect(screen.getByTestId("shell")).toBeTruthy());
+    expect(persistMocks.createLoadedSession).toHaveBeenCalledWith("handed-off-game", {
+      onlineEligible: false,
+    });
+    expect(window.location.search).toBe("");
+    expect(window.location.hash).toBe("#/dc/dc-1");
+  });
+
+  it("does not silently start a fresh game when a handed-off save is missing", async () => {
+    window.history.replaceState(null, "", "/?dct-resume-v1=missing-game");
+    persistMocks.createLoadedSession.mockImplementationOnce(() => null);
+
+    render(<App />);
+
+    expect(await screen.findByText(/active game could not be resumed/i)).toBeTruthy();
+    expect(persistMocks.createFreshSession).not.toHaveBeenCalled();
+    expect(screen.queryByTestId("shell")).toBeNull();
+  });
+
+  it("stays in the source client and reports an explicit error when handoff storage is not durable", async () => {
+    persistMocks.createFreshSession.mockImplementation(() => {
+      const next = makeSession("fresh");
+      localStorage.setItem("datacenter-tycoon:player-identity-v1", JSON.stringify({
+        playerId: "550e8400-e29b-41d4-a716-446655440000",
+        username: "Acme",
+      }));
+      return next;
+    });
+    persistMocks.writeSaveDataAndVerify.mockResolvedValue(false);
+    localStorage.setItem("datacenter-tycoon:player-identity-v1", JSON.stringify({
+      playerId: "550e8400-e29b-41d4-a716-446655440000",
+      username: "Acme",
+    }));
+    render(<App />);
+    fireEvent.click(screen.getByRole("button", { name: "Play" }));
+    await waitFor(() => expect(screen.getByTestId("shell")).toBeTruthy());
+
+    fireEvent.click(screen.getByRole("button", { name: "Switch test client" }));
+    expect(await screen.findByText(/could not be saved for the other client/i)).toBeTruthy();
+    expect(screen.getByTestId("shell")).toBeTruthy();
   });
 
   it("says why a save from another version cannot be loaded, and only offers a new game", async () => {

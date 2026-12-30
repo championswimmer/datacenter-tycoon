@@ -13,8 +13,9 @@ are reused from `@datacenter-tycoon/web` through its package `exports`.
 
 ## Live
 
-Served next to the 2D client on the same origin: <https://dctycoon.arnav.tech/3d/> (2D at `/`). Saves, player profile and leaderboard
-identity are shared between the two. See `AGENTS.md` → "Deploy".
+This is the default web client at <https://dctycoon.arnav.tech/>; the optional 2D client is at `/2d/` (the former `/3d/`
+link redirects to the root). Saves, player profile and leaderboard identity are shared; in-game 2D links flush and
+auto-resume the exact active session. See `AGENTS.md` → "Deploy".
 
 ## Scenes
 
@@ -28,7 +29,7 @@ where the map is too small for them until you zoom in). Plan: `.agents/plans/056
 ## Develop
 
 ```bash
-npm run dev:web3d     # http://localhost:5174
+npm run dev:web3d     # composed site: 3D / and 2D /2d/ on http://localhost:5173
 npm run build:web3d
 npm run test:web3d
 ```
@@ -36,7 +37,7 @@ npm run test:web3d
 Online features in dev need the local API server to allow this origin:
 
 ```bash
-CORS_ALLOWED_ORIGINS=http://localhost:5173,http://localhost:5174 npm run dev:server
+CORS_ALLOWED_ORIGINS=http://localhost:5173 npm run dev:server
 ```
 
 Quality, budgets and tests (details in `AGENTS.md`):

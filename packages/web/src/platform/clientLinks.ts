@@ -1,12 +1,13 @@
 /**
- * Links between the 2D client (served at `/`) and the 3D client (served at `/3d/` on the same GitHub Pages origin, #161).
- * Same origin means one `localStorage`: saves, player identity and online run state carry over in both directions.
- * Dev servers are separate origins (2D on 5173, 3D on 5174), so the dev links point at the other dev server.
+ * Links between the 3D client at `/` and the explicit 2D client at `/2d/`.
+ * Same-origin production saves, player identity and online run state carry over in both directions. Dev servers remain
+ * independently addressable on ports 5173 and 5174, so their links point at the other server.
  */
 
 export interface ClientLinkEnvironment {
   readonly BASE_URL: string;
   readonly DEV?: boolean;
+  readonly VITE_COMPOSED_WEB_DEV?: string | boolean;
 }
 
 export const DEV_2D_URL = "http://localhost:5173/";
@@ -16,15 +17,27 @@ function withTrailingSlash(base: string): string {
   return base.endsWith("/") ? base : `${base}/`;
 }
 
-/** Where the 3D client lives relative to this (2D) build. */
-export function playIn3dUrl(env: ClientLinkEnvironment = import.meta.env): string {
-  if (env.DEV === true) return DEV_3D_URL;
-  return `${withTrailingSlash(env.BASE_URL)}3d/`;
+function productionRoot(baseUrl: string): string {
+  const base = withTrailingSlash(baseUrl);
+  if (base.endsWith("/2d/")) return base.slice(0, -"2d/".length);
+  if (base.endsWith("/3d/")) return base.slice(0, -"3d/".length);
+  return base;
 }
 
-/** Where the 2D client lives relative to the 3D build (whose Vite base is `<2d base>3d/` in production). */
+/** Where the 3D client lives relative to this (2D) build. */
+export function playIn3dUrl(env: ClientLinkEnvironment = import.meta.env): string {
+  if (env.VITE_COMPOSED_WEB_DEV === true || env.VITE_COMPOSED_WEB_DEV === "true") {
+    return productionRoot(env.BASE_URL);
+  }
+  if (env.DEV === true) return DEV_3D_URL;
+  return productionRoot(env.BASE_URL);
+}
+
+/** Where the explicit 2D client lives relative to the 3D build. */
 export function view2dUrl(env: ClientLinkEnvironment = import.meta.env): string {
-  const base = withTrailingSlash(env.BASE_URL);
-  if (base.endsWith("/3d/")) return base.slice(0, -"3d/".length);
-  return env.DEV === true ? DEV_2D_URL : "/";
+  if (env.VITE_COMPOSED_WEB_DEV === true || env.VITE_COMPOSED_WEB_DEV === "true") {
+    return `${productionRoot(env.BASE_URL)}2d/`;
+  }
+  if (env.DEV === true) return DEV_2D_URL;
+  return `${productionRoot(env.BASE_URL)}2d/`;
 }

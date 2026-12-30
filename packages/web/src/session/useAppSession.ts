@@ -44,6 +44,12 @@ import {
   writeStoredPlayerIdentity,
   type StoredPlayerIdentity,
 } from "../store/playerIdentity.js";
+import {
+  consumeClientHandoff,
+  ClientHandoffError,
+  handoffSession,
+  readClientHandoffGameId,
+} from "./clientHandoff.js";
 
 type StartChoice = "load" | "new";
 
@@ -92,12 +98,14 @@ export interface AppSessionController {
   selectLeaderboardMetric: (metric: LeaderboardQueryMetric) => void;
   selectLeaderboardVisibility: (visibility: LeaderboardVisibility) => void;
   retryLeaderboard: () => void;
+  switchClient: (destination: string, client: "2d" | "3d") => Promise<void>;
 }
 
 export function useAppSession(): AppSessionController {
   const [session, setSession] = useState<StoreSession | null>(null);
+  const [handoffGameId] = useState(() => readClientHandoffGameId());
   // Saves live in IndexedDB, so they are read asynchronously: `isLoadingSaves` covers the first open (and migration).
-  const [isLoadingSaves, setIsLoadingSaves] = useState(() => !isPersistenceReady());
+  const [isLoadingSaves, setIsLoadingSaves] = useState(() => !isPersistenceReady() || handoffGameId !== null);
   const [latestSave, setLatestSave] = useState<SaveInfo | null>(() => getLatestSaveInfo());
   const storageNotice = useSyncExternalStore(subscribeStorageStatus, getStorageNotice, getStorageNotice);
   const [playerIdentity, setPlayerIdentity] = useState<StoredPlayerIdentity | null>(
@@ -127,18 +135,49 @@ export function useAppSession(): AppSessionController {
     sessionRef.current = session;
   }, [session]);
 
+  const adoptSession = useCallback((nextSession: StoreSession) => {
+    sessionRef.current?.stopAutosave();
+    sessionRef.current = nextSession;
+    setSession(nextSession);
+  }, []);
+
   useEffect(() => {
     let cancelled = false;
-    // Already open (a remount, or the index was read before): the initial state is current, nothing to wait for.
-    if (isLoadingSaves) {
-      void initPersistence().then(() => {
+    const initialize = async () => {
+      if (isLoadingSaves) await initPersistence();
+      if (cancelled) return;
+
+      const latest = getLatestSaveInfo();
+      setLatestSave(latest);
+      // Pre-fill the name from the newest save only when nothing else (identity, typing) has set one.
+      setUsernameDraft((draft) => draft || latest?.playerName || "");
+
+      if (handoffGameId) {
+        if (await isSaveOutdated(handoffGameId)) {
+          if (!cancelled) {
+            setStartError("This active game was created by another version and can no longer be resumed.");
+            setIsLoadingSaves(false);
+          }
+          consumeClientHandoff();
+          return;
+        }
+
+        const loaded = await createLoadedSession(handoffGameId, {
+          onlineEligible: Boolean(playerIdentity),
+        });
         if (cancelled) return;
-        const latest = getLatestSaveInfo();
-        setLatestSave(latest);
-        // Pre-fill the name from the newest save only when nothing else (identity, typing) has set one.
-        setUsernameDraft((draft) => draft || latest?.playerName || "");
-        setIsLoadingSaves(false);
-      });
+        if (loaded) {
+          adoptSession(loaded);
+        } else {
+          setStartError("The active game could not be resumed. Choose Load Game or start a new run.");
+        }
+        consumeClientHandoff();
+      }
+
+      setIsLoadingSaves(false);
+    };
+    if (isLoadingSaves) {
+      void initialize();
     }
     // Another tab saved or cleared: keep the start screen's "latest save" honest.
     const unsubscribe = subscribeSaveIndex(() => {
@@ -149,7 +188,7 @@ export function useAppSession(): AppSessionController {
       cancelled = true;
       unsubscribe();
     };
-    // Runs once on mount: `isLoadingSaves` is read only for its initial value.
+    // Runs once on mount: the initial persistence and handoff values are fixed for this page load.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -170,12 +209,6 @@ export function useAppSession(): AppSessionController {
     return () => {
       sessionRef.current?.stopAutosave();
     };
-  }, []);
-
-  const adoptSession = useCallback((nextSession: StoreSession) => {
-    sessionRef.current?.stopAutosave();
-    sessionRef.current = nextSession;
-    setSession(nextSession);
   }, []);
 
   const replaceSession = useCallback((playerName?: string, onlineEligible = Boolean(playerIdentity)) => {
@@ -258,6 +291,20 @@ export function useAppSession(): AppSessionController {
       setIsStarting(false);
     }
   }, [playerIdentity, replaceSession, usernameDraft]);
+
+  const switchClient = useCallback(async (destination: string, client: "2d" | "3d") => {
+    const activeSession = sessionRef.current;
+    if (!activeSession) return;
+    try {
+      await handoffSession(activeSession, destination, client);
+    } catch (error) {
+      setStatusMessage(
+        error instanceof ClientHandoffError
+          ? error.message
+          : "The active game could not be saved for the other client. Your game is still open here; try switching again.",
+      );
+    }
+  }, []);
 
   useEffect(() => {
     if (
@@ -500,5 +547,6 @@ export function useAppSession(): AppSessionController {
     retryLeaderboard: () => {
       void loadLeaderboard(activeLeaderboardMetric, activeLeaderboardVisibility, { force: true });
     },
+    switchClient,
   };
 }

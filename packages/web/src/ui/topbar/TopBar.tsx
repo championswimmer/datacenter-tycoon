@@ -30,7 +30,13 @@ interface TopBarProps {
   onSpeedChange: Dispatch<SetStateAction<Speed>>;
   onOpenTutorial?: () => void;
   /** Small pill link to the other client (2D ⇄ 3D share one origin and one save store). Omitted: no link (the 3D client has its own). */
-  alternateClient?: { label: string; href: string; title: string; testId?: string };
+  alternateClient?: {
+    label: string;
+    href: string;
+    title: string;
+    testId?: string;
+    onSelect?: () => void | Promise<void>;
+  };
   /**
    * Phone layout of the 3D client: two short rows (cash, net/mo, date, then the speed controls) with the secondary stats
    * (company, total revenue, revenue / opex per month, reliability) behind a "more" toggle that opens a dropdown over the
@@ -162,6 +168,20 @@ export function TopBar({ speed, onSpeedChange, onOpenTutorial, alternateClient, 
           title={alternateClient.title}
           aria-label={alternateClient.title}
           data-testid={alternateClient.testId ?? "alternate-client-link"}
+          onClick={(event) => {
+            if (
+              !alternateClient.onSelect
+              || event.button !== 0
+              || event.metaKey
+              || event.ctrlKey
+              || event.shiftKey
+              || event.altKey
+            ) {
+              return;
+            }
+            event.preventDefault();
+            void alternateClient.onSelect();
+          }}
         >
           {alternateClient.label}
         </a>

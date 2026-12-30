@@ -20,11 +20,12 @@ import styles from "./Shell.module.css";
 
 interface ShellProps {
   shouldAutoOpenTutorial?: boolean;
+  onSwitchTo3d?: () => void | Promise<void>;
 }
 
 type MobileDrawer = "none" | "datacenters" | "log";
 
-export function Shell({ shouldAutoOpenTutorial = false }: ShellProps) {
+export function Shell({ shouldAutoOpenTutorial = false, onSwitchTo3d }: ShellProps) {
   const dispatch = useGameDispatch();
   const speed = useSelector(s => s.game.speed as Speed);
   const [showTutorial, setShowTutorial] = useState(false);
@@ -148,7 +149,13 @@ export function Shell({ shouldAutoOpenTutorial = false }: ShellProps) {
         onOpenTutorial={openTutorial}
         highlightPlay={startNudge.active}
         underBar={<StartTimelineNudge active={startNudge.active} onStart={startClock} onDismiss={startNudge.dismiss} />}
-        alternateClient={{ label: "3D", href: playIn3dUrl(), title: "Play in 3D (same save)", testId: "topbar-play-in-3d-link" }}
+        alternateClient={{
+          label: "3D",
+          href: playIn3dUrl(),
+          title: "Play in 3D (same game)",
+          testId: "topbar-play-in-3d-link",
+          onSelect: onSwitchTo3d,
+        }}
       />
 
       <div className={[styles.body, isPhoneViewport ? styles.bodyPhone : ""].join(" ")}>

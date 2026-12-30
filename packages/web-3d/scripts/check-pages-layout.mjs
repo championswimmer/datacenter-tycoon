@@ -1,10 +1,11 @@
 /**
- * Verifies the assembled GitHub Pages site (#161): serves `packages/web/dist` (2D at `/`, 3D copied to `/3d/`) with a
+ * Verifies the assembled GitHub Pages site: serves `packages/web/dist` (3D at `/`, 2D copied to `/2d/`) with a
  * plain static file server (like Pages: no rewrites, no custom headers) and checks over HTTP that
- *   - `/` and `/3d/` load, and every script / stylesheet / font / image they reference resolves under its own prefix;
- *   - the 3D lazy payloads resolve under `/3d/`: `models/world.glb` and the KTX2 (Basis) transcoder JS + wasm;
+ *   - `/` and `/2d/` load, and every script / stylesheet / font / image they reference resolves under its own prefix;
+ *   - the 3D lazy payloads resolve under `/`: `models/world.glb` and the KTX2 (Basis) transcoder JS + wasm;
  *   - both builds point at the same backend API URL (same server-go instance);
- *   - the "Play in 3D" link target (`/3d/`) exists, and the 3D build links back to `/`;
+ *   - the 2D build links to the default 3D root and the 3D build links to explicit `/2d/`;
+ *   - the former `/3d/` URL is a static compatibility redirect to `/`;
  *   - asset filenames are content-hashed (Pages cannot set cache headers, so hashing is what busts caches).
  *
  *   node packages/web-3d/scripts/check-pages-layout.mjs packages/web/dist
@@ -48,7 +49,7 @@ function references(html) {
 }
 
 try {
-  for (const [name, prefix] of [["2D client", "/"], ["3D client", "/3d/"]]) {
+  for (const [name, prefix] of [["3D client", "/"], ["2D client", "/2d/"]]) {
     const page = await get(prefix);
     check(page.ok, `${name}: ${prefix} loads (${page.status})`);
     const html = page.body.toString();
@@ -56,16 +57,37 @@ try {
     check(refs.length > 0, `${name}: index.html references assets`);
     for (const ref of refs) {
       if (ref === prefix) continue;
-      const inScope = prefix === "/" ? !ref.startsWith("/3d/") : ref.startsWith(prefix);
+      const inScope = prefix === "/" ? !ref.startsWith("/2d/") && !ref.startsWith("/3d/") : ref.startsWith(prefix);
       check(inScope, `${name}: ${ref} lives under its own prefix`);
       const res = await get(ref);
       check(res.ok, `${name}: ${ref} -> ${res.status}`);
     }
+
     check(/assets\/[^"]*-[A-Za-z0-9_-]{8}\.(js|css)/.test(html), `${name}: entry filenames are content-hashed`);
   }
 
+  const sharedRootAssets = [
+    "/CNAME",
+    "/android-chrome-192x192.png",
+    "/android-chrome-512x512.png",
+    "/apple-touch-icon.png",
+    "/favicon-16x16.png",
+    "/og-image.jpg",
+    "/robots.txt",
+    "/site.webmanifest",
+    "/sitemap.xml",
+  ];
+  for (const asset of sharedRootAssets) {
+    const response = await get(asset);
+    check(response.ok && response.body.length > 0, `3D root: shared asset ${asset} -> ${response.status}`);
+  }
+  const rootHtml = (await get("/")).body.toString();
+  check(rootHtml.includes('name="robots" content="index, follow"'), "3D root: production indexing metadata is enabled");
+  const manifest = JSON.parse((await get("/site.webmanifest")).body.toString());
+  for (const icon of manifest.icons) check((await get(icon.src)).ok, `PWA manifest icon ${icon.src} resolves`);
+
   // url() references inside the stylesheets (fonts, images) resolve under each client's prefix.
-  for (const [name, prefix, dir] of [["2D", "/", ROOT], ["3D", "/3d/", path.join(ROOT, "3d")]]) {
+  for (const [name, prefix, dir] of [["3D", "/", ROOT], ["2D", "/2d/", path.join(ROOT, "2d")]]) {
     const cssFiles = fs.readdirSync(path.join(dir, "assets")).filter((f) => f.endsWith(".css"));
     const urls = new Set();
     for (const css of cssFiles) {
@@ -80,9 +102,9 @@ try {
   }
 
   // Route-level lazy chunks (#48): Vite's preload helper resolves every `import()` dependency as `<base> + "assets/X"`
-  // (the `__vite__mapDeps` list), so each client's list must exist on disk under its own prefix: `/assets/` for 2D and
-  // `/3d/assets/` for 3D. A wrong base would 404 every lazy route on Pages (no rewrites there).
-  for (const [name, prefix, dir] of [["2D", "/", ROOT], ["3D", "/3d/", path.join(ROOT, "3d")]]) {
+  // (the `__vite__mapDeps` list), so each client's list must exist on disk under its own prefix: `/assets/` for 3D and
+  // `/2d/assets/` for 2D. A wrong base would 404 every lazy route on Pages (no rewrites there).
+  for (const [name, prefix, dir] of [["3D", "/", ROOT], ["2D", "/2d/", path.join(ROOT, "2d")]]) {
     const chunks = fs.readdirSync(path.join(dir, "assets")).filter((f) => f.endsWith(".js"));
     const deps = new Set();
     let baseFn = null;
@@ -102,30 +124,34 @@ try {
   }
 
   // 3D lazy payloads (fetched at runtime, so they are not in index.html): taken from the built JS.
-  const dist3d = path.join(ROOT, "3d");
+  const dist3d = ROOT;
   const jsFiles = fs.readdirSync(path.join(dist3d, "assets")).filter((f) => f.endsWith(".js"));
   const js3d = jsFiles.map((f) => fs.readFileSync(path.join(dist3d, "assets", f), "utf8")).join("\n");
-  const lazyUrls = new Set([...js3d.matchAll(/["'`](\/3d\/assets\/basis_transcoder-[\w-]+\.(?:js|wasm))["'`]/g)].map((m) => m[1]));
-  check(lazyUrls.size === 2, `3D: KTX2 transcoder js + wasm URLs are under /3d/assets (${[...lazyUrls].join(", ")})`);
+  const lazyUrls = new Set([...js3d.matchAll(/["'`](\/assets\/basis_transcoder-[\w-]+\.(?:js|wasm))["'`]/g)].map((m) => m[1]));
+  check(lazyUrls.size === 2, `3D: KTX2 transcoder js + wasm URLs are under /assets (${[...lazyUrls].join(", ")})`);
   for (const url of lazyUrls) {
     const res = await get(url);
     check(res.ok && res.body.length > 1000, `3D: ${url} -> ${res.status} (${res.body.length} B)`);
   }
   check(js3d.includes("${vp}models/world.glb") || /\$\{\w+\}models\/world\.glb/.test(js3d) || js3d.includes("models/world.glb"), "3D: world.glb is referenced by the scene chunk");
-  const glb = await get("/3d/models/world.glb");
-  check(glb.ok && glb.body.subarray(0, 4).toString() === "glTF", `3D: /3d/models/world.glb is a GLB (${glb.status}, ${glb.body.length} B)`);
+  const glb = await get("/models/world.glb");
+  check(glb.ok && glb.body.subarray(0, 4).toString() === "glTF", `3D: /models/world.glb is a GLB (${glb.status}, ${glb.body.length} B)`);
 
   // Same backend for both clients.
-  const js2d = fs.readdirSync(path.join(ROOT, "assets")).filter((f) => f.endsWith(".js")).map((f) => fs.readFileSync(path.join(ROOT, "assets", f), "utf8")).join("\n");
+  const js2d = fs.readdirSync(path.join(ROOT, "2d", "assets")).filter((f) => f.endsWith(".js")).map((f) => fs.readFileSync(path.join(ROOT, "2d", "assets", f), "utf8")).join("\n");
   check(js2d.includes(API_HOST), `2D build embeds the API host ${API_HOST}`);
   check(js3d.includes(API_HOST), `3D build embeds the same API host ${API_HOST}`);
   const hosts = (src) => new Set([...src.matchAll(/https:\/\/dctycoon-api[\w-]*\.up\.railway\.app/g)].map((m) => m[0]));
   check([...hosts(js2d)].sort().join() === [...hosts(js3d)].sort().join(), `2D and 3D reference the same set of API origins (${[...hosts(js2d)].join(", ")})`);
 
   // Links between the clients.
-  check(js2d.includes("3d/"), "2D build contains the Play in 3D link target (/3d/)");
   check(js2d.includes("Play in 3D"), "2D build contains the Play in 3D label");
-  check(js3d.includes("2D version") && js3d.includes("Switch to 2D"), "3D build contains the 2D links (start screen + settings)");
+  check(js3d.includes("2D version") && js3d.includes("Switch to 2D"), "3D build contains the explicit 2D links (start screen + settings)");
+  check(js3d.includes("/2d/"), "3D build contains the /2d/ client link target");
+
+  const legacy = await get("/3d/");
+  const legacyHtml = legacy.body.toString();
+  check(legacy.ok && legacyHtml.includes('url=/') && legacyHtml.includes('href="/'), "Legacy /3d/ page redirects to the 3D default at /");
 } finally {
   server.close();
 }

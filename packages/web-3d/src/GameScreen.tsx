@@ -24,7 +24,12 @@ function readFlags(): { bench: boolean; stats: boolean; debug: boolean } {
 const REGION_IDS: ReadonlySet<string> = new Set(Object.keys(REGION_CATALOG));
 
 /** Canvas with the HUD overlaid. Must render inside a `StoreProvider`. */
-export function GameScreen({ autoOpenTutorial = false }: { autoOpenTutorial?: boolean } = {}) {
+export interface GameScreenProps {
+  autoOpenTutorial?: boolean;
+  onSwitchTo2d?: () => void | Promise<void>;
+}
+
+export function GameScreen({ autoOpenTutorial = false, onSwitchTo2d }: GameScreenProps = {}) {
   const { bench, stats, debug } = readFlags();
   const rawRoute = useSceneRoute();
   const datacenters = useSelector((state) => state.datacenters);
@@ -46,7 +51,13 @@ export function GameScreen({ autoOpenTutorial = false }: { autoOpenTutorial?: bo
       <Suspense fallback={<div className={styles.loading}>Loading 3D scene…</div>}>
         <SceneCanvas route={route} projection={projection} bench={bench} showFps={stats} debug={debug} />
       </Suspense>
-      <Hud route={route} projection={projection} onProjectionChange={setProjection} autoOpenTutorial={autoOpenTutorial} />
+      <Hud
+        route={route}
+        projection={projection}
+        onProjectionChange={setProjection}
+        autoOpenTutorial={autoOpenTutorial}
+        onSwitchTo2d={onSwitchTo2d}
+      />
     </div>
   );
 }

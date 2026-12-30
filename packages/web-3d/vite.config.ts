@@ -10,21 +10,25 @@ const gameLogicPerfFixturesPath = fileURLToPath(
 );
 const assetsPath = fileURLToPath(new URL("../../assets", import.meta.url));
 
-/** Dev/preview port. `packages/web` owns Vite's default 5173. */
-const WEB_3D_DEV_PORT = 5174;
-
-/**
- * Production URL prefix (#161): the 3D client ships on the same GitHub Pages origin as the 2D client, under `/3d/`, so
- * both share one `localStorage` (saves, identity, settings). Dev (`vite`) stays at `/`; `vite build` and `vite preview`
- * (what CI measures and screenshots) use `/3d/`. Override with `WEB3D_BASE` (e.g. `/` for a standalone host).
- */
-const WEB_3D_PRODUCTION_BASE = "/3d/";
+/** The 3D client is the production default at `/`. Override with `WEB3D_BASE` for a standalone host. */
+const WEB_3D_PRODUCTION_BASE = "/";
 
 // https://vitejs.dev/config/
 export default defineConfig(({ command, isPreview }) => ({
   base: process.env.WEB3D_BASE ?? (command === "build" || isPreview ? WEB_3D_PRODUCTION_BASE : "/"),
   plugins: [react()],
-  server: { port: WEB_3D_DEV_PORT, strictPort: true },
+  server: {
+    port: Number(process.env.WEB3D_DEV_PORT ?? 5174),
+    strictPort: true,
+    proxy: process.env.VITE_COMPOSED_WEB_DEV === "true"
+      ? {
+          "/2d": {
+            target: `http://localhost:${process.env.WEB2D_DEV_PORT ?? 5174}`,
+            changeOrigin: true,
+          },
+        }
+      : undefined,
+  },
   preview: { port: 4174, strictPort: true },
   resolve: {
     alias: {
@@ -61,6 +65,7 @@ export default defineConfig(({ command, isPreview }) => ({
   },
   test: {
     environment: "jsdom",
+    environmentOptions: { jsdom: { url: "http://localhost/" } },
     // Browser specs under e2e/ run with Playwright (`npm run test:visual`), not Vitest.
     include: ["src/**/*.test.{ts,tsx}", "scripts/**/*.test.ts"],
     globals: true,

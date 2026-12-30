@@ -37,9 +37,9 @@ management dialogs from `@datacenter-tycoon/web` through that package's `exports
   config handles the source (including CSS modules) like its own.
 - The dependency direction is `web-3d → web → game-logic` (and `web-3d → game-logic`). `web` must never import
   `web-3d`. No circular deps.
-- The 2D ↔ 3D entry point was decided in #161: 3D ships on the **same origin under `/3d/`**, 2D stays at `/`, each links to the
-  other (see "Deploy"). Saves and identity stay compatible in both directions because both clients use the same
-  persistence modules and `useAppSession`.
+- 3D is now the **same-origin default at `/`**, while 2D remains explicit at `/2d/`; the former `/3d/` path is a static
+  redirect. Saves and identity stay compatible in both directions because both clients use the same persistence modules and
+  `useAppSession`. Normal in-game switches snapshot/flush the exact session and auto-resume it by game id.
 - Both clients are React 19 (R3F v9 / drei v10 require it).
 
 ## Rules
@@ -77,14 +77,14 @@ management dialogs from `@datacenter-tycoon/web` through that package's `exports
 |---|---|
 | Framework | React 19 + TypeScript (`strict`), ESM, ES2022 |
 | 3D | `three` + `@react-three/fiber` v9 + `@react-three/drei` v10 (WebGL2 `WebGLRenderer`), `@react-three/postprocessing` + `postprocessing` |
-| Bundler / dev | Vite (dev server on **port 5174**; `packages/web` owns 5173) |
+| Bundler / dev | Vite (standalone package server on **port 5174**; root `dev:web` composes 3D at 5173 with 2D proxied under `/2d/`) |
 | Tests | Vitest + jsdom (`src/test-setup.ts` mocks canvas 2D / `matchMedia` / `ResizeObserver`; WebGL is never created in jsdom — test pure modules and mount code against mocks) |
 | Shared code | `@datacenter-tycoon/web/*` subpath exports (store, selectors, persistence, online sync, audio, router, dialogs) and `@datacenter-tycoon/game-logic` |
 
 ## Commands
 
 ```bash
-npm run dev:web3d        # Vite dev server on http://localhost:5174
+npm run dev:web3d        # composed Vite dev site on http://localhost:5173
 npm run build:web3d      # tsc --noEmit && vite build → packages/web-3d/dist
 npm run test:web3d       # vitest run
 npm run typecheck -w @datacenter-tycoon/web-3d
@@ -96,11 +96,11 @@ npm run bundle:budgets -w @datacenter-tycoon/web-3d    # download budgets from d
 npm run test:visual:docker -w @datacenter-tycoon/web-3d [-- --update-snapshots]   # screenshot regression in the Playwright image
 npx playwright test a11y                                # keyboard-only build loop (from packages/web-3d)
 npm run test:cross-engine:docker -w @datacenter-tycoon/web-3d   # touch/a11y/storage specs on WebKit (iPhone 13, iPad gen 7) + Firefox
-bash scripts/assemble-pages.sh                          # (repo root) build 2D + 3D, assemble web/dist/3d, verify the layout
+bash scripts/assemble-pages.sh                          # (repo root) build 3D root + 2D /2d/, verify the layout
 ```
 
-The local API server only allows `http://localhost:5173` by default. To use online features from the 3D dev server, run it
-with `CORS_ALLOWED_ORIGINS=http://localhost:5173,http://localhost:5174`.
+The composed client uses `http://localhost:5173`, which is allowed by the local API server by default. Standalone package
+servers are for package-specific work and do not share origin/session storage.
 
 ## Layout
 
@@ -446,13 +446,14 @@ How the pieces fit:
 - **Touch audit** (`e2e/touch/mobile-audit.spec.ts`, 3D; `mobile-audit-2d.spec.ts`, 2D start screen + tutorial; helpers in `e2e/support/touch.ts`): at 390×844 and 360×640, with real
   touch input (raw `Input.dispatchTouchEvent` drags, `page.touchscreen.tap`), every screen is checked for (1) every control hit by `elementFromPoint` at its centre, (2) every scroll
   container (vertical and horizontal rows) swiped to its last pixel, (3) every control on screen and tappable at some scroll position, (4) no clipped page. Add new screens/dialogs to the
-  spec. It needs both builds (`npm run build:logic && npm run build:web3d && npm run build:web`); `npx playwright test e2e/touch` from `packages/web-3d` runs it (the config starts both previews).
+  spec. It needs both builds plus assembly (`npm run build:logic && npm run build:web3d && npm run build:web && bash scripts/assemble-pages.sh --no-build`); `npx playwright test e2e/touch` from `packages/web-3d` runs it against the assembled same-origin static site.
 
 ## Deploy (#161)
 
-- Production: 2D at `/`, 3D at `/3d/` of the same GitHub Pages site. `vite.config.ts` uses base `/3d/` for `build` and `preview`, `/` for `dev`
+- Production: 3D at `/`, optional 2D at `/2d/`, and a compatibility redirect at `/3d/`, all on the same GitHub Pages site.
+  `vite.config.ts` uses the root base; the 2D build uses `/2d/`.
   (override with `WEB3D_BASE`). Use `import.meta.env.BASE_URL` for any URL to a file in `public/` (the world mesh does); never a bare `/models/...`.
-- `scripts/assemble-pages.sh` (repo root) is what `deploy-web.yml` runs: build both, copy `packages/web-3d/dist` into `packages/web/dist/3d`, verify with
+- `scripts/assemble-pages.sh` (repo root) is what `deploy-web.yml` runs: build both, make the 3D output the root, copy the 2D output under `2d/`, emit the legacy redirect, verify with
   `scripts/check-pages-layout.mjs` (static server without rewrites; assets, fonts, `world.glb`, the KTX2 transcoder, same API origin, links).
 - Same origin = same IndexedDB (game saves, #50) and `localStorage` (identity, tutorial flag, prefs) and no CORS change (the `Origin` header has no path). Save, identity and tutorial keys belong to the shared `@datacenter-tycoon/web`
   modules (saves are read asynchronously: see "Save storage" in `packages/web/AGENTS.md`); 3D-only prefs use the `dctycoon.web3d.` prefix. Do not add a 3D-only copy of a shared key.
